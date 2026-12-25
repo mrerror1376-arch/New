@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   codal-live:
+    needs: tsetmc-live
     name: Codal live disclosure search smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 5
