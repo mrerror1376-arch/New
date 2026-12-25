@@ -95,7 +95,7 @@ jobs:
               published = row.get("PublishDateTime") or row.get("SentDateTime")
               if isinstance(tracing, bool) or not str(tracing).isdigit():
                   continue
-              if int(tracing) > 9_223_372_036_854_775_807:
+              if int(tracing) <= 0 or int(tracing) > 9_223_372_036_854_775_807:
                   continue
               if not isinstance(symbol, str) or not symbol.strip():
                   continue
@@ -108,7 +108,8 @@ jobs:
               if len(date_parts) != 3 or not all(part.isdigit() for part in date_parts):
                   continue
               year, month, day = map(int, date_parts)
-              if len(date_parts[0]) != 4 or month not in range(1, 13) or day not in range(1, 32):
+              if (len(date_parts[0]) != 4 or month not in range(1, 13)
+                      or day < 1 or day > (31 if month <= 6 else 30)):
                   continue
               valid.append(row)
 
