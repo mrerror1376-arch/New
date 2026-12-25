@@ -77,11 +77,7 @@ fun NativeAppShell(
                             )
                         }
                         "upper" -> ToolPanel("آپر", onBack = { selectedTool = null }) {
-                            FeatureContent(
-                                "اسکن نزدیک قله‌های قیمتی",
-                                "بازه‌های یک‌ساله، دوساله و کل سابقه؛ فاصله تا سقف به‌صورت درصدی محاسبه می‌شود.",
-                                "مرحله توسعه"
-                            )
+                            NativeAperScreen(gateway)
                         }
                         "combined" -> ToolPanel("تحلیل ترکیبی نماد", onBack = { selectedTool = null }) {
                             FeatureContent(

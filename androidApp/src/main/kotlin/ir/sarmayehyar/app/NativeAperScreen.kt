@@ -1,0 +1,250 @@
+package ir.sarmayehyar.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ir.sarmayehyar.data.provider.MarketWatchQuery
+import ir.sarmayehyar.data.provider.ProviderResult
+import ir.sarmayehyar.domain.AperLookback
+import ir.sarmayehyar.domain.AperPeakScanner
+import ir.sarmayehyar.domain.InstrumentId
+import ir.sarmayehyar.domain.MarketCandle
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+
+enum class AperRange(val label: String, val lookback: AperLookback) {
+    ONE_YEAR("۱ سال", AperLookback.ONE_YEAR),
+    TWO_YEARS("۲ سال", AperLookback.TWO_YEARS),
+    FULL_HISTORY("کل سابقه", AperLookback.FULL_HISTORY)
+}
+
+data class AperCandidate(
+    val instrumentId: InstrumentId,
+    val symbol: String,
+    val fullName: String,
+    val price: Double,
+    val peakPrice: Double,
+    val peakDate: LocalDate,
+    val gapPercent: Double
+)
+
+data class AperUiState(
+    val loading: Boolean = false,
+    val candidates: List<AperCandidate> = emptyList(),
+    val evaluated: Int = 0,
+    val skipped: Int = 0,
+    val error: String? = null
+)
+
+class AperScanController(
+    private val gateway: HunterScanGateway,
+    private val onState: (AperUiState) -> Unit,
+    private val clock: () -> Instant = Instant::now
+) {
+    private var generation = 0L
+    private var disposed = false
+
+    fun scan(range: AperRange) {
+        if (disposed) return
+        val token = ++generation
+        publish(AperUiState(loading = true))
+        try {
+            gateway.fetchMarketWatch(MarketWatchQuery()) market@{ market ->
+                if (!current(token)) return@market
+                when (market) {
+                    is ProviderResult.Failure -> publish(AperUiState(error = market.error.message))
+                    is ProviderResult.Success -> {
+                        val quotes = market.value.asSequence()
+                            .filter { (it.tradedVolume ?: BigDecimal.ZERO).signum() > 0 }
+                            .filter { (it.tradedValueRial ?: BigDecimal.ZERO).signum() > 0 }
+                            .sortedByDescending { it.tradedValueRial }
+                            .take(MAX_SYMBOLS).toList()
+                        if (quotes.isEmpty()) {
+                            publish(AperUiState(error = "نماد دارای معامله و ارزش معاملات معتبر پیدا نشد"))
+                            return@market
+                        }
+                        val now = clock()
+                        val from = when (range) {
+                            AperRange.ONE_YEAR -> now.minusSeconds(430L * DAY_SECONDS)
+                            AperRange.TWO_YEARS -> now.minusSeconds(800L * DAY_SECONDS)
+                            AperRange.FULL_HISTORY -> LocalDate.of(2000, 1, 1)
+                                .atStartOfDay(TEHRAN).toInstant()
+                        }
+                        val matches = mutableListOf<AperCandidate>()
+                        var evaluated = 0
+                        var skipped = 0
+                        fun next(index: Int) {
+                            if (!current(token)) return
+                            if (index == quotes.size) {
+                                publish(AperUiState(
+                                    candidates = matches.sortedBy { it.gapPercent },
+                                    evaluated = evaluated,
+                                    skipped = skipped,
+                                    error = if (matches.isEmpty())
+                                        "در داده‌های معتبر دریافتی، نمادی در محدودهٔ ۷٪ سقف پیدا نشد"
+                                    else null
+                                ))
+                                return
+                            }
+                            val quote = quotes[index]
+                            try {
+                                gateway.fetchDailyCandles(quote.instrumentId, from, now) candles@{ result ->
+                                    if (!current(token)) return@candles
+                                    when (result) {
+                                        is ProviderResult.Failure -> skipped++
+                                        is ProviderResult.Success -> {
+                                            val currentPrice = (quote.lastTradePrice ?: quote.closingPrice)
+                                                ?.takeIf { it.signum() > 0 }?.toDouble()
+                                            val peak = AperPeakScanner.evaluate(result.value, currentPrice, range.lookback)
+                                            evaluated++
+                                            if (peak != null && peak.instrumentId == quote.instrumentId) {
+                                                matches += AperCandidate(
+                                                    quote.instrumentId, quote.symbol, quote.fullName,
+                                                    peak.price, peak.peakPrice, peak.peakDate, peak.gapPercent
+                                                )
+                                            }
+                                        }
+                                    }
+                                    next(index + 1)
+                                }
+                            } catch (_: Exception) {
+                                skipped++
+                                next(index + 1)
+                            }
+                        }
+                        next(0)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            if (current(token)) publish(AperUiState(error = "دریافت اطلاعات بازار ناموفق بود"))
+        }
+    }
+
+    fun dispose() {
+        disposed = true
+        generation++
+    }
+
+    private fun current(token: Long) = !disposed && generation == token
+    private fun publish(state: AperUiState) { if (!disposed) onState(state) }
+
+    private companion object {
+        const val MAX_SYMBOLS = 8
+        const val DAY_SECONDS = 86_400L
+        val TEHRAN = ZoneId.of("Asia/Tehran")
+    }
+}
+
+private val AperPanel = Color(0xFF141A20)
+private val AperMuted = Color(0xFF98A2AD)
+private val AperAccent = Color(0xFF48C9A4)
+
+@Composable
+fun NativeAperScreen(gateway: TsetmcAndroidGateway) {
+    var state by remember { mutableStateOf(AperUiState()) }
+    var range by remember { mutableStateOf(AperRange.ONE_YEAR) }
+    val controller = remember(gateway) { AperScanController(gateway) { state = it } }
+    DisposableEffect(controller) { onDispose { controller.dispose() } }
+
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = AperPanel),
+            shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("آپر · نمادهای نزدیک سقف", color = Color.White, fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold)
+                Text("حداکثر ۸ نماد نقدشونده؛ فاصلهٔ حداکثر ۷٪ تا قله. کل سابقه از سال ۲۰۰۰ و در حد دادهٔ برگشتی TSETMC است.",
+                    color = AperMuted, fontSize = 10.sp, lineHeight = 17.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    AperRange.values().forEach { item ->
+                        Button(onClick = { range = item },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (range == item) AperAccent else Color(0xFF252D36),
+                                contentColor = if (range == item) Color(0xFF08110E) else Color.White
+                            ), shape = RoundedCornerShape(9.dp)) {
+                            Text(item.label, fontSize = 10.sp)
+                        }
+                    }
+                }
+                Button(onClick = { controller.scan(range) }, enabled = !state.loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AperAccent,
+                        contentColor = Color(0xFF08110E)), shape = RoundedCornerShape(10.dp)) {
+                    if (state.loading) CircularProgressIndicator(
+                        modifier = Modifier.padding(end = 7.dp), strokeWidth = 2.dp,
+                        color = Color(0xFF08110E)
+                    )
+                    Text(if (state.loading) "در حال اسکن..." else "شروع اسکن")
+                }
+                if (state.loading) Text("دریافت تاریخچه به‌ترتیب و بدون درخواست هم‌زمان سنگین",
+                    color = AperMuted, fontSize = 10.sp)
+                state.error?.let { Text(it, color = Color(0xFFFF7777), fontSize = 11.sp) }
+                if (state.evaluated + state.skipped > 0) {
+                    Text("بررسی ${faAper(state.evaluated)} · رد ${faAper(state.skipped)}",
+                        color = AperMuted, fontSize = 10.sp)
+                }
+            }
+        }
+        if (state.candidates.isNotEmpty()) {
+            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(state.candidates, key = { it.instrumentId.value }) { item ->
+                    Card(colors = CardDefaults.cardColors(containerColor = AperPanel),
+                        shape = RoundedCornerShape(11.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.symbol, color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(item.fullName, color = AperMuted, fontSize = 10.sp, maxLines = 1)
+                                }
+                                Text("${faAper(String.format(Locale.US, "%.2f", item.gapPercent))}٪ تا سقف",
+                                    color = AperAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                            Text("قیمت: ${faAper(item.price)}  ·  قله: ${faAper(item.peakPrice)}  ·  تاریخ قله: ${faAper(item.peakDate.toString())}",
+                                color = Color.White, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+private fun faAper(value: Any): String = value.toString().map { ch ->
+    when (ch) {
+        '0' -> '۰'; '1' -> '۱'; '2' -> '۲'; '3' -> '۳'; '4' -> '۴'
+        '5' -> '۵'; '6' -> '۶'; '7' -> '۷'; '8' -> '۸'; '9' -> '۹'
+        else -> ch
+    }
+}.joinToString("")

@@ -1,0 +1,41 @@
+package ir.sarmayehyar.app
+
+import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
+import ir.sarmayehyar.data.provider.MarketWatchQuery
+import ir.sarmayehyar.data.provider.MarketWatchQuote
+import ir.sarmayehyar.data.provider.ProviderResult
+import ir.sarmayehyar.domain.InstrumentId
+import ir.sarmayehyar.domain.MarketCandle
+import java.time.Instant
+import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+class AperScanControllerTest {
+    @Test
+    fun emptyMarketDoesNotRequestDailyHistory() {
+        val at = Instant.parse("2026-12-25T10:00:00Z")
+        var state = AperUiState()
+        val gateway = object : HunterScanGateway {
+            override fun fetchMarketWatch(query: MarketWatchQuery,
+                callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit) {
+                callback(ProviderResult.Success(emptyList(), at))
+            }
+            override fun fetchDailyCandles(instrumentId: InstrumentId, from: Instant, until: Instant,
+                callback: (ProviderResult<List<MarketCandle>>) -> Unit) {
+                error("No history request expected")
+            }
+            override fun fetchClientTypeHistory(instrumentId: InstrumentId, fromDate: LocalDate,
+                throughDate: LocalDate,
+                callback: (ProviderResult<List<ClientTypeDailyActivity>>) -> Unit) {
+                error("Aper does not use client flow")
+            }
+        }
+        AperScanController(gateway, { state = it }, { at }).scan(AperRange.ONE_YEAR)
+        assertFalse(state.loading)
+        assertEquals(0, state.evaluated)
+        assertEquals(0, state.skipped)
+        assertEquals("نماد دارای معامله و ارزش معاملات معتبر پیدا نشد", state.error)
+    }
+}
