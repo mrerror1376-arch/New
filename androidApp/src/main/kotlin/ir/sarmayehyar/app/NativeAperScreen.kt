@@ -59,6 +59,8 @@ data class AperCandidate(
 data class AperUiState(
     val loading: Boolean = false,
     val candidates: List<AperCandidate> = emptyList(),
+    val marketCount: Int = 0,
+    val scanned: Int = 0,
     val evaluated: Int = 0,
     val skipped: Int = 0,
     val error: String? = null
@@ -82,11 +84,19 @@ class AperScanController(
                 when (market) {
                     is ProviderResult.Failure -> publish(AperUiState(error = market.error.message))
                     is ProviderResult.Success -> {
+                        // Market=0 requests the combined market-watch universe (TSE + Fara Bourse).
+                        // Only instruments with evidence of an actual trade in this session qualify.
+                        // No cap: every eligible instrument is scanned.
                         val quotes = market.value.asSequence()
                             .filter { (it.tradedVolume ?: BigDecimal.ZERO).signum() > 0 }
                             .filter { (it.tradedValueRial ?: BigDecimal.ZERO).signum() > 0 }
+                            .filter { (it.tradeCount ?: 0L) > 0L }
+                            .filter {
+                                listOfNotNull(it.lastTradePrice, it.closingPrice)
+                                    .any { price -> price.signum() > 0 }
+                            }
                             .sortedByDescending { it.tradedValueRial }
-                            .take(MAX_SYMBOLS).toList()
+                            .toList()
                         if (quotes.isEmpty()) {
                             publish(AperUiState(error = "نماد دارای معامله و ارزش معاملات معتبر پیدا نشد"))
                             return@market
@@ -106,30 +116,50 @@ class AperScanController(
                             if (index == quotes.size) {
                                 publish(AperUiState(
                                     candidates = matches.sortedBy { it.gapPercent },
+                                    marketCount = quotes.size,
+                                    scanned = index,
                                     evaluated = evaluated,
                                     skipped = skipped,
                                     error = if (matches.isEmpty())
-                                        "در داده‌های معتبر دریافتی، نمادی در محدودهٔ ۷٪ سقف پیدا نشد"
+                                        "در تاریخچه‌های معتبر، نمادی در محدودهٔ ۷٪ سقف پیدا نشد"
                                     else null
                                 ))
                                 return
                             }
                             val quote = quotes[index]
+                            publish(AperUiState(
+                                loading = true,
+                                candidates = matches.sortedBy { it.gapPercent },
+                                marketCount = quotes.size,
+                                scanned = index,
+                                evaluated = evaluated,
+                                skipped = skipped
+                            ))
                             try {
                                 gateway.fetchDailyCandles(quote.instrumentId, from, now) candles@{ result ->
                                     if (!current(token)) return@candles
                                     when (result) {
                                         is ProviderResult.Failure -> skipped++
                                         is ProviderResult.Success -> {
-                                            val currentPrice = listOfNotNull(quote.lastTradePrice, quote.closingPrice)
-                                                .firstOrNull { it.signum() > 0 }?.toDouble()
-                                            val peak = AperPeakScanner.evaluate(result.value, currentPrice, range.lookback)
-                                            evaluated++
-                                            if (peak != null && peak.instrumentId == quote.instrumentId) {
+                                            val candles = result.value
+                                            val usableHistory = candles.count {
+                                                it.instrumentId == quote.instrumentId &&
+                                                    it.interval == ir.sarmayehyar.domain.CandleInterval.ONE_DAY &&
+                                                    it.volume > 0L
+                                            } >= MINIMUM_USABLE_SESSIONS
+                                            if (!usableHistory) {
+                                                skipped++
+                                            } else {
+                                                val currentPrice = listOfNotNull(quote.lastTradePrice, quote.closingPrice)
+                                                    .firstOrNull { it.signum() > 0 }?.toDouble()
+                                                val peak = AperPeakScanner.evaluate(candles, currentPrice, range.lookback)
+                                                evaluated++
+                                                if (peak != null && peak.instrumentId == quote.instrumentId) {
                                                 matches += AperCandidate(
                                                     quote.instrumentId, quote.symbol, quote.fullName,
                                                     peak.price, peak.peakPrice, peak.peakDate, peak.gapPercent
                                                 )
+                                                }
                                             }
                                         }
                                     }
@@ -158,7 +188,7 @@ class AperScanController(
     private fun publish(state: AperUiState) { if (!disposed) onState(state) }
 
     private companion object {
-        const val MAX_SYMBOLS = 8
+        const val MINIMUM_USABLE_SESSIONS = 25
         const val DAY_SECONDS = 86_400L
         val TEHRAN = ZoneId.of("Asia/Tehran")
     }
@@ -182,7 +212,7 @@ fun NativeAperScreen(gateway: TsetmcAndroidGateway) {
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("آپر · نمادهای نزدیک سقف", color = Color.White, fontSize = 17.sp,
                     fontWeight = FontWeight.Bold)
-                Text("حداکثر ۸ نماد نقدشونده؛ فاصلهٔ حداکثر ۷٪ تا قله. کل سابقه از سال ۲۰۰۰ و در حد دادهٔ برگشتی TSETMC است.",
+                Text("اسکن همهٔ نمادهای دارای معامله در بورس و فرابورس؛ نماد متوقف، بدون معامله یا فاقد حداقل تاریخچه کنار گذاشته می‌شود. فاصلهٔ حداکثر ۷٪ تا قله.",
                     color = AperMuted, fontSize = 10.sp, lineHeight = 17.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     AperRange.values().forEach { item ->
@@ -205,13 +235,15 @@ fun NativeAperScreen(gateway: TsetmcAndroidGateway) {
                     )
                     Text(if (state.loading) "در حال اسکن..." else "شروع اسکن")
                 }
-                if (state.loading) Text("دریافت تاریخچه به‌ترتیب و بدون درخواست هم‌زمان سنگین",
+                if (state.loading) Text("تاریخچه‌ها به‌ترتیب دریافت می‌شوند؛ هیچ نمادی از سقف تعداد حذف نمی‌شود.",
                     color = AperMuted, fontSize = 10.sp)
-                state.error?.let { Text(it, color = Color(0xFFFF7777), fontSize = 11.sp) }
-                if (state.evaluated + state.skipped > 0) {
-                    Text("بررسی ${faAper(state.evaluated)} · رد ${faAper(state.skipped)}",
+                if (state.marketCount > 0 || state.scanned > 0) {
+                    Text("بازار واجد شرایط ${faAper(state.marketCount)} · پیشرفت ${faAper(state.scanned)} از ${faAper(state.marketCount)}",
+                        color = AperMuted, fontSize = 10.sp)
+                    Text("ارزیابی‌شده ${faAper(state.evaluated)} · ردشده ${faAper(state.skipped)}",
                         color = AperMuted, fontSize = 10.sp)
                 }
+                state.error?.let { Text(it, color = Color(0xFFFF7777), fontSize = 11.sp) }
             }
         }
         if (state.candidates.isNotEmpty()) {
