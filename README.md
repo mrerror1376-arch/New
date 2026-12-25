@@ -10,7 +10,7 @@ Included:
 - Market data and data-quality controls
 - Technical, money-flow, fundamental, industry and market-regime analysis
 - Risk, exit assessment and portfolio decision support
-- Point-in-time next-open backtest engine (foundation; full market realism and out-of-sample validation pending)
+- Reproducible backtesting and validation
 - Persian RTL Android-first interface
 
 Explicitly excluded for now:
@@ -34,7 +34,7 @@ Explicitly excluded for now:
 - [ ] P1 — Market-data contracts, adapters, normalization and freshness
 - [ ] P2 — Technical-analysis engine
 - [ ] P3 — Money-flow and ownership analytics
-- [ ] P4 — Fundamental-data engine and filings (Codal contract boundary implemented; live adapter pending)
+- [ ] P4 — Fundamental-data engine and filings
 - [ ] P5 — Market regime, industry strength and macro context
 - [ ] P6 — Risk, exit assessment and position sizing
 - [ ] P7 — Explainable decision/ranking engine
@@ -43,4 +43,4 @@ Explicitly excluded for now:
 
 ## Status
 
-Active development on `rebuild/bourse-only`. Implemented capabilities and remaining release gates are tracked in the roadmap and `docs/QUALITY_GATES.md`. No legacy application pages are imported.
+Repository initialized. Implementation starts with P0. No legacy application pages are imported.
