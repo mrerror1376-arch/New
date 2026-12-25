@@ -63,11 +63,7 @@ fun NativeAppShell(
                             )
                         }
                         "watchlist" -> ToolPanel("دیده‌بان و هشدار", onBack = { selectedTool = null }) {
-                            FeatureContent(
-                                "فهرست نمادها",
-                                "فهرست پیش‌فرض: فولاد، فملی، شپنا، شتران، خودرو، خساپا، وبملت، وتجارت، شستا و فارس.",
-                                "مرحله توسعه"
-                            )
+                            NativeWatchlistScreen(gateway)
                         }
                         "marketmap" -> ToolPanel("نقشه حرارتی بازار", onBack = { selectedTool = null }) {
                             FeatureContent(
@@ -77,11 +73,7 @@ fun NativeAppShell(
                             )
                         }
                         "upper" -> ToolPanel("آپر", onBack = { selectedTool = null }) {
-                            FeatureContent(
-                                "اسکن نزدیک قله‌های قیمتی",
-                                "بازه‌های یک‌ساله، دوساله و کل سابقه؛ فاصله تا سقف به‌صورت درصدی محاسبه می‌شود.",
-                                "مرحله توسعه"
-                            )
+                            NativeAperScreen(gateway)
                         }
                         "combined" -> ToolPanel("تحلیل ترکیبی نماد", onBack = { selectedTool = null }) {
                             FeatureContent(
@@ -93,20 +85,8 @@ fun NativeAppShell(
                         else -> BourseHome(onOpenTool = { selectedTool = it })
                     }
                 }
-                1 -> ToolPanel("سرمایه من", onBack = null) {
-                    FeatureContent(
-                        "ثبت و مدیریت دارایی‌ها",
-                        "سهام، صندوق، طلا، ارز و وجه نقد؛ همراه با محاسبه ارزش کل و تغییرات دارایی.",
-                        "مرحله توسعه"
-                    )
-                }
-                else -> ToolPanel("بازارها", onBack = null) {
-                    FeatureContent(
-                        "نمای کلی بازارهای مالی",
-                        "شاخص‌ها، ارزش معاملات، نقشه بازار، طلا و ارز با زمان به‌روزرسانی مشخص.",
-                        "مرحله توسعه"
-                    )
-                }
+                1 -> NativePortfolioScreen()
+                else -> NativeMarketsScreen(gateway)
             }
         }
 

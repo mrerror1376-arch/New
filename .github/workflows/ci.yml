@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - rebuild/bourse-only
+      - product/full-platform
   pull_request:
     branches:
       - rebuild/bourse-only
