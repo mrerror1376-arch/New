@@ -53,7 +53,8 @@ import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.provider.InstrumentSearchResult
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
-import ir.sarmayehyar.domain.InstrumentId
+import ir.sarmayehyar.domain.InstrumentTradingAssessment
+import ir.sarmayehyar.domain.InstrumentTradingCondition
 import ir.sarmayehyar.domain.MarketSnapshot
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -106,6 +107,7 @@ fun NativeBourseScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
     var selected by remember { mutableStateOf<InstrumentSearchResult?>(null) }
     var snapshot by remember { mutableStateOf<MarketSnapshot?>(null) }
     var flow by remember { mutableStateOf<ClientTypeDailyActivity?>(null) }
+    var tradingAssessment by remember { mutableStateOf<InstrumentTradingAssessment?>(null) }
     var searching by remember { mutableStateOf(false) }
     var loadingDetails by remember { mutableStateOf(false) }
     var pendingDetailRequests by remember { mutableIntStateOf(0) }
@@ -150,7 +152,7 @@ fun NativeBourseScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
         searchRequestGeneration++
         searching = false
         val requestGeneration = ++detailRequestGeneration
-        pendingDetailRequests = 2
+        pendingDetailRequests = 3
         loadingDetails = true
         codalController.invalidate()
         quarterlyRequestGeneration++
@@ -160,6 +162,7 @@ fun NativeBourseScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
         selected = item
         snapshot = null
         flow = null
+        tradingAssessment = null
         error = null
         lastUpdated = null
         val id = item.instrumentId
@@ -171,6 +174,15 @@ fun NativeBourseScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
                     lastUpdated = response.value.receivedTime.toString()
                 }
                 is ProviderResult.Failure -> error = response.error.message
+            }
+            pendingDetailRequests--
+            loadingDetails = pendingDetailRequests > 0
+        }
+        gateway.fetchTradingAssessment(id) assessmentResult@{ response ->
+            if (requestGeneration != detailRequestGeneration) return@assessmentResult
+            when (response) {
+                is ProviderResult.Success -> tradingAssessment = response.value
+                is ProviderResult.Failure -> if (snapshot == null && flow == null) error = response.error.message
             }
             pendingDetailRequests--
             loadingDetails = pendingDetailRequests > 0
@@ -310,6 +322,17 @@ fun NativeBourseScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
                                     Text("در حال دریافت اطلاعات نماد…", color = Muted, fontSize = 11.sp)
                                 }
                             }
+                            Text("وضعیت معاملاتی نماد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            tradingAssessment?.let { assessment ->
+                                Text(
+                                    tradingConditionLabel(assessment.condition),
+                                    color = if (assessment.condition == InstrumentTradingCondition.TRADING) Mint else Muted,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                                Text(assessment.reason, color = Muted, fontSize = 10.sp)
+                                Text("ارزیابی: ${assessment.assessedAt} · منبع: ${assessment.source}", color = Muted, fontSize = 9.sp)
+                            } ?: Text("وضعیت معاملاتی هنوز از TSETMC دریافت نشده است.", color = Muted, fontSize = 11.sp)
                             Text("خرید و فروش حقیقی / حقوقی", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             if (flow == null) {
                                 Text("اطلاعات جریان حقیقی و حقوقی هنوز دریافت نشده است.", color = Muted, fontSize = 11.sp)
@@ -531,6 +554,16 @@ fun NativeBourseScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
             }
         }
     }
+}
+
+private fun tradingConditionLabel(condition: InstrumentTradingCondition): String = when (condition) {
+    InstrumentTradingCondition.TRADING -> "در حال معامله"
+    InstrumentTradingCondition.HALTED -> "متوقف طبق وضعیت اعلامی ارائه‌دهنده"
+    InstrumentTradingCondition.NO_TRADES -> "بدون معامله در بازه مشاهده"
+    InstrumentTradingCondition.INACTIVE_OR_UNKNOWN -> "غیرفعال یا وضعیت نامشخص"
+    InstrumentTradingCondition.STALE -> "داده وضعیت معاملاتی قدیمی است"
+    InstrumentTradingCondition.INSUFFICIENT_DATA -> "داده کافی برای تعیین وضعیت وجود ندارد"
+    InstrumentTradingCondition.INCONSISTENT -> "داده‌های وضعیت معاملاتی ناسازگارند"
 }
 
 @Composable
