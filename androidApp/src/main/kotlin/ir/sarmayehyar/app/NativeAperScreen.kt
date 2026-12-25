@@ -121,8 +121,8 @@ class AperScanController(
                                     when (result) {
                                         is ProviderResult.Failure -> skipped++
                                         is ProviderResult.Success -> {
-                                            val currentPrice = (quote.lastTradePrice ?: quote.closingPrice)
-                                                ?.takeIf { it.signum() > 0 }?.toDouble()
+                                            val currentPrice = listOfNotNull(quote.lastTradePrice, quote.closingPrice)
+                                                .firstOrNull { it.signum() > 0 }?.toDouble()
                                             val peak = AperPeakScanner.evaluate(result.value, currentPrice, range.lookback)
                                             evaluated++
                                             if (peak != null && peak.instrumentId == quote.instrumentId) {
@@ -172,7 +172,7 @@ private val AperAccent = Color(0xFF48C9A4)
 fun NativeAperScreen(gateway: TsetmcAndroidGateway) {
     var state by remember { mutableStateOf(AperUiState()) }
     var range by remember { mutableStateOf(AperRange.ONE_YEAR) }
-    val controller = remember(gateway) { AperScanController(gateway) { state = it } }
+    val controller = remember(gateway) { AperScanController(gateway, onState = { state = it }) }
     DisposableEffect(controller) { onDispose { controller.dispose() } }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
