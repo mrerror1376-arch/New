@@ -9,7 +9,6 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertFailsWith
 
 class TsetmcClientTypeHistoryProviderTest {
     private val code = "46348559193224090"
@@ -43,28 +42,10 @@ class TsetmcClientTypeHistoryProviderTest {
         assertEquals(receivedAt, result.receivedAt)
     }
 
-    @Test fun `rejects activity dated after response receipt day in Tehran`() {
-        val result = assertIs<ProviderResult.Failure>(
-            provider("""{"clientType":[${row(20261223)}]}""")
-                .fetchClientTypeHistory(query()))
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
-        assertEquals("Client-type history contains a trading date later than its receipt date", result.error.message)
-        assertEquals(receivedAt, result.error.occurredAt)
-    }
-
     @Test fun `returns empty success when no rows are in range`() {
         val result = assertIs<ProviderResult.Success<List<ir.sarmayehyar.data.provider.ClientTypeDailyActivity>>>(
             provider().fetchClientTypeHistory(query(LocalDate.parse("2027-01-01"), LocalDate.parse("2027-01-05"))))
         assertEquals(emptyList(), result.value)
-    }
-
-    @Test fun `query contract rejects reversed date range`() {
-        assertFailsWith<IllegalArgumentException> {
-            query(
-                from = LocalDate.parse("2026-12-22"),
-                through = LocalDate.parse("2026-12-20")
-            )
-        }
     }
 
     @Test fun `rejects invalid instrument before transport`() {

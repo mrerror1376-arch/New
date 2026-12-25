@@ -6,6 +6,7 @@ import java.time.Instant
 /**
  * Codal's public pages use Jalali dates. Keep them as validated, zero-padded
  * strings until a single, tested Jalali calendar implementation is selected.
+ * No Gregorian conversion or date arithmetic is implied by this value.
  */
 @JvmInline
 value class CodalJalaliDate(val value: String) : Comparable<CodalJalaliDate> {
@@ -16,20 +17,19 @@ value class CodalJalaliDate(val value: String) : Comparable<CodalJalaliDate> {
         val month = value.substring(5, 7).toInt()
         val day = value.substring(8, 10).toInt()
         require(month in 1..12) { "Codal month must be between 01 and 12" }
-        val maximumDay = if (month <= 6) 31 else 30
-        require(day in 1..maximumDay) { "Codal day is outside the month" }
+        require(day in 1..31) { "Codal day must be between 01 and 31" }
     }
 
     override fun compareTo(other: CodalJalaliDate): Int = value.compareTo(other.value)
 }
 
+/** Search intent independent of Codal's undocumented wire parameter names. */
 data class CodalDisclosureSearchQuery(
     val symbol: String,
     val page: Int = 1,
     val letterTypeCode: Int? = null,
     val fromDate: CodalJalaliDate? = null,
-    val throughDate: CodalJalaliDate? = null,
-    val includeChildren: Boolean? = null
+    val throughDate: CodalJalaliDate? = null
 ) {
     init {
         require(symbol.isNotBlank()) { "Codal symbol must not be blank" }
@@ -45,14 +45,16 @@ data class CodalDisclosureSearchQuery(
     val normalizedSymbol: String get() = symbol.trim()
 }
 
+/**
+ * Normalized filing metadata. This is not a raw API DTO: provider adapters
+ * must validate upstream fields before constructing it.
+ */
 data class CodalDisclosureSummary(
     val tracingNumber: Long,
     val symbol: String,
     val title: String,
     val publishedDate: CodalJalaliDate,
-    val letterTypeCode: Int?,
-    val url: String? = null,
-    val publishedDateTime: String? = null
+    val letterTypeCode: Int?
 ) {
     init {
         require(tracingNumber > 0) { "Codal tracing number must be positive" }
@@ -64,31 +66,11 @@ data class CodalDisclosureSummary(
     }
 }
 
-/**
- * Codal v2/q reports Total and Page, but no PageSize or TotalPages field.
- * The controller derives continuation from the number of records actually
- * received across pages rather than assuming a fixed page size.
- */
-data class CodalDisclosureSearchPage(
-    val total: Int,
-    val page: Int,
-    val letters: List<CodalDisclosureSummary>,
-    val isAttacker: Boolean? = null
-) {
-    init {
-        require(total >= 0) { "Codal total must not be negative" }
-        require(page >= 1) { "Codal page must be positive" }
-    }
-}
-
 fun interface CodalDisclosureSearchProvider {
     fun search(query: CodalDisclosureSearchQuery): ProviderResult<List<CodalDisclosureSummary>>
 }
 
-fun interface CodalDisclosureSearchPageProvider {
-    fun searchPage(query: CodalDisclosureSearchQuery): ProviderResult<CodalDisclosureSearchPage>
-}
-
+/** A provider health snapshot is explicit; no failed request can look like an empty market. */
 data class CodalProviderCapabilities(
     val searchAvailable: Boolean,
     val filingReadAvailable: Boolean,

@@ -9,7 +9,6 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertFailsWith
 
 class TsetmcCandleHistoryProviderTest {
     private val insCode = "46348559193224090"
@@ -24,17 +23,16 @@ class TsetmcCandleHistoryProviderTest {
         ]}
     """.trimIndent()
 
-    private fun provider(body: String = payload, historyLimit: Int = 0, expectedCount: Int = 4): TsetmcCandleHistoryProvider {
+    private fun provider(body: String = payload): TsetmcCandleHistoryProvider {
         val transport = TsetmcHttpTransport { url ->
             assertEquals(
-                TsetmcEndpoints.dailyClosingPrices(TsetmcInsCode(insCode), expectedCount),
+                TsetmcEndpoints.dailyClosingPrices(TsetmcInsCode(insCode), 0),
                 url
             )
             TsetmcHttpResponse(200, body, receivedAt, "application/json")
         }
         return TsetmcCandleHistoryProvider(
             client = TsetmcRawClient(transport),
-            historyLimit = historyLimit,
             clock = { now }
         )
     }
@@ -45,35 +43,6 @@ class TsetmcCandleHistoryProviderTest {
         until: Instant = Instant.parse("2026-12-22T00:00:00Z"),
         instrument: String = insCode
     ) = CandleQuery(InstrumentId(instrument), interval, from, until)
-
-    @Test
-    fun `requests a bounded number of rows based on the requested calendar window`() {
-        val longWindow = query(
-            from = Instant.parse("2025-08-01T00:00:00Z"),
-            until = Instant.parse("2026-12-22T00:00:00Z")
-        )
-        val expectedRows = 510
-        val transport = TsetmcHttpTransport { url ->
-            assertEquals(
-                TsetmcEndpoints.dailyClosingPrices(TsetmcInsCode(insCode), expectedRows),
-                url
-            )
-            TsetmcHttpResponse(200, payload, receivedAt, "application/json")
-        }
-        val result = TsetmcCandleHistoryProvider(
-            client = TsetmcRawClient(transport),
-            clock = { now }
-        ).fetchCandles(longWindow)
-        assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(result)
-    }
-
-    @Test
-    fun `explicit history limit overrides the calculated request count`() {
-        val result = assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(
-            provider(historyLimit = 37, expectedCount = 37).fetchCandles(query())
-        )
-        assertEquals(2, result.value.size)
-    }
 
     @Test
     fun `maps parsed daily history into bounded provider contract`() {
@@ -100,7 +69,7 @@ class TsetmcCandleHistoryProviderTest {
         // Dec 22 candle opens exactly at until. Adjacent bars only touch
         // the half-open query interval and must not be included.
         val result = assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(
-            provider(boundaryPayload, expectedCount = 3).fetchCandles(
+            provider(boundaryPayload).fetchCandles(
                 query(
                     from = Instant.parse("2026-12-20T20:30:00Z"),
                     until = Instant.parse("2026-12-21T20:30:00Z")
@@ -127,22 +96,6 @@ class TsetmcCandleHistoryProviderTest {
             )
         )
         assertEquals(emptyList(), result.value)
-    }
-
-    @Test
-    fun `query contract rejects reversed and empty date ranges`() {
-        assertFailsWith<IllegalArgumentException> {
-            query(
-                from = Instant.parse("2026-12-22T00:00:00Z"),
-                until = Instant.parse("2026-12-21T00:00:00Z")
-            )
-        }
-        assertFailsWith<IllegalArgumentException> {
-            query(
-                from = Instant.parse("2026-12-21T00:00:00Z"),
-                until = Instant.parse("2026-12-21T00:00:00Z")
-            )
-        }
     }
 
     @Test

@@ -1,15 +1,13 @@
 # TSETMC provider integration
 
 ## Scope
-The adapter layer includes endpoint construction, a guarded raw HTTP boundary,
-a concrete bounded `HttpURLConnection` transport, and strict parsers/providers
-for instrument search, instrument metadata, closing-price information, daily
-candles, client-type snapshots/history, trading status, and raw best-limits
-updates. The Android application module now instantiates the shared guarded
-client through `TsetmcAndroidGateway`; this wiring is not proof of live
-upstream availability or correct market-data interpretation.
+
+The current adapter slice includes endpoint construction, a guarded raw HTTP
+boundary, and strict parsers for instrument search, instrument fundamentals/metadata, current closing-price information, and dated client-type history.
+It does not claim that the upstream service is live.
 
 ## Routes under evaluation
+
 Base URL: `https://cdn.tsetmc.com/api/`
 
 | Capability | Route |
@@ -19,56 +17,68 @@ Base URL: `https://cdn.tsetmc.com/api/`
 | Instrument identity and sector | `Instrument/GetInstrumentIdentity/{insCode}` |
 | Latest closing/last price and trading state | `ClosingPrice/GetClosingPriceInfo/{insCode}` |
 | Daily chart history | `ClosingPrice/GetChartData/{insCode}/D` |
-| Detailed trade tape for intraday OHLCV | `Trade/GetTradeHistory/{insCode}/{yyyyMMdd}/false` |
-| Daily closing history | `ClosingPrice/GetClosingPriceDailyList/{insCode}/0` |
+| Daily closing history fallback | `ClosingPrice/GetClosingPriceDailyList/{insCode}/0` |
 | Real/legal client snapshot | `ClientType/GetClientType/{insCode}/1/0` |
 | Real/legal client history | `ClientType/GetClientTypeHistory/{insCode}` |
-| Best limits | `BestLimits/{insCode}` |
+| Best limits / order-book updates | `BestLimits/{insCode}` |
 | Historical best-limits updates | `BestLimits/{insCode}/{yyyyMMdd}` |
 | Instrument state by day | `MarketData/GetInstrumentState/{insCode}/{yyyyMMdd}` |
 
-Routes and schemas are provisional community-maintained references. A route
-being implemented does not guarantee that the upstream service is available.
+The route catalog is based on publicly available community-maintained endpoint
+references and must be treated as provisional. Some routes may return empty
+payloads, change behavior, or be unavailable outside market hours.
 
-## Transport behavior
-`TsetmcUrlConnectionTransport` performs blocking HTTPS GET requests with
-explicit connect/read timeouts, browser-like User-Agent, JSON Accept header,
-identity encoding, redirect following disabled, bounded response reads, and
-capture time. It preserves HTTP status and content type for `TsetmcRawClient`
-to classify. Run it on an IO/background dispatcher, never the Android main
-thread. The raw client independently restricts requests to the TSETMC CDN API
-host and route prefix.
+## Data interpretation rules
 
-The Android application module (`:androidApp`) now creates a
-`TsetmcAndroidGateway` in its application activity. The gateway dispatches
-blocking transport work to a bounded worker pool and posts results to the main
-thread. It reuses the tested `:core:data` implementation; it does not create
-a second, weaker HTTP path. The Hunter screen now consumes market-watch, daily candles, client-type history,
-and batched intraday candles. Remaining Bourse screens and several secondary
-feeds still require end-to-end UI wiring and acceptance tests.
+- In the client-type history schema, `I` denotes حقیقی and `N` denotes حقوقی.
+  Net value is computed as buy value minus sell value; it is signed and must
+  never be clamped to zero.
+- The instrument-info parser validates the requested instrument code, requires symbol/name, and preserves optional EPS, sector, share count, base volume, and price limits as null when absent.
+- The closing-price parser checks the requested instrument code, keeps absent price/activity fields null, validates the daily low/high range, and requires at least one actual price field. Instrument status is carried separately from price data.
+- The best-limits parser emits individual provider updates, not a reconstructed order-book snapshot. The parsed `number` field identifies the book level; it is **not** a verified event sequence. The current adapter does not establish a sequence number, snapshot marker, or replay cursor. Consequently, raw TSETMC best-limits updates must not be fed into the sequence-aware reducer by treating level number, array position, receive time, or a guessed counter as sequence. The order-book domain contract accepts only an independently verified monotonic sequence and an explicit baseline snapshot. Until the provider schema supplies those guarantees, production reconstruction remains unsupported and visible depth must remain unavailable/incomplete.
+- The sequence-aware order-book reducer invalidates depth on duplicate/out-of-order events, sequence gaps, backwards event time, duplicate prices, or crossed/locked books. It exposes no bid/ask depth after invalidation and requires a new baseline snapshot to recover. Decimal prices are compared numerically, not by scale-sensitive textual representation. This reducer is deterministic and network-independent; it does not prove that the current TSETMC feed supports reconstruction.
+- Missing order volumes remain null; they are never coerced to zero.
+- The history parser requires all fields used by the calculation. Missing or
+  malformed numeric fields invalidate the record instead of becoming zero.
+- Daily OHLCV candles are parsed from `closingPriceDaily` rows returned by `GetClosingPriceDailyList/{insCode}/0`: `dEven` is the Gregorian trading date, `priceFirst` is open, `priceMax`/`priceMin` are high/low, `pClosing` is close, and `qTotTran5J` is volume. The parser validates instrument identity, date uniqueness, integer volume and OHLC invariants, then sorts chronologically. It does not infer a ChartData schema.
+- Daily price history is reported as unadjusted by the community reference.
+  Trading-halt placeholder rows may carry zero volume and placeholder prices.
+  Do not calculate returns from those rows until halt filtering and corporate
+  action adjustment have been implemented and tested.
 
-## Data interpretation and safety
-- In client-type history, `I` denotes حقیقی and `N` denotes حقوقی. Net value
-  is buy value minus sell value and remains signed.
-- Missing, invalid, stale and actual zero values remain distinct.
-- Instrument identity is checked before mapping provider data.
-- Daily OHLCV rows are unadjusted. Trading-halt placeholders and corporate
-  actions must be handled before return calculations.
-- Best-limits rows are raw updates, not a trusted order-book snapshot. The
-  feed currently has no verified monotonic sequence or baseline marker;
-  do not infer queue depth or feed it to the sequence-aware reducer.
-- Provider adapters do not alter Hunter/Aper scoring or ranking.
+## Connectivity and deployment caveat
 
-## Production acceptance gates
-1. Build and archive the Android debug APK in CI; keep the JVM test suite and Android lint green.
-2. Connect required app screens to typed TSETMC providers; do not expose raw
-   unvalidated payloads as market values.
-3. Run dated smoke tests (including detailed trade history for intraday bars) from the intended deployment network and record HTTP
-   status, content type, response size, and capture time for each required feed.
-4. Save sanitized real response fixtures and test parsers against them.
-5. Verify field semantics, event timestamps, freshness, halt behavior and
-   corporate-action adjustments.
-6. If the CDN geo-blocks the deployment network, use a controlled server-side
-   relay. Keep relay credentials server-side, never in the APK.
+A community-maintained TSETMC integration reference reports that the CDN API
+has returned geo-block responses from outside Iran since July 2026. Treat this
+as an operational risk that must be rechecked from the actual deployment
+network; it is not an official TSETMC service-level guarantee.
 
-Until all gates pass, the app must not label TSETMC data as live or complete.
+If direct requests are geo-blocked, the app must not pretend that the data is
+live. Production connectivity may require a controlled Iran-based server-side
+relay. Keep relay credentials on the server, never in the Android APK. The
+transport abstraction is deliberately injectable so the direct and relay
+implementations can be tested separately.
+
+The concrete transport must send a browser-like `User-Agent` and an
+`Accept: application/json` header; some endpoints are reported to return
+empty data without a User-Agent. Network calls must execute off the UI thread.
+
+References:
+- https://github.com/amirziveh/tsetmc-skill/blob/master/references/tsetmc-api-endpoints.md
+- https://github.com/amirziveh/tsetmc-skill/blob/master/references/data-schemas.md
+- https://github.com/Glyphack/pytse-client/blob/master/pytse_client/tse_settings.py
+- https://github.com/amirziveh/tsetmc-skill/blob/master/SKILL.md
+
+## Integration gates before production use
+
+1. Verify each route with a dated live smoke test from the intended deployment
+   network and record HTTP status, content type, payload size, and capture time.
+2. Save sanitized response fixtures; never make unit tests depend on the network.
+3. Validate the JSON envelope and required fields before mapping to domain types.
+4. Preserve source event time and local receive time separately.
+5. Treat empty arrays, missing keys, nulls, stale values, and numeric zero as
+   different states.
+6. Add rate limiting, bounded retries for transient failures, and cache policy
+   only after the endpoint behavior is measured.
+7. Do not use a route for ranking or signals until its schema and freshness
+   behavior have passed contract tests.

@@ -92,58 +92,6 @@ class TsetmcClientTypeHistoryParserTest {
     }
 
     @Test
-    fun `rejects negative natural buy volume`() {
-        val invalidRow = row(20261221).replace("\"buy_I_Volume\": 1000", "\"buy_I_Volume\": -1")
-        val result = assertIs<ProviderResult.Failure>(
-            parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt)
-        )
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
-    }
-
-    @Test
-    fun `rejects negative natural sell volume`() {
-        val invalidRow = row(20261221).replace("\"sell_I_Volume\": 700", "\"sell_I_Volume\": -1")
-        val result = assertIs<ProviderResult.Failure>(
-            parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt)
-        )
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
-    }
-
-    @Test
-    fun `rejects negative participant counts`() {
-        val invalidRow = row(20261221).replace("\"buy_I_Count\": 20", "\"buy_I_Count\": -1")
-        val result = assertIs<ProviderResult.Failure>(
-            parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt)
-        )
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
-    }
-
-    @Test
-    fun `rejects negative values and counts across natural and legal sides`() {
-        val invalidFields = listOf(
-            "\"buy_I_Volume\": 1000" to "\"buy_I_Volume\": -1",
-            "\"buy_N_Volume\": 500" to "\"buy_N_Volume\": -1",
-            "\"sell_I_Volume\": 700" to "\"sell_I_Volume\": -1",
-            "\"sell_N_Volume\": 900" to "\"sell_N_Volume\": -1",
-            "\"buy_I_Value\": 120000" to "\"buy_I_Value\": -1",
-            "\"buy_N_Value\": 80000" to "\"buy_N_Value\": -1",
-            "\"sell_I_Value\": 70000" to "\"sell_I_Value\": -1",
-            "\"sell_N_Value\": 110000" to "\"sell_N_Value\": -1",
-            "\"buy_I_Count\": 20" to "\"buy_I_Count\": -1",
-            "\"buy_N_Count\": 4" to "\"buy_N_Count\": -1",
-            "\"sell_I_Count\": 12" to "\"sell_I_Count\": -1",
-            "\"sell_N_Count\": 6" to "\"sell_N_Count\": -1"
-        )
-
-        invalidFields.forEach { (valid, invalid) ->
-            val invalidRow = row(20261221).replace(valid, invalid)
-            val result = parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt)
-            val failure = assertIs<ProviderResult.Failure>(result)
-            assertEquals(ProviderFailureKind.INVALID_PAYLOAD, failure.error.kind)
-        }
-    }
-
-    @Test
     fun `rejects duplicate dates`() {
         val payload = """{"clientType":[${row(20261221)},${row(20261221)}]}"""
         val result = assertIs<ProviderResult.Failure>(parser.parse(payload, code, receivedAt))

@@ -9,7 +9,6 @@ import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.MarketCandle
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 /**
  * TSETMC daily-history adapter for the provider-neutral candle contract.
@@ -32,14 +31,6 @@ class TsetmcCandleHistoryProvider(
 
     override fun fetchCandles(query: CandleQuery): ProviderResult<List<MarketCandle>> {
         val requestedAt = clock()
-        if (!query.until.isAfter(query.from)) {
-            return failure(
-                ProviderFailureKind.INVALID_PAYLOAD,
-                "Candle query end must be after its start",
-                requestedAt,
-                retryable = false
-            )
-        }
         if (query.interval != CandleInterval.ONE_DAY) {
             return failure(
                 ProviderFailureKind.INVALID_PAYLOAD,
@@ -60,13 +51,7 @@ class TsetmcCandleHistoryProvider(
             )
         }
 
-        // Request only enough recent daily bars to cover the caller's calendar window
-        // plus boundary sessions, instead of downloading the instrument's full history.
-        val requestCount = if (historyLimit > 0) historyLimit else
-            (ChronoUnit.DAYS.between(query.from, query.until).coerceAtLeast(1L) + 2L)
-                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-
-        return when (val response = client.get(TsetmcEndpoints.dailyClosingPrices(insCode, requestCount))) {
+        return when (val response = client.get(TsetmcEndpoints.dailyClosingPrices(insCode, historyLimit))) {
             is ProviderResult.Failure -> response
             is ProviderResult.Success -> when (
                 val parsed = parser.parse(response.value, insCode, response.receivedAt)

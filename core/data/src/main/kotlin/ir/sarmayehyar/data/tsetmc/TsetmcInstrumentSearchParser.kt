@@ -36,7 +36,7 @@ class TsetmcInstrumentSearchParser(
             val results = rows.mapIndexed { index, element ->
                 val row = element as? JsonObject
                     ?: throw IllegalArgumentException("Search row $index is not an object")
-                val code = row.primitiveText("insCode")
+                val code = row.string("insCode")
                     ?: throw IllegalArgumentException("Search row $index has no insCode")
                 val symbol = row.string("lVal18AFC")
                     ?.takeIf { it.isNotBlank() }
@@ -46,7 +46,7 @@ class TsetmcInstrumentSearchParser(
                     ?: throw IllegalArgumentException("Search row $index has no full name")
 
                 TsetmcInstrumentSearchResult(
-                    insCode = parseTsetmcInsCode(code),
+                    insCode = TsetmcInsCode(code),
                     symbol = symbol,
                     fullName = fullName,
                     isin = row.optionalString("cIsin"),
@@ -55,13 +55,8 @@ class TsetmcInstrumentSearchParser(
             }
             ProviderResult.Success(results, receivedAt)
         } catch (error: Exception) {
-            invalid(receivedAt, "Malformed TSETMC instrument search payload: ${error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName}")
+            invalid(receivedAt, "Malformed TSETMC instrument search payload")
         }
-    }
-
-    private fun JsonObject.primitiveText(key: String): String? {
-        val value = this[key] as? JsonPrimitive ?: return null
-        return value.contentOrNull
     }
 
     private fun JsonObject.string(key: String): String? {
