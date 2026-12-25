@@ -20,13 +20,7 @@ data class MarketCandle(
     val low: BigDecimal,
     val close: BigDecimal,
     val volume: Long,
-    val source: String,
-    /** Previous session's unadjusted close, used for corporate-action adjustment. */
-    val previousClose: BigDecimal? = null,
-    /** Last traded price reported for this session, when available. */
-    val lastTradePrice: BigDecimal? = null,
-    /** Total traded value in rial reported by TSETMC for this session (qTotCap). */
-    val tradedValueRial: BigDecimal? = null
+    val source: String
 ) {
     init {
         require(closeTime.isAfter(openTime)) { "Candle closeTime must be after openTime" }
@@ -40,15 +34,6 @@ data class MarketCandle(
         }
         require(volume >= 0) { "Volume must not be negative" }
         require(source.isNotBlank()) { "Source must not be blank" }
-        require(previousClose == null || previousClose.signum() >= 0) {
-            "Previous close must not be negative"
-        }
-        require(lastTradePrice == null || lastTradePrice.signum() >= 0) {
-            "Last trade price must not be negative"
-        }
-        require(tradedValueRial == null || tradedValueRial.signum() >= 0) {
-            "Traded value must not be negative"
-        }
     }
 }
 
@@ -57,7 +42,6 @@ enum class CandleInterval {
     FIVE_MINUTES,
     FIFTEEN_MINUTES,
     ONE_HOUR,
-    THREE_HOURS,
     ONE_DAY,
     ONE_WEEK
 }

@@ -48,16 +48,6 @@ class TsetmcClosingPriceInfoParserTest {
     }
 
     @Test
-    fun `normalizes numeric InsCode without floating point rounding`() {
-        val payload = """{"closingPriceInfo":{"insCode":4.634855919322409E16,"pClosing":3150}}"""
-        val result = assertIs<ProviderResult.Success<TsetmcClosingPriceInfo>>(
-            parser.parse(payload, code, receivedAt)
-        )
-        assertEquals(code, result.value.insCode)
-        assertEquals(BigDecimal("3150"), result.value.closingPrice)
-    }
-
-    @Test
     fun `preserves missing optional values as null`() {
         val payload = """
             {"closingPriceInfo":{
@@ -145,42 +135,37 @@ class TsetmcClosingPriceInfoParserTest {
             """{"closingPriceInfo":{"insCode":"46348559193224090","pClosing":0,"zTotTran":0}}""",
             code, receivedAt
         )
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(negativePrice).error.kind)
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(negativeTradeCount).error.kind)
+        assertEquals(
+            ProviderFailureKind.INVALID_PAYLOAD,
+            assertIs<ProviderResult.Failure>(negativePrice).error.kind
+        )
+        assertEquals(
+            ProviderFailureKind.INVALID_PAYLOAD,
+            assertIs<ProviderResult.Failure>(negativeTradeCount).error.kind
+        )
         val acceptedZero = assertIs<ProviderResult.Success<TsetmcClosingPriceInfo>>(zeroValues)
         assertEquals(BigDecimal.ZERO, acceptedZero.value.closingPrice)
         assertEquals(BigDecimal.ZERO, acceptedZero.value.tradeCount)
     }
 
-    @Test
-    fun `accepts numeric strings in price count and timestamp fields`() {
-        val payload = """
-            {"closingPriceInfo":{
-              "insCode":"46348559193224090",
-              "pClosing":"3150",
-              "pDrCotVal":"3160.5",
-              "zTotTran":"12",
-              "lastHEven":"123045",
-              "finalLastDate":"20261221"
-            }}
-        """.trimIndent()
-        val result = assertIs<ProviderResult.Success<TsetmcClosingPriceInfo>>(
-            parser.parse(payload, code, receivedAt)
-        )
-        assertEquals(BigDecimal("3150"), result.value.closingPrice)
-        assertEquals(BigDecimal("3160.5"), result.value.lastTradePrice)
-        assertEquals(BigDecimal("12"), result.value.tradeCount)
-        assertEquals(123045, result.value.lastTradeTime)
-        assertEquals(20261221, result.value.lastTradeDate)
-    }
 
     @Test
-    fun `rejects fractional trade counts`() {
-        val payload = """
-            {"closingPriceInfo":{"insCode":"46348559193224090","pClosing":100,"zTotTran":12.5}}
-        """.trimIndent()
-        val result = assertIs<ProviderResult.Failure>(parser.parse(payload, code, receivedAt))
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
+    fun `rejects numeric strings for price count and timestamp fields`() {
+        val quotedPrice = parser.parse(
+            """{"closingPriceInfo":{"insCode":"46348559193224090","pClosing":"3150"}}""",
+            code, receivedAt
+        )
+        val quotedCount = parser.parse(
+            """{"closingPriceInfo":{"insCode":"46348559193224090","pClosing":3150,"zTotTran":"12"}}""",
+            code, receivedAt
+        )
+        val quotedTime = parser.parse(
+            """{"closingPriceInfo":{"insCode":"46348559193224090","pClosing":3150,"lastHEven":"123045"}}""",
+            code, receivedAt
+        )
+        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(quotedPrice).error.kind)
+        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(quotedCount).error.kind)
+        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(quotedTime).error.kind)
     }
 
     @Test

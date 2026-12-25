@@ -27,7 +27,7 @@ class TsetmcMarketDataIntegrationContractTest {
     private val searchPayload = """{"instrumentSearch":[{"insCode":"$code","lVal18AFC":"فولاد","lVal30":"فولاد مباركه اصفهان","cIsin":"IRO1FOLD0009","flowTitle":"بازار بورس"}]}"""
     private val detailsPayload = """{"instrumentInfo":{"insCode":"$code","lVal18AFC":"فولاد","lVal30":"فولاد مباركه اصفهان","cIsin":"IRO1FOLD0009","flowTitle":"بازار بورس","flow":1}}"""
     private val snapshotPayload = """{"closingPriceInfo":{"insCode":"$code","pClosing":3150,"pDrCotVal":3160,"priceFirst":3100,"priceYesterday":3000,"priceMin":3050,"priceMax":3200,"priceChange":150,"priceChangePercent":5,"zTotTran":12000,"lastHEven":123045,"finalLastDate":20261222}}"""
-    private val candlesPayload = """{"closingPriceDaily":[{"insCode":"$code","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000,"qTotCap":50000000000}]}"""
+    private val candlesPayload = """{"closingPriceDaily":[{"insCode":"$code","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000}]}"""
     private val activityPayload = """{"clientType":[{"recDate":20261222,"insCode":"$code","buy_I_Volume":1000,"buy_N_Volume":500,"buy_I_Value":120000,"buy_N_Value":80000,"buy_I_Count":20,"buy_N_Count":4,"sell_I_Volume":700,"sell_N_Volume":900,"sell_I_Value":70000,"sell_N_Value":110000,"sell_I_Count":12,"sell_N_Count":6}]}"""
     private val currentClientTypePayload = """{"clientType":{"buy_I_Volume":1000,"buy_N_Volume":500,"sell_I_Volume":700,"sell_N_Volume":900,"buy_CountI":20,"buy_CountN":4,"sell_CountI":12,"sell_CountN":6}}"""
     private val bestLimitsPayload = """{"bestLimits":[{"number":1,"zOrdMeDem":12,"zOrdMeOf":8,"pMeDem":3150,"pMeOf":3160,"qTitMeDem":120000,"qTitMeOf":90000}]}"""
@@ -107,6 +107,5 @@ class TsetmcMarketDataIntegrationContractTest {
         assertTrue(snapshot.value.observations.all { it.source == snapshot.value.source })
         assertTrue(snapshot.value.observations.all { it.receivedTime == receivedAt })
         assertEquals("TSETMC", candles.value.single().source)
-        assertEquals(java.math.BigDecimal("50000000000"), candles.value.single().tradedValueRial)
     }
 }

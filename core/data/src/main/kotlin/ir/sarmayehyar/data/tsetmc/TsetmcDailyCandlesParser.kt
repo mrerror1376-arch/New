@@ -22,8 +22,7 @@ import java.time.format.DateTimeFormatter
  * Strict parser for ClosingPrice/GetClosingPriceDailyList/{insCode}/{top}.
  *
  * This endpoint's closingPriceDaily rows provide dEven, priceFirst,
- * priceMax, priceMin, pClosing, pDrCotVal, priceYesterday, qTotTran5J and qTotCap.
- * It is deliberately used
+ * priceMax, priceMin, pClosing and qTotTran5J. It is deliberately used
  * instead of guessing the undocumented ChartData row layout.
  *
  * Halt/placeholder rows are preserved as reported. Consumers must not
@@ -77,10 +76,7 @@ class TsetmcDailyCandlesParser(
                     low = low,
                     close = close,
                     volume = volume,
-                    source = "TSETMC",
-                    previousClose = row.optionalDecimal("priceYesterday"),
-                    lastTradePrice = row.optionalDecimal("pDrCotVal"),
-                    tradedValueRial = row.optionalDecimal("qTotCap")
+                    source = "TSETMC"
                 )
             }
 
@@ -100,17 +96,6 @@ class TsetmcDailyCandlesParser(
     private fun JsonObject.requiredLong(key: String): Long =
         requiredNumberText(key).toBigDecimalOrNull()?.longValueExact()
             ?: throw IllegalArgumentException("Missing or invalid integer field: $key")
-
-    private fun JsonObject.optionalDecimal(key: String): BigDecimal? {
-        val value = this[key] ?: return null
-        if (value == JsonNull) return null
-        val primitive = value as? JsonPrimitive
-            ?: throw IllegalArgumentException("Invalid decimal field: $key")
-        val text = primitive.contentOrNull?.trim()
-            ?: throw IllegalArgumentException("Invalid decimal field: $key")
-        return text.toBigDecimalOrNull()
-            ?: throw IllegalArgumentException("Invalid decimal field: $key")
-    }
 
     private fun JsonObject.requiredDecimal(key: String): BigDecimal =
         requiredNumberText(key).toBigDecimalOrNull()

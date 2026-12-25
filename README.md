@@ -10,7 +10,7 @@ Included:
 - Market data and data-quality controls
 - Technical, money-flow, fundamental, industry and market-regime analysis
 - Risk, exit assessment and portfolio decision support
-- Point-in-time next-open backtest engine (foundation; full market realism and out-of-sample validation pending)
+- Reproducible backtesting and validation
 - Persian RTL Android-first interface
 
 Explicitly excluded for now:
@@ -43,4 +43,4 @@ Explicitly excluded for now:
 
 ## Status
 
-Active development on `rebuild/bourse-only`. Implemented capabilities and remaining release gates are tracked in the roadmap and `docs/QUALITY_GATES.md`. No legacy application pages are imported.
+Repository initialized. Implementation starts with P0. No legacy application pages are imported.

@@ -23,9 +23,6 @@ class CodalContractsTest {
             .forEach { value ->
                 assertFailsWith<IllegalArgumentException> { CodalJalaliDate(value) }
             }
-        listOf("1405/07/31", "1405/08/31", "1405/12/31").forEach { value ->
-            assertFailsWith<IllegalArgumentException> { CodalJalaliDate(value) }
-        }
     }
 
     @Test

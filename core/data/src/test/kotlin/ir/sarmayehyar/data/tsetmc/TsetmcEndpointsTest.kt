@@ -104,20 +104,4 @@ class TsetmcEndpointsTest {
             TsetmcEndpoints.instrumentState(code, LocalDate.parse("2026-12-22"))
         )
     }
-    @Test
-    fun `builds detailed dated trade history endpoint by default`() {
-        assertEquals(
-            base + "Trade/GetTradeHistory/12345678901234567/20261223/false",
-            TsetmcEndpoints.tradeHistory(code, LocalDate.parse("2026-12-23"))
-        )
-    }
-
-    @Test
-    fun `supports explicitly summarized trade history endpoint`() {
-        assertEquals(
-            base + "Trade/GetTradeHistory/12345678901234567/20261223/true",
-            TsetmcEndpoints.tradeHistory(code, LocalDate.parse("2026-12-23"), summarize = true)
-        )
-    }
-
 }

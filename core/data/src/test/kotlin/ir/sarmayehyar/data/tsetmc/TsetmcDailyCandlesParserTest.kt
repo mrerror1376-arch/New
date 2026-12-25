@@ -19,7 +19,7 @@ class TsetmcDailyCandlesParserTest {
     fun `parses daily OHLCV and sorts chronologically`() {
         val payload = """
             {"closingPriceDaily":[
-              {"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"pDrCotVal":122,"priceYesterday":115,"qTotTran5J":9000,"qTotCap":123456789000},
+              {"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000},
               {"insCode":"46348559193224090","dEven":20261220,"priceFirst":100,"priceMax":115,"priceMin":95,"pClosing":110,"qTotTran5J":7000}
             ]}
         """.trimIndent()
@@ -34,16 +34,11 @@ class TsetmcDailyCandlesParserTest {
         assertEquals(BigDecimal("115"), first.high)
         assertEquals(BigDecimal("95"), first.low)
         assertEquals(BigDecimal("110"), first.close)
-        assertEquals(null, first.lastTradePrice)
         assertEquals(7000L, first.volume)
-        assertEquals(null, first.previousClose)
         assertEquals(
             java.time.LocalDate.parse("2026-12-20").atStartOfDay(ZoneId.of("Asia/Tehran")).toInstant(),
             first.openTime
         )
-        assertEquals(BigDecimal("115"), result.value.last().previousClose)
-        assertEquals(BigDecimal("122"), result.value.last().lastTradePrice)
-        assertEquals(BigDecimal("123456789000"), result.value.last().tradedValueRial)
         assertEquals(receivedAt, result.receivedAt)
     }
 
@@ -59,7 +54,6 @@ class TsetmcDailyCandlesParserTest {
         )
         assertEquals(BigDecimal.ZERO, result.value.single().close)
         assertEquals(0L, result.value.single().volume)
-        assertEquals(null, result.value.single().previousClose)
     }
 
     @Test
@@ -124,52 +118,6 @@ class TsetmcDailyCandlesParserTest {
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(quotedPrice).error.kind)
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(quotedDate).error.kind)
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(quotedVolume).error.kind)
-    }
-
-    @Test
-    fun `rejects malformed optional previous close and last trade price`() {
-        val malformedPreviousClose = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"priceYesterday":"bad","pDrCotVal":122,"qTotTran5J":9000}]}""",
-            code, receivedAt
-        )
-        val malformedLastTradePrice = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"priceYesterday":115,"pDrCotVal":"bad","qTotTran5J":9000}]}""",
-            code, receivedAt
-        )
-        assertEquals(
-            ProviderFailureKind.INVALID_PAYLOAD,
-            assertIs<ProviderResult.Failure>(malformedPreviousClose).error.kind
-        )
-        assertEquals(
-            ProviderFailureKind.INVALID_PAYLOAD,
-            assertIs<ProviderResult.Failure>(malformedLastTradePrice).error.kind
-        )
-    }
-
-    @Test
-    fun `rejects malformed and negative reported traded value`() {
-        val malformed = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000,"qTotCap":"bad"}]}""",
-            code, receivedAt
-        )
-        val negative = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000,"qTotCap":-1}]}""",
-            code, receivedAt
-        )
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(malformed).error.kind)
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(negative).error.kind)
-    }
-
-    @Test
-    fun `rejects negative reported last trade price`() {
-        val negativeLastTrade = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"pDrCotVal":-1,"qTotTran5J":9000}]}""",
-            code, receivedAt
-        )
-        assertEquals(
-            ProviderFailureKind.INVALID_PAYLOAD,
-            assertIs<ProviderResult.Failure>(negativeLastTrade).error.kind
-        )
     }
 
     @Test

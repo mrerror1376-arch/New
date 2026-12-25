@@ -21,38 +21,8 @@ value class TsetmcInsCode(val value: String) {
     }
 }
 
-
-/**
- * TSETMC can serialize its 64-bit InsCode as a JSON number. Normalize the
- * original decimal representation without passing through Double/Long.
- */
-internal fun parseTsetmcInsCode(raw: String): TsetmcInsCode {
-    val value = raw.trim()
-    val digits = if (value.matches(Regex("[0-9]{15,20}"))) {
-        value
-    } else {
-        value.toBigDecimalOrNull()?.toBigIntegerExact()?.toString()
-            ?: throw IllegalArgumentException("TSETMC InsCode must contain 15 to 20 digits")
-    }
-    return TsetmcInsCode(digits)
-}
-
 object TsetmcEndpoints {
     const val BASE_URL = "https://cdn.tsetmc.com/api/"
-
-
-    fun marketWatch(
-        market: Int = 0,
-        hEven: Int = 0,
-        refId: Int = 0,
-        withBestLimits: Boolean = false,
-        showTraded: Boolean = false
-    ): String {
-        require(market >= 0 && hEven >= 0 && refId >= 0)
-        val paperTypes = (0..8).joinToString("&") { "paperTypes%5B$it%5D=${it + 1}" }
-        return BASE_URL + "ClosingPrice/GetMarketWatch?market=$market&industrialGroup=&$paperTypes" +
-            "&showTraded=$showTraded&withBestLimits=$withBestLimits&hEven=$hEven&RefID=$refId"
-    }
 
     fun instrumentSearch(query: String): String {
         require(query.isNotBlank()) { "Search query must not be blank" }
@@ -77,18 +47,6 @@ object TsetmcEndpoints {
         require(count >= 0) { "Daily closing price count must not be negative" }
         return BASE_URL + "ClosingPrice/GetClosingPriceDailyList/" + insCode.value + "/" + count
     }
-
-    /**
-     * Dated TSETMC trade tape. summarize=false requests the detailed trade rows
-     * needed for OHLCV aggregation; callers must still validate/cull cancelled
-     * trades from the returned payload before building candles.
-     */
-    fun tradeHistory(
-        insCode: TsetmcInsCode,
-        date: LocalDate,
-        summarize: Boolean = false
-    ): String = BASE_URL + "Trade/GetTradeHistory/" + insCode.value + "/" +
-        date.format(DateTimeFormatter.BASIC_ISO_DATE) + "/" + summarize
 
     fun clientType(insCode: TsetmcInsCode): String =
         BASE_URL + "ClientType/GetClientType/" + insCode.value + "/1/0"

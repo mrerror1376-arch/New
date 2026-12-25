@@ -39,15 +39,6 @@ class TsetmcInstrumentSearchParserTest {
     }
 
     @Test
-    fun `accepts numeric InsCode without floating point rounding`() {
-        val payload = """{"instrumentSearch":[{"insCode":4.634855919322409E16,"lVal18AFC":"فولاد","lVal30":"فولاد مباركه اصفهان"}]}"""
-        val result = assertIs<ProviderResult.Success<List<TsetmcInstrumentSearchResult>>>(
-            parser.parse(payload, receivedAt)
-        )
-        assertEquals("46348559193224090", result.value.single().insCode.value)
-    }
-
-    @Test
     fun `accepts valid empty search result`() {
         val result = assertIs<ProviderResult.Success<List<TsetmcInstrumentSearchResult>>>(
             parser.parse("""{"instrumentSearch":[]}""", receivedAt)

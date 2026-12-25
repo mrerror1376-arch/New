@@ -33,9 +33,8 @@ data class TsetmcClosingPriceInfo(
 )
 
 /**
- * Parses the per-instrument closing-price snapshot. TSETMC has returned
- * numeric values both as JSON numbers and as numeric strings; both are
- * accepted, while malformed, negative and missing price data remain rejected.
+ * Parses the per-instrument closing-price snapshot. No missing price or
+ * activity field is coerced to zero; at least one actual price is required.
  */
 class TsetmcClosingPriceInfoParser(
     private val json: Json = Json { isLenient = false; ignoreUnknownKeys = true }
@@ -50,7 +49,7 @@ class TsetmcClosingPriceInfoParser(
                 ?: return invalid(receivedAt, "TSETMC closing-price root is not an object")
             val info = root["closingPriceInfo"] as? JsonObject
                 ?: return invalid(receivedAt, "TSETMC response has no closingPriceInfo object")
-            val code = parseTsetmcInsCode(info.requiredString("insCode"))
+            val code = TsetmcInsCode(info.requiredString("insCode"))
             require(code == expectedInsCode) { "Closing-price data belongs to another instrument" }
 
             val closing = info.optionalDecimal("pClosing")
@@ -69,9 +68,6 @@ class TsetmcClosingPriceInfoParser(
             val tradeCount = info.optionalDecimal("zTotTran")
             require(tradeCount == null || tradeCount.signum() >= 0) {
                 "TSETMC trade count must not be negative"
-            }
-            require(tradeCount == null || tradeCount.stripTrailingZeros().scale() <= 0) {
-                "TSETMC trade count must be an integer"
             }
             if (low != null && high != null) {
                 require(high >= low) { "Daily maximum price is below minimum price" }
@@ -103,8 +99,7 @@ class TsetmcClosingPriceInfoParser(
                 receivedAt
             )
         } catch (error: Exception) {
-            val reason = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
-            invalid(receivedAt, "Malformed TSETMC closing-price info payload: $reason")
+            invalid(receivedAt, "Malformed TSETMC closing-price info payload")
         }
     }
 
@@ -131,9 +126,9 @@ class TsetmcClosingPriceInfoParser(
         if (value == JsonNull) return null
         val primitive = value as? JsonPrimitive
             ?: throw IllegalArgumentException("Invalid decimal field: $key")
-        val text = primitive.contentOrNull?.trim()
+        require(!primitive.isString) { "Decimal field must be a JSON number: $key" }
+        val text = primitive.contentOrNull
             ?: throw IllegalArgumentException("Invalid decimal field: $key")
-        require(text.isNotEmpty()) { "Empty decimal field: $key" }
         return text.toBigDecimalOrNull()
             ?: throw IllegalArgumentException("Invalid decimal field: $key")
     }
@@ -143,9 +138,9 @@ class TsetmcClosingPriceInfoParser(
         if (value == JsonNull) return null
         val primitive = value as? JsonPrimitive
             ?: throw IllegalArgumentException("Invalid integer field: $key")
-        val text = primitive.contentOrNull?.trim()
+        require(!primitive.isString) { "Integer field must be a JSON number: $key" }
+        val text = primitive.contentOrNull
             ?: throw IllegalArgumentException("Invalid integer field: $key")
-        require(text.isNotEmpty()) { "Empty integer field: $key" }
         return text.toBigDecimalOrNull()?.longValueExact()
             ?: throw IllegalArgumentException("Invalid integer field: $key")
     }

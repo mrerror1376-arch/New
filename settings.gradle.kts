@@ -1,19 +1,9 @@
 pluginManagement {
-    repositories {
-        google()
-        gradlePluginPortal()
-        mavenCentral()
-    }
+    repositories { gradlePluginPortal(); google(); mavenCentral() }
 }
-
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-    }
+    repositories { google(); mavenCentral() }
 }
-
 rootProject.name = "sarmayehyar-new"
-
-include(":core:domain", ":core:data", ":androidApp")
+include(":core:domain", ":core:data", ":features:portfolio", ":features:markets", ":features:analytics", ":features:watchlist", ":features:alerts")
