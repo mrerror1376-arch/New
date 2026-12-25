@@ -72,6 +72,14 @@ jobs:
 
           payload = json.loads(body.decode("utf-8-sig"))
           letters = payload.get("Letters") if isinstance(payload, dict) else None
+          if not isinstance(payload, dict):
+              raise RuntimeError("Codal response root is not an object")
+          total = payload.get("Total")
+          page = payload.get("Page")
+          if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+              raise RuntimeError("Codal Total is missing or is not a non-negative integer")
+          if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+              raise RuntimeError("Codal Page is missing or is not a positive integer")
           if not isinstance(letters, list):
               raise RuntimeError("Codal response has no Letters array")
           if not letters:
@@ -85,13 +93,22 @@ jobs:
               symbol = row.get("Symbol")
               title = row.get("Title")
               published = row.get("PublishDateTime") or row.get("SentDateTime")
-              if tracing is None or not str(tracing).isdigit():
+              if isinstance(tracing, bool) or not str(tracing).isdigit():
+                  continue
+              if int(tracing) > 9_223_372_036_854_775_807:
                   continue
               if not isinstance(symbol, str) or not symbol.strip():
                   continue
               if not isinstance(title, str) or not title.strip():
                   continue
               if not isinstance(published, str) or not published.strip():
+                  continue
+              date_part = published[:10].replace("-", "/")
+              date_parts = date_part.split("/")
+              if len(date_parts) != 3 or not all(part.isdigit() for part in date_parts):
+                  continue
+              year, month, day = map(int, date_parts)
+              if len(date_parts[0]) != 4 or month not in range(1, 13) or day not in range(1, 32):
                   continue
               valid.append(row)
 
@@ -165,6 +182,8 @@ jobs:
           if not matches:
               raise RuntimeError("Exact symbol فولاد not found in live search results")
           row = matches[0]
+          if not isinstance(row.get("lVal30"), str) or not row["lVal30"].strip():
+              raise RuntimeError("Exact symbol search row has no full instrument name")
           code = str(row.get("insCode", ""))
           if not code.isdigit() or not 15 <= len(code) <= 20:
               raise RuntimeError(f"Invalid InsCode: {code!r}")
@@ -195,6 +214,14 @@ jobs:
           missing_market_fields = [key for key in market_fields if key not in market_row]
           if missing_market_fields:
               raise RuntimeError("MarketWatch fields missing: " + ", ".join(missing_market_fields))
+          for key in ("pdv", "pcl", "py", "pf", "pmn", "pmx", "qtj", "qtc"):
+              value = market_row.get(key)
+              if isinstance(value, bool) or not isinstance(value, (int, float)):
+                  raise RuntimeError(f"MarketWatch {key} is not a JSON number")
+          for key in ("ztt", "bv"):
+              value = market_row.get(key)
+              if isinstance(value, bool) or not isinstance(value, int):
+                  raise RuntimeError(f"MarketWatch {key} is not a JSON integer")
           if market_row.get("lva") != "فولاد":
               raise RuntimeError("MarketWatch symbol field lva does not match فولاد")
           print(
@@ -262,6 +289,10 @@ jobs:
           missing_daily_fields = [key for key in daily_fields if daily_row.get(key) is None]
           if missing_daily_fields:
               raise RuntimeError("Daily history fields missing: " + ", ".join(missing_daily_fields))
+          for key in ("dEven", "priceFirst", "priceMax", "priceMin", "pClosing", "qTotTran5J"):
+              value = daily_row.get(key)
+              if isinstance(value, bool) or not isinstance(value, (int, float)):
+                  raise RuntimeError(f"Daily history {key} is not a JSON number")
 
           client_rows = feed_values["client_type_history"]
           if not client_rows:
@@ -281,6 +312,19 @@ jobs:
           missing_client_fields = [key for key in client_fields if client_row.get(key) is None]
           if missing_client_fields:
               raise RuntimeError("Client-type history fields missing: " + ", ".join(missing_client_fields))
+          for key in (
+              "buy_I_Volume", "buy_N_Volume", "buy_I_Value", "buy_N_Value",
+              "sell_I_Volume", "sell_N_Volume", "sell_I_Value", "sell_N_Value"
+          ):
+              value = client_row.get(key)
+              if isinstance(value, bool) or not isinstance(value, (int, float)):
+                  raise RuntimeError(f"Client-type history {key} is not a JSON number")
+          for key in (
+              "recDate", "buy_I_Count", "buy_N_Count", "sell_I_Count", "sell_N_Count"
+          ):
+              value = client_row.get(key)
+              if isinstance(value, bool) or not isinstance(value, int):
+                  raise RuntimeError(f"Client-type history {key} is not a JSON integer")
 
           print("LIVE_TSETMC_SMOKE_OK")
           print(f"symbol={row.get('lVal18AFC')} | insCode={code}")
