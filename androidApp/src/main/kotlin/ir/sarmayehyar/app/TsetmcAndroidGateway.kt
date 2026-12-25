@@ -22,6 +22,7 @@ import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentSearchProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcIntradayCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcMarketSnapshotProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcMarketWatchProvider
+import ir.sarmayehyar.data.tsetmc.TsetmcTradingStatusProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcRawClient
 import ir.sarmayehyar.data.tsetmc.TsetmcUrlConnectionTransport
 import ir.sarmayehyar.domain.CandleInterval
@@ -30,6 +31,7 @@ import ir.sarmayehyar.domain.MarketCandle
 import java.time.Instant
 import java.time.LocalDate
 import ir.sarmayehyar.domain.MarketSnapshot
+import ir.sarmayehyar.domain.InstrumentTradingAssessment
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -50,6 +52,7 @@ class TsetmcAndroidGateway(
     private val clientTypeHistoryProvider: ClientTypeHistoryProvider = TsetmcClientTypeHistoryProvider(client)
     private val snapshotProvider: MarketSnapshotProvider = TsetmcMarketSnapshotProvider(client)
     private val marketWatchProvider: MarketWatchProvider = TsetmcMarketWatchProvider(client)
+    private val tradingStatusProvider = TsetmcTradingStatusProvider(client)
     private val closed = AtomicBoolean(false)
 
     fun search(text: String, callback: (ProviderResult<List<InstrumentSearchResult>>) -> Unit) =
@@ -93,6 +96,12 @@ class TsetmcAndroidGateway(
 
     fun fetchSnapshot(instrumentId: InstrumentId, callback: (ProviderResult<MarketSnapshot>) -> Unit) =
         submit(callback) { snapshotProvider.fetchSnapshot(instrumentId) }
+
+    /** Fetches the validated trading-state assessment from ClosingPriceInfo. */
+    fun fetchTradingAssessment(
+        instrumentId: InstrumentId,
+        callback: (ProviderResult<InstrumentTradingAssessment>) -> Unit
+    ) = submit(callback) { tradingStatusProvider.fetchTradingAssessment(instrumentId) }
 
     override fun fetchClientTypeHistory(
         instrumentId: InstrumentId,
