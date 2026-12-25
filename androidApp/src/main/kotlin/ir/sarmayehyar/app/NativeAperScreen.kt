@@ -131,7 +131,7 @@ class AperScanController(
                                 loading = true,
                                 candidates = matches.sortedBy { it.gapPercent },
                                 marketCount = quotes.size,
-                                scanned = index,
+                                scanned = index + 1,
                                 evaluated = evaluated,
                                 skipped = skipped
                             ))
