@@ -30,10 +30,10 @@ jobs:
       - name: Check out selected development branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target_branch }}
+          ref: ${{ inputs.target_branch || github.ref }}
       - name: Report tested source revision
         run: |
-          echo "target_branch=${{ inputs.target_branch }}"
+          echo "target_branch=${{ inputs.target_branch || github.ref_name }}"
           echo "target_commit=$(git rev-parse HEAD)"
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -157,10 +157,10 @@ jobs:
       - name: Check out selected development branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target_branch }}
+          ref: ${{ inputs.target_branch || github.ref }}
       - name: Report tested source revision
         run: |
-          echo "target_branch=${{ inputs.target_branch }}"
+          echo "target_branch=${{ inputs.target_branch || github.ref_name }}"
           echo "target_commit=$(git rev-parse HEAD)"
       - name: Set up Python
         uses: actions/setup-python@v7
