@@ -9,8 +9,8 @@ import java.net.URL
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFailsWith
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class CodalAndroidGatewayTest {
@@ -22,7 +22,7 @@ class CodalAndroidGatewayTest {
             worker = QueuedExecutorService(),
             callbackDispatcher = { command -> command.run() },
             connectionFactory = { url ->
-                DeadlineFakeConnection(url) { elapsedNanos += 81_000_000_000L }.also { fake = it }
+                DeadlineFakeConnection(url, { elapsedNanos += 81_000_000_000L }).also { fake = it }
             },
             monotonicTimeNanos = { elapsedNanos }
         )
@@ -65,11 +65,14 @@ class CodalAndroidGatewayTest {
             }
         )
 
-        assertFailsWith<IllegalArgumentException> {
+        try {
             gateway.transport.get(
                 "https://search.codal.ir/api/search/v2/q",
                 mapOf("Accept" to "application/json")
             )
+            fail("Expected the oversized Codal response to be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: the transport must stop at 2 MB + 1 byte.
         }
         gateway.close()
     }
