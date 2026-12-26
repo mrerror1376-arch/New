@@ -25,7 +25,6 @@ permissions:
 
 jobs:
   codal-live:
-    needs: tsetmc-live
     name: Codal live disclosure search smoke test
     runs-on: ${{ inputs.runner_target == 'iran-network' && fromJSON('["self-hosted", "linux", "x64", "iran-network"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
