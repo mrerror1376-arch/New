@@ -9,6 +9,7 @@ import java.net.URL
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFailsWith
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,7 +39,8 @@ class CodalAndroidGatewayTest {
 
     private class DeadlineFakeConnection(
         url: URL,
-        private val onConnect: () -> Unit
+        private val onConnect: () -> Unit,
+        private val payload: ByteArray = "{}".toByteArray()
     ) : HttpURLConnection(url) {
         val responseReadTimeoutValues = mutableListOf<Int>()
         override fun connect() { onConnect() }
@@ -48,9 +50,28 @@ class CodalAndroidGatewayTest {
             responseReadTimeoutValues += readTimeout
             return 200
         }
-        override fun getInputStream() = ByteArrayInputStream("{}".toByteArray())
+        override fun getInputStream() = ByteArrayInputStream(payload)
         override fun getHeaderField(name: String): String? =
             if (name.equals("Content-Type", true)) "application/json" else null
+    }
+
+    @Test
+    fun rejectsCodalBodyAtOneByteBeyondTheTwoMegabyteLimit() {
+        val gateway = CodalAndroidGateway(
+            worker = QueuedExecutorService(),
+            callbackDispatcher = { command -> command.run() },
+            connectionFactory = { url ->
+                DeadlineFakeConnection(url, {}, ByteArray(2_000_001) { 'x'.code.toByte() })
+            }
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            gateway.transport.get(
+                "https://search.codal.ir/api/search/v2/q",
+                mapOf("Accept" to "application/json")
+            )
+        }
+        gateway.close()
     }
 
     @Test

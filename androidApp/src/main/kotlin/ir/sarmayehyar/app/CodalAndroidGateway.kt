@@ -98,9 +98,10 @@ class CodalAndroidGateway(
                         val output = ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
                         var total = 0
-                        while (true) {
+                        while (total <= 2_000_000) {
                             connection.readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
-                            val count = input.read(buffer)
+                            val allowedRead = minOf(buffer.size, 2_000_001 - total)
+                            val count = input.read(buffer, 0, allowedRead)
                             if (count < 0) break
                             total += count
                             if (total > 2_000_000) throw IllegalArgumentException("Codal response exceeds 2 MB")
