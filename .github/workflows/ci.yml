@@ -23,6 +23,36 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
+      - name: Validate embedded provider smoke scripts
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          lines = Path(".github/workflows/provider-smoke.yml").read_text(encoding="utf-8").splitlines()
+          marker = "          python - <<'PY'"
+          terminator = "          PY"
+          scripts = []
+          index = 0
+          while index < len(lines):
+              if lines[index] == marker:
+                  index += 1
+                  body = []
+                  while index < len(lines) and lines[index] != terminator:
+                      line = lines[index]
+                      if not line.startswith("          "):
+                          raise SystemExit(f"Unexpected heredoc indentation at workflow line {index + 1}")
+                      body.append(line[10:])
+                      index += 1
+                  if index >= len(lines):
+                      raise SystemExit("Unterminated provider smoke Python heredoc")
+                  scripts.append("\n".join(body) + "\n")
+              index += 1
+          if len(scripts) != 2:
+              raise SystemExit(f"Expected 2 embedded provider scripts, found {len(scripts)}")
+          for number, source in enumerate(scripts, start=1):
+              compile(source, f"provider-smoke-{number}.py", "exec")
+              print(f"provider smoke script {number}: syntax OK")
+          PY
         uses: actions/checkout@v7
 
       - name: Set up Java
