@@ -38,9 +38,12 @@ class CodalAndroidGateway(
     }
 ) : AutoCloseable, CodalSearchGateway {
     private val transport = CodalHttpTransport { address, headers ->
-        var current = URI(address)
-        var redirects = 0
+        var browserProfile = false
         while (true) {
+            var current = URI(address)
+            var redirects = 0
+            try {
+                while (true) {
             val host = current.host?.lowercase() ?: throw java.io.IOException("Invalid Codal host")
             require(current.scheme.equals("https", true) && current.userInfo == null &&
                 current.fragment == null && (current.port == -1 || current.port == 443) &&
@@ -57,10 +60,19 @@ class CodalAndroidGateway(
                 connectTimeout = 30000
                 readTimeout = 45000
                 setRequestProperty("Accept", headers["Accept"] ?: "application/json")
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36")
+                setRequestProperty(
+                    "User-Agent",
+                    if (browserProfile) {
+                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
+                    } else {
+                        headers["User-Agent"] ?: "Mozilla/5.0 (compatible; Sarmayehyar/1.0)"
+                    }
+                )
                 setRequestProperty("Accept-Encoding", "identity")
-                setRequestProperty("Cache-Control", "no-cache")
-                setRequestProperty("Referer", "https://codal.ir/")
+                if (browserProfile) {
+                    setRequestProperty("Cache-Control", "no-cache")
+                    setRequestProperty("Referer", "https://codal.ir/")
+                }
             }
             try {
                 val status = connection.responseCode
@@ -87,8 +99,16 @@ class CodalAndroidGateway(
                     } ?: ""
                     return@CodalHttpTransport CodalHttpResponse(status, body, Instant.now(), connection.contentType)
                 }
-            } finally {
-                connection.disconnect()
+                } finally {
+                    connection.disconnect()
+                }
+                }
+            } catch (error: java.io.IOException) {
+                if (browserProfile) throw error
+                // Retry once with the same browser-style profile used by the
+                // Accuracy Native bridge. HTTP responses are returned above,
+                // so 4xx/5xx and invalid payloads never activate this fallback.
+                browserProfile = true
             }
         }
         @Suppress("UNREACHABLE_CODE")
