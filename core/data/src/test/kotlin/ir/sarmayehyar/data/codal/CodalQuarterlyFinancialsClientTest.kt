@@ -520,4 +520,31 @@ class CodalQuarterlyFinancialsClientTest {
         assertFalse(history.isComplete)
     }
 
+    @Test
+    fun marksTheLastSheetFailedWhenItsRequestExceedsTheOverallTimeBudget() {
+        val rows = listOf(filing(1, "1405/06/31", "1405/07/10"))
+        var elapsedMillis = 0L
+        val history = assertIs<ProviderResult.Success<CodalQuarterlyFinancialHistory>>(
+            CodalQuarterlyFinancialsClient(
+                CodalDisclosureSearchPageProvider {
+                    ProviderResult.Success(page(1, rows.size, rows), at)
+                },
+                CodalStatementSheetLoader { _, _ ->
+                    elapsedMillis = 101L
+                    ProviderResult.Success(sheet("100", "2"), at)
+                },
+                monotonicTimeMillis = { elapsedMillis },
+                maxLoadDurationMillis = 100L
+            ).load("فولاد", requiredQuarters = 2)
+        ).value
+
+        assertEquals(1, history.reports.size)
+        assertEquals(
+            "Codal quarterly history exceeded its total time budget",
+            history.reports.single().sheetFailure
+        )
+        assertNull(history.reports.single().financials)
+        assertFalse(history.isComplete)
+    }
+
 }

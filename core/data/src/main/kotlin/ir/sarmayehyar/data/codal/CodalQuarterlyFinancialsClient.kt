@@ -227,7 +227,13 @@ class CodalQuarterlyFinancialsClient(
                     period, periodEnd, filing, null, null, "Codal filing has no report URL"
                 )
             } else {
-                when (val sheet = safeLoadSheet(url, sheetId)) {
+                val sheetResult = safeLoadSheet(url, sheetId)
+                if (timeBudgetExceeded()) {
+                    CodalQuarterlyFinancialReport(
+                        period, periodEnd, filing, null, null,
+                        "Codal quarterly history exceeded its total time budget"
+                    )
+                } else when (val sheet = sheetResult) {
                     is ProviderResult.Failure -> CodalQuarterlyFinancialReport(
                         period, periodEnd, filing, null, null, sheet.error.message
                     )
