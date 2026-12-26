@@ -677,6 +677,7 @@ class HunterScanControllerTest {
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
         assertEquals(1, gateway.intradayRequests.size)
+        assertEquals(95_000L, scheduler.scheduledDelays.last())
 
         scheduler.runNext()
 
@@ -721,8 +722,10 @@ class HunterScanControllerTest {
     private class FakeTimeoutScheduler : HunterScanTimeoutScheduler {
         private data class Pending(val task: () -> Unit, var cancelled: Boolean = false)
         private val pending = mutableListOf<Pending>()
+        val scheduledDelays = mutableListOf<Long>()
         override fun schedule(delayMillis: Long, task: () -> Unit): HunterScanCancellation {
             assertTrue(delayMillis > 0L)
+            scheduledDelays += delayMillis
             val entry = Pending(task)
             pending += entry
             return HunterScanCancellation { entry.cancelled = true }

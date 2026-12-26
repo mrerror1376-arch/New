@@ -91,7 +91,9 @@ class TsetmcAndroidGateway(
         until: Instant,
         intervals: Set<CandleInterval>,
         callback: (ProviderResult<Map<CandleInterval, List<MarketCandle>>>) -> Unit
-    ) = submit(callback) {
+    ) = submit(callback, maxAttempts = 1) {
+        // This provider already performs a bounded multi-day batch (up to 90s).
+        // Replaying the whole batch would multiply its network and time budget.
         intradayCandleHistoryProvider.fetchIntervals(instrumentId, from, until, intervals)
     }
 
@@ -127,8 +129,10 @@ class TsetmcAndroidGateway(
      */
     private fun <T> submit(
         callback: (ProviderResult<T>) -> Unit,
+        maxAttempts: Int = 3,
         request: () -> ProviderResult<T>
     ) {
+        require(maxAttempts in 1..3)
         val requestId = requestSequence.incrementAndGet()
         val completed = AtomicBoolean(false)
         val complete: (ProviderResult<T>) -> Unit = { result ->
@@ -158,7 +162,7 @@ class TsetmcAndroidGateway(
                 if (closed.get()) {
                     cancel()
                 } else {
-                    complete(executeWithRetry(request))
+                    complete(executeWithRetry(maxAttempts, request))
                 }
             }
         } catch (_: RejectedExecutionException) {
@@ -176,8 +180,11 @@ class TsetmcAndroidGateway(
         }
     }
 
-    private fun <T> executeWithRetry(request: () -> ProviderResult<T>): ProviderResult<T> {
-        for (attempt in 0..2) {
+    private fun <T> executeWithRetry(
+        maxAttempts: Int,
+        request: () -> ProviderResult<T>
+    ): ProviderResult<T> {
+        for (attempt in 0 until maxAttempts) {
             if (closed.get() || Thread.currentThread().isInterrupted) {
                 return failed(ProviderFailureKind.UNKNOWN, "TSETMC request was cancelled", false)
             }
@@ -187,7 +194,7 @@ class TsetmcAndroidGateway(
                 failed<T>(ProviderFailureKind.UNKNOWN, "TSETMC provider request failed", retryable = false)
             }
             val failure = result as? ProviderResult.Failure ?: return result
-            if (!failure.error.retryable || attempt == 2) return result
+            if (!failure.error.retryable || attempt == maxAttempts - 1) return result
             try {
                 Thread.sleep(if (attempt == 0) 800L else 2_000L)
             } catch (_: InterruptedException) {

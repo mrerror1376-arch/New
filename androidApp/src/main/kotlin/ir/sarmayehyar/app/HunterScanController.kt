@@ -287,7 +287,10 @@ class HunterScanController(
                                                 CandleInterval.ONE_HOUR,
                                                 CandleInterval.THREE_HOURS
                                             )
-                                            val finishIntraday = armRequestTimeout(token) {
+                                            val finishIntraday = armRequestTimeout(
+                                token,
+                                timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS
+                            ) {
                                                 intradayByInstrument[quote.instrumentId.value] =
                                                     unavailableIntraday(intradayIntervals, now, "مهلت دریافت داده درون‌روزی پایان یافت")
                                                 next(index + 1)
@@ -356,10 +359,14 @@ class HunterScanController(
      * completion function is single-use, so a late callback cannot advance the
      * scan twice after its timeout has already fired.
      */
-    private fun armRequestTimeout(token: Int, onTimeout: () -> Unit): () -> Boolean {
+    private fun armRequestTimeout(
+        token: Int,
+        timeoutMillis: Long = REQUEST_TIMEOUT_MILLIS,
+        onTimeout: () -> Unit
+    ): () -> Boolean {
         val completed = AtomicBoolean(false)
         lateinit var cancellation: HunterScanCancellation
-        cancellation = timeoutScheduler.schedule(REQUEST_TIMEOUT_MILLIS) {
+        cancellation = timeoutScheduler.schedule(timeoutMillis) {
             if (disposed || token != generation || !completed.compareAndSet(false, true)) {
                 return@schedule
             }
@@ -473,6 +480,8 @@ class HunterScanController(
         // 120 prior sessions plus the current session are required for a six-month return.
         const val MIN_RETURN_HISTORY_SESSIONS = 121
         const val REQUEST_TIMEOUT_MILLIS = 25_000L
+        // The provider's multi-day intraday batch has a 90-second total budget.
+        const val INTRADAY_REQUEST_TIMEOUT_MILLIS = 95_000L
         const val FLOW_HISTORY_LOOKBACK_DAYS = 14L
         const val MAX_FLOW_AGE_DAYS = 10L
         const val INTRADAY_CALENDAR_LOOKBACK_DAYS = 10L
