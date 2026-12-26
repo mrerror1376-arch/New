@@ -37,6 +37,9 @@ class MarketSnapshotAssembler {
         if (observations.map { it.metric }.distinct().size != observations.size) {
             return invalid(receivedAt, "Snapshot contains duplicate metric names")
         }
+        if (observations.any { it.eventTime?.isAfter(snapshotTime) == true }) {
+            return invalid(receivedAt, "Observation event timestamp is after the snapshot")
+        }
         if (observations.any { it.eventTime?.isAfter(now) == true }) {
             return invalid(receivedAt, "Observation event timestamp is in the future")
         }

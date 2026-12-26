@@ -17,13 +17,14 @@ class MarketSnapshotTest {
     private fun observation(
         metric: String = "last_price",
         id: InstrumentId = instrumentId,
-        receivedAt: Instant = received.minusSeconds(1)
+        receivedAt: Instant = received.minusSeconds(1),
+        eventAt: Instant = event
     ) = MarketObservation(
         instrumentId = id,
         metric = metric,
         value = BigDecimal.ZERO,
         unit = "IRR",
-        eventTime = event,
+        eventTime = eventAt,
         receivedTime = receivedAt,
         source = "fixture",
         quality = DataQuality.VALID
@@ -84,6 +85,13 @@ class MarketSnapshotTest {
     fun `rejects observation received after snapshot`() {
         assertFailsWith<IllegalArgumentException> {
             snapshot(listOf(observation(receivedAt = received.plusSeconds(1))))
+        }
+    }
+
+    @Test
+    fun `rejects observation event after snapshot time`() {
+        assertFailsWith<IllegalArgumentException> {
+            snapshot(listOf(observation(eventAt = event.plusSeconds(1))))
         }
     }
 

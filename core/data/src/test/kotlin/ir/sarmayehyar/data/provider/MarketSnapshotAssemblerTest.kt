@@ -76,7 +76,7 @@ class MarketSnapshotAssemblerTest {
         val result = assertIs<ProviderResult.Success<*>>(
             assembler.assemble(id, now, received, "aggregate", listOf(missing, invalid, stale), now, 60)
         )
-        val snapshot = result.value as ir.sarmayehyar.domain.MarketSnapshot
+        val snapshot = result.value as ir.sarmayeh.domain.MarketSnapshot
         assertEquals(DataQuality.MISSING, snapshot.observation("missing")?.quality)
         assertEquals(DataQuality.INVALID, snapshot.observation("invalid")?.quality)
         assertEquals("provider stale", snapshot.observation("stale")?.qualityReason)
@@ -115,6 +115,25 @@ class MarketSnapshotAssemblerTest {
             assertIs<ProviderResult.Failure>(
                 assemble(observation(receivedTime = now.plusSeconds(1)))
             ).error.kind
+        )
+    }
+
+    @Test
+    fun `rejects observation events later than the snapshot timestamp`() {
+        val snapshotTime = now.minusSeconds(20)
+        val laterObservation = observation(eventTime = now.minusSeconds(10))
+        val result = assembler.assemble(
+            instrumentId = id,
+            snapshotTime = snapshotTime,
+            receivedAt = received,
+            source = "market-aggregate",
+            observations = listOf(laterObservation),
+            now = now,
+            maxAgeSeconds = 60
+        )
+        assertEquals(
+            ProviderFailureKind.INVALID_PAYLOAD,
+            assertIs<ProviderResult.Failure>(result).error.kind
         )
     }
 }

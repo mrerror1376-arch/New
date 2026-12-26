@@ -50,6 +50,11 @@ data class MarketSnapshot(
         require(observations.all { !it.receivedTime.isAfter(receivedTime) }) {
             "An observation cannot be received after its containing snapshot"
         }
+        require(observations.all { observation ->
+            observation.eventTime == null || !observation.eventTime.isAfter(snapshotTime)
+        }) {
+            "An observation event cannot be after its containing snapshot"
+        }
         require(observations.map { it.metric }.distinct().size == observations.size) {
             "Snapshot metric names must be unique"
         }
