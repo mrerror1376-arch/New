@@ -33,6 +33,10 @@ class TechnicalIndicatorsTest {
         assertEquals(3.5, TechnicalIndicators.ema(listOf(1.0, 2.0, 3.0, 5.0), 3)!!, 1e-9)
     }
 
+    @Test fun emaSeedDoesNotOverflowForLargeFinitePrices() {
+        assertEquals(1e308, TechnicalIndicators.ema(List(3) { 1e308 }, 3)!!, 1e292)
+    }
+
     @Test fun emaRejectsInsufficientAndInvalidInput() {
         assertNull(TechnicalIndicators.ema(listOf(1.0, 2.0), 3))
         assertNull(TechnicalIndicators.ema(listOf(1.0, Double.NaN, 3.0), 2))

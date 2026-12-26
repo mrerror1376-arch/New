@@ -151,7 +151,12 @@ object TechnicalIndicators {
     private fun emaSeries(values: List<Double>, period: Int): List<Double?> {
         if (period <= 0 || values.size < period) return emptyList()
         val result = MutableList<Double?>(values.size) { null }
-        var previous = values.take(period).average()
+        // Incremental mean avoids overflowing the SMA seed when finite prices are large.
+        var previous = values[0]
+        for (index in 1 until period) {
+            previous += (values[index] - previous) / (index + 1)
+            if (!previous.isFinite()) return emptyList()
+        }
         result[period - 1] = previous
         val alpha = 2.0 / (period + 1.0)
         for (i in period until values.size) {
