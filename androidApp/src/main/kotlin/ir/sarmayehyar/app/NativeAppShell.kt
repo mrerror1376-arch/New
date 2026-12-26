@@ -82,11 +82,7 @@ fun NativeAppShell(
                     }
                 }
                 1 -> ToolPanel("سرمایه من", onBack = null) {
-                    FeatureContent(
-                        "ثبت و مدیریت دارایی‌ها",
-                        "سهام، صندوق، طلا، ارز و وجه نقد؛ همراه با محاسبه ارزش کل و تغییرات دارایی.",
-                        "مرحله توسعه"
-                    )
+                    NativePortfolioScreen()
                 }
                 else -> ToolPanel("بازارها", onBack = null) {
                     TsetmcMarketWatchScreen(gateway, watchlistOnly = false)
