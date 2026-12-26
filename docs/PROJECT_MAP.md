@@ -50,7 +50,8 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │           ├── HunterScanControllerTest.kt
 │           ├── CodalSearchControllerTest.kt
 │           ├── AperScanControllerTest.kt
-│           └── TsetmcAndroidGatewayTest.kt
+│           ├── TsetmcAndroidGatewayTest.kt
+│           └── CodalAndroidGatewayTest.kt
 ├── core/
 │   ├── domain/
 │   │   ├── build.gradle.kts
