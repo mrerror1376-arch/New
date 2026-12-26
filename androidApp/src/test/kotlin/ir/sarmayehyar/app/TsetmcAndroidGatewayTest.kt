@@ -50,7 +50,8 @@ class TsetmcAndroidGatewayTest {
         gateway.search("فولاد", results::add)
 
         assertEquals(1, results.size)
-        val failure = assertIs<ProviderResult.Failure>(results.single())
+        assertTrue(results.single() is ProviderResult.Failure)
+        val failure = results.single() as ProviderResult.Failure
         assertEquals("TSETMC request was cancelled", failure.error.message)
         assertEquals(0, worker.queuedCount)
     }
