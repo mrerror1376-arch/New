@@ -6,7 +6,6 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertIs
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,7 +26,8 @@ class TsetmcAndroidGatewayTest {
         gateway.close()
 
         assertEquals(1, results.size)
-        val failure = assertIs<ProviderResult.Failure>(results.single())
+        assertTrue(results.single() is ProviderResult.Failure)
+        val failure = results.single() as ProviderResult.Failure
         assertEquals(ProviderFailureKind.UNKNOWN, failure.error.kind)
         assertEquals("TSETMC request was cancelled", failure.error.message)
         assertEquals(false, failure.error.retryable)
@@ -87,7 +87,7 @@ class TsetmcAndroidGatewayTest {
         override fun awaitTermination(timeout: Long, unit: TimeUnit): Boolean = isTerminated()
 
         fun runDiscardedTasks() {
-            discarded.forEach(Runnable::run)
+            discarded.forEach { it.run() }
             discarded.clear()
         }
     }
