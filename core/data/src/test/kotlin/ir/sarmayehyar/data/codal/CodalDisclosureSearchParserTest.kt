@@ -77,6 +77,28 @@ class CodalDisclosureSearchParserTest {
         assertEquals(false, result.error.retryable)
     }
 
+    @Test fun rejectsNegativeTracingNumber() {
+        val result = assertIs<ProviderResult.Failure>(
+            CodalDisclosureSearchParser().parse(
+                """{"Total":1,"Page":1,"Letters":[{"TracingNo":-1,"Symbol":"فولاد","Title":"x","PublishDateTime":"1405/01/01"}]}""",
+                at
+            )
+        )
+        assertEquals(false, result.error.retryable)
+    }
+
+    @Test fun rejectsNegativeTotalAndZeroPage() {
+        val parser = CodalDisclosureSearchParser()
+        val negativeTotal = assertIs<ProviderResult.Failure>(
+            parser.parsePage("""{"Total":-1,"Page":1,"Letters":[]}""", at)
+        )
+        val zeroPage = assertIs<ProviderResult.Failure>(
+            parser.parsePage("""{"Total":0,"Page":0,"Letters":[]}""", at)
+        )
+        assertEquals(false, negativeTotal.error.retryable)
+        assertEquals(false, zeroPage.error.retryable)
+    }
+
     @Test fun missingPaginationMetadataIsRejected() {
         val result = assertIs<ProviderResult.Failure>(
             CodalDisclosureSearchParser().parsePage("""{"Letters":[]}""", at)
