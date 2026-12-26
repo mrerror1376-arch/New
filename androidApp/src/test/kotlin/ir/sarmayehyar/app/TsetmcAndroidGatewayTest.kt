@@ -3,7 +3,13 @@ package ir.sarmayehyar.app
 import ir.sarmayehyar.data.provider.InstrumentSearchResult
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
+import ir.sarmayehyar.data.tsetmc.TsetmcHttpResponse
+import ir.sarmayehyar.data.tsetmc.TsetmcHttpTransport
+import ir.sarmayehyar.data.tsetmc.TsetmcRawClient
+import java.time.Instant
 import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,6 +41,50 @@ class TsetmcAndroidGatewayTest {
         // Simulate a task that was already dequeued by an executor during shutdown.
         worker.runDiscardedTasks()
         assertEquals("A late worker completion must not invoke the callback twice", 1, results.size)
+    }
+
+    @Test
+    fun runningRequestReceivesCancellationOnceEvenIfTransportReturnsAfterClose() {
+        val enteredTransport = CountDownLatch(1)
+        val releaseTransport = CountDownLatch(1)
+        val worker = Executors.newSingleThreadExecutor()
+        val client = TsetmcRawClient(TsetmcHttpTransport {
+            enteredTransport.countDown()
+            // Simulate a blocking transport that does not stop immediately on interruption.
+            while (true) {
+                try {
+                    releaseTransport.await()
+                    break
+                } catch (_: InterruptedException) {
+                    // Keep waiting so the provider can finish after close has already cancelled it.
+                }
+            }
+            TsetmcHttpResponse(200, "{}", Instant.now(), "application/json")
+        })
+        val results = mutableListOf<ProviderResult<List<InstrumentSearchResult>>>()
+        val gateway = TsetmcAndroidGateway(
+            worker = worker,
+            client = client,
+            callbackDispatcher = { command -> command.run() }
+        )
+
+        try {
+            gateway.search("فولاد", results::add)
+            assertTrue("Transport should start", enteredTransport.await(5, TimeUnit.SECONDS))
+
+            gateway.close()
+            assertEquals(1, results.size)
+            val failure = results.single() as ProviderResult.Failure
+            assertEquals("TSETMC request was cancelled", failure.error.message)
+
+            releaseTransport.countDown()
+            assertTrue("Worker should terminate", worker.awaitTermination(5, TimeUnit.SECONDS))
+            assertEquals("Late transport completion must not call back twice", 1, results.size)
+        } finally {
+            releaseTransport.countDown()
+            gateway.close()
+            worker.shutdownNow()
+        }
     }
 
     @Test
