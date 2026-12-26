@@ -41,9 +41,9 @@ jobs:
                   body = []
                   while index < len(lines) and lines[index] != terminator:
                       line = lines[index]
-                      if not line.startswith("          "):
+                      if line and not line.startswith("          "):
                           raise SystemExit(f"Unexpected heredoc indentation at workflow line {index + 1}")
-                      body.append(line[10:])
+                      body.append(line[10:] if line else "")
                       index += 1
                   if index >= len(lines):
                       raise SystemExit("Unterminated provider smoke Python heredoc")
