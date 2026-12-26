@@ -22,7 +22,8 @@ class TsetmcUrlConnectionTransportTest {
         private val status: Int,
         private val payload: ByteArray,
         private val onInputStream: () -> Unit = {},
-        private val responseFailure: java.io.IOException? = null
+        private val responseFailure: java.io.IOException? = null,
+        private val redirectLocation: String? = null
     ) : HttpURLConnection(url) {
         val headers = mutableMapOf<String, String>()
         val readTimeoutValues = mutableListOf<Int>()
@@ -43,12 +44,15 @@ class TsetmcUrlConnectionTransportTest {
             super.setReadTimeout(timeout)
             readTimeoutValues += timeout
         }
-        override fun getHeaderField(name: String): String? =
-            if (name.equals("Content-Type", true)) "application/json; charset=utf-8" else null
+        override fun getHeaderField(name: String): String? = when {
+            name.equals("Content-Type", true) -> "application/json; charset=utf-8"
+            name.equals("Location", true) -> redirectLocation
+            else -> null
+        }
     }
 
     @Test
-    fun `sends browser headers disables redirects and captures response metadata`() {
+    fun `sends baseline headers disables automatic redirects and captures response metadata`() {
         lateinit var fake: FakeConnection
         val transport = TsetmcUrlConnectionTransport(
             clock = { receivedAt },
@@ -118,6 +122,60 @@ class TsetmcUrlConnectionTransportTest {
 
         assertEquals(403, result.statusCode)
         assertEquals(1, attempts)
+    }
+
+
+    @Test
+    fun `follows only an allowed CDN redirect in the fallback profile`() {
+        val connections = mutableListOf<FakeConnection>()
+        var attempts = 0
+        val transport = TsetmcUrlConnectionTransport(
+            connectionFactory = { url ->
+                attempts++
+                val fake = when (attempts) {
+                    1 -> FakeConnection(url, 200, byteArrayOf(), responseFailure = java.io.IOException("offline"))
+                    2 -> FakeConnection(
+                        url, 302, byteArrayOf(),
+                        redirectLocation = "/api/Instrument/GetInstrumentInfo/123"
+                    )
+                    else -> FakeConnection(url, 200, """{"ok":true}""".toByteArray())
+                }
+                connections += fake
+                fake
+            }
+        )
+
+        val result = transport.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
+
+        assertEquals(200, result.statusCode)
+        assertEquals("""{"ok":true}""", result.body)
+        assertEquals(3, attempts)
+        assertEquals("https://www.tsetmc.com/", connections[1].getRequestProperty("Referer"))
+        assertTrue(connections.all { it.disconnected })
+    }
+
+    @Test
+    fun `blocks a fallback redirect to a different host`() {
+        val connections = mutableListOf<FakeConnection>()
+        var attempts = 0
+        val transport = TsetmcUrlConnectionTransport(
+            connectionFactory = { url ->
+                attempts++
+                FakeConnection(
+                    url = url,
+                    status = if (attempts == 1) 200 else 302,
+                    payload = byteArrayOf(),
+                    responseFailure = if (attempts == 1) java.io.IOException("offline") else null,
+                    redirectLocation = "https://example.com/api/steal"
+                ).also { connections += it }
+            }
+        )
+
+        assertFailsWith<java.io.IOException> {
+            transport.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
+        }
+        assertEquals(2, attempts)
+        assertTrue(connections.all { it.disconnected })
     }
 
     @Test
