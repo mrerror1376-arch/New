@@ -117,14 +117,15 @@ class TsetmcMarketWatchProviderTest {
     }
 
     @Test
-    fun `rejects impossible market watch event dates from the raw TSETMC payload`() {
+    fun `ignores impossible optional event dates without discarding market quotes`() {
         val invalidDate = row.replace("\"hEven\":123045", "\"dEven\":20260230, \"hEven\":123045")
-        val result = provider("""{"marketwatch":[$invalidDate]}""")
-            .fetchMarketWatch(MarketWatchQuery())
-
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(result).error.kind)
+        val result = assertIs<ProviderResult.Success<*>>(
+            provider("""{"marketwatch":[$invalidDate]}""").fetchMarketWatch(MarketWatchQuery())
+        )
+        val quote = (result.value as List<*>).single() as ir.sarmayehyar.data.provider.MarketWatchQuote
+        assertNull(quote.eventDate)
+        assertEquals("فولاد", quote.symbol)
     }
-
     @Test
     fun `rejects impossible market watch event times from the raw TSETMC payload`() {
         val invalidTime = row.replace("\"hEven\":123045", "\"hEven\":126060")
