@@ -13,6 +13,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.DateTimeException
+import java.time.LocalDate
 
 /** Strict parser for the bulk ClosingPrice/GetMarketWatch response. */
 class TsetmcMarketWatchParser(
@@ -48,7 +50,7 @@ class TsetmcMarketWatchParser(
                     tradedValueRial = row.optionalDecimal("qtc"),
                     tradeCount = row.optionalLong("ztt"),
                     baseVolume = row.optionalLong("bv"),
-                    eventDate = row.optionalLong("dEven")?.let { Math.toIntExact(it) },
+                    eventDate = row.optionalEventDate("dEven"),
                     eventTime = row.optionalLong("hEven")?.let { Math.toIntExact(it) },
                     receivedAt = receivedAt
                 )
@@ -87,6 +89,19 @@ class TsetmcMarketWatchParser(
         val text = optionalText(key)?.trim()?.takeIf { it.isNotEmpty() && it != "-" } ?: return null
         return text.toBigDecimalOrNull()?.longValueExact()
             ?: throw IllegalArgumentException("Invalid integer field: $key")
+    }
+
+    /** TSETMC may emit sentinel dates; invalid optional metadata must not discard a valid quote. */
+    private fun JsonObject.optionalEventDate(key: String): Int? {
+        val value = optionalLong(key) ?: return null
+        if (value !in 19000101L..29991231L) return null
+        val date = value.toInt()
+        return try {
+            LocalDate.of(date / 10000, (date / 100) % 100, date % 100)
+            date
+        } catch (_: DateTimeException) {
+            null
+        }
     }
 
     private fun invalid(at: Instant, message: String): ProviderResult.Failure =
