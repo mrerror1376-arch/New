@@ -95,6 +95,23 @@ class TsetmcMarketSnapshotProviderTest {
     }
 
     @Test
+    fun `rejects exchange event timestamp later than response receipt`() {
+        val payload = """
+            {"closingPriceInfo":{
+              "insCode":"46348559193224090","pClosing":3150,
+              "lastHEven":235959,"finalLastDate":20261222
+            }}
+        """.trimIndent()
+        val result = assertIs<ProviderResult.Failure>(
+            provider(payload).fetchSnapshot(InstrumentId(code))
+        )
+        assertEquals(
+            "TSETMC closing-price event timestamp is after receipt",
+            result.error.message
+        )
+    }
+
+    @Test
     fun `rejects non TSETMC instrument without calling transport`() {
         var calls = 0
         val client = TsetmcRawClient(TsetmcHttpTransport {
