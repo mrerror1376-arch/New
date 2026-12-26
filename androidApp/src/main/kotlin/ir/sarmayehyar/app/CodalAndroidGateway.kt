@@ -38,13 +38,14 @@ class CodalAndroidGateway(
     }
 ) : AutoCloseable, CodalSearchGateway {
     private val transport = CodalHttpTransport { address, headers ->
+        val deadlineNanos = System.nanoTime() + 90_000_000_000L
         var browserProfile = false
         while (true) {
             var current = URI(address)
             var redirects = 0
             try {
                 while (true) {
-            val host = current.host?.lowercase() ?: throw java.io.IOException("Invalid Codal host")
+            val host = current.host?.lowercase() ?: throw IllegalArgumentException("Invalid Codal host")
             require(current.scheme.equals("https", true) && current.userInfo == null &&
                 current.fragment == null && (current.port == -1 || current.port == 443) &&
                 (host == "search.codal.ir" ||
@@ -57,8 +58,8 @@ class CodalAndroidGateway(
                 requestMethod = "GET"
                 useCaches = false
                 instanceFollowRedirects = false
-                connectTimeout = 30000
-                readTimeout = 45000
+                connectTimeout = minOf(30000, remainingTimeoutMillis(deadlineNanos))
+                readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
                 setRequestProperty("Accept", headers["Accept"] ?: "application/json")
                 setRequestProperty(
                     "User-Agent",
@@ -78,8 +79,8 @@ class CodalAndroidGateway(
                 val status = connection.responseCode
                 if (status in 300..399) {
                     val location = connection.getHeaderField("Location")
-                        ?: throw java.io.IOException("Codal redirect has no Location header")
-                    if (redirects >= 3) throw java.io.IOException("Too many Codal redirects")
+                        ?: throw IllegalArgumentException("Codal redirect has no Location header")
+                    if (redirects >= 3) throw IllegalArgumentException("Too many Codal redirects")
                     current = current.resolve(location)
                     redirects++
                 } else {
@@ -89,10 +90,11 @@ class CodalAndroidGateway(
                         val buffer = ByteArray(8192)
                         var total = 0
                         while (true) {
+                            connection.readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
                             val count = input.read(buffer)
                             if (count < 0) break
                             total += count
-                            if (total > 2_000_000) throw java.io.IOException("Codal response exceeds 2 MB")
+                            if (total > 2_000_000) throw IllegalArgumentException("Codal response exceeds 2 MB")
                             output.write(buffer, 0, count)
                         }
                         output.toString(Charsets.UTF_8.name())
@@ -114,6 +116,12 @@ class CodalAndroidGateway(
         @Suppress("UNREACHABLE_CODE")
         throw java.io.IOException("Codal request did not complete")
     }
+    private fun remainingTimeoutMillis(deadlineNanos: Long): Int {
+        val remainingNanos = deadlineNanos - System.nanoTime()
+        if (remainingNanos <= 0L) throw java.net.SocketTimeoutException("Codal request exceeded its time budget")
+        return ((remainingNanos + 999_999L) / 1_000_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+
     private val client = CodalRawClient(transport, minRequestIntervalMillis = 1500)
     private val search = CodalDisclosureSearchAdapter(client)
     private val referenceData = CodalReferenceDataClient(client)
