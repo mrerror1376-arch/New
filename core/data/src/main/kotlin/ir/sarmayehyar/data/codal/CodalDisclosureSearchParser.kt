@@ -37,7 +37,7 @@ class CodalDisclosureSearchParser(
         val page = envelope.intValue("Page")
             ?: return invalid(receivedAt, "Codal search response has no Page")
         if (total < 0 || page < 1) {
-            return invalid(receivedAt, "Codal search pagination metadata is out of range")
+            throw IllegalArgumentException("Codal search pagination metadata is out of range")
         }
         val isAttacker = envelope.booleanValue("IsAttacker")
         val letters = envelope.valueIgnoreCase("Letters") as? JsonArray
