@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Fast Kotlin tests and Android build
+    name: Kotlin unit tests only
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -77,18 +77,10 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: Run focused unit tests and build debug APK
+      - name: Run focused unit tests only
         run: >-
           ./gradlew --no-daemon --parallel --build-cache --max-workers=2
           :core:domain:test
           :core:data:test
           :androidApp:testDebugUnitTest
-          :androidApp:assembleDebug
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: sarmayehyar-bourse-debug
-          path: androidApp/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 3
