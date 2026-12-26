@@ -63,18 +63,10 @@ fun NativeAppShell(
                             )
                         }
                         "watchlist" -> ToolPanel("دیده‌بان و هشدار", onBack = { selectedTool = null }) {
-                            FeatureContent(
-                                "فهرست نمادها",
-                                "فهرست پیش‌فرض: فولاد، فملی، شپنا، شتران، خودرو، خساپا، وبملت، وتجارت، شستا و فارس.",
-                                "مرحله توسعه"
-                            )
+                            TsetmcMarketWatchScreen(gateway, watchlistOnly = true)
                         }
                         "marketmap" -> ToolPanel("نقشه حرارتی بازار", onBack = { selectedTool = null }) {
-                            FeatureContent(
-                                "نمای حرارتی نمادها",
-                                "نمایش تغییر قیمت و ارزش معاملات با زمان دریافت و منبع داده.",
-                                "مرحله توسعه"
-                            )
+                            TsetmcMarketWatchScreen(gateway, watchlistOnly = false)
                         }
                         "upper" -> ToolPanel("آپر", onBack = { selectedTool = null }) {
                             NativeAperScreen(gateway)
