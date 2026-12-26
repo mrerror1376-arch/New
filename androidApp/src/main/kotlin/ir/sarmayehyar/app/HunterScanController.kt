@@ -288,9 +288,9 @@ class HunterScanController(
                                                 CandleInterval.THREE_HOURS
                                             )
                                             val finishIntraday = armRequestTimeout(
-                                token,
-                                timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS
-                            ) {
+                                                token,
+                                                timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS
+                                            ) {
                                                 intradayByInstrument[quote.instrumentId.value] =
                                                     unavailableIntraday(intradayIntervals, now, "مهلت دریافت داده درون‌روزی پایان یافت")
                                                 next(index + 1)

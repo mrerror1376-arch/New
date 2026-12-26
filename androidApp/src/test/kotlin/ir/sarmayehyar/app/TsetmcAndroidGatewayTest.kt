@@ -18,7 +18,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TsetmcAndroidGatewayTest {\n    @Test
+class TsetmcAndroidGatewayTest {
+    @Test
     fun multiDayIntradayBatchIsNotRetriedAfterRetryableProviderFailure() {
         var calls = 0
         val worker = Executors.newSingleThreadExecutor()
