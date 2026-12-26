@@ -36,6 +36,9 @@ class CodalDisclosureSearchParser(
             ?: return invalid(receivedAt, "Codal search response has no Total")
         val page = envelope.intValue("Page")
             ?: return invalid(receivedAt, "Codal search response has no Page")
+        if (total < 0 || page < 1) {
+            return invalid(receivedAt, "Codal search pagination metadata is out of range")
+        }
         val isAttacker = envelope.booleanValue("IsAttacker")
         val letters = envelope.valueIgnoreCase("Letters") as? JsonArray
             ?: return invalid(receivedAt, "Codal search response has no Letters array")
@@ -44,7 +47,8 @@ class CodalDisclosureSearchParser(
             val row = item as? JsonObject
                 ?: throw IllegalArgumentException("Codal letter $index is not an object")
             val tracingNo = row.longValue("TracingNo")
-                ?: throw IllegalArgumentException("Codal letter $index has no TracingNo")
+                ?.takeIf { it > 0L }
+                ?: throw IllegalArgumentException("Codal letter $index has no valid TracingNo")
             val symbol = row.stringValue("Symbol")
                 ?.takeIf { it.isNotBlank() }
                 ?: throw IllegalArgumentException("Codal letter $index has no Symbol")
