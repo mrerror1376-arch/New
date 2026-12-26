@@ -137,7 +137,7 @@ class HunterScanController(
             publish(HunterScanUiState(error = "مهلت دریافت اطلاعات بازار به پایان رسید"))
         }
         try {
-            gateway.fetchMarketWatch { result ->
+            gateway.fetchMarketWatch(MarketWatchQuery(showTraded = true)) { result ->
             if (!finishMarketWatch()) return@fetchMarketWatch
             if (token != generation) return@fetchMarketWatch
             when (result) {
