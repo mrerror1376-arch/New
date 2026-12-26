@@ -90,7 +90,7 @@ class TsetmcMarketWatchParser(
                 tradedVolume = row.optionalNonNegativeDecimal("qtj"),
                 tradedValueRial = row.optionalNonNegativeDecimal("qtc"),
                 tradeCount = row.optionalLong("ztt")?.takeIf { it >= 0L },
-                baseVolume = row.optionalLong("bv")?.takeIf { it in 0L..Int.MAX_VALUE.toLong() },
+                baseVolume = row.optionalLong("bv")?.takeIf { it >= 0L },
                 eventDate = row.optionalEventDate("dEven"),
                 eventTime = row.optionalEventTime("hEven"),
                 receivedAt = receivedAt
