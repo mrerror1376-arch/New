@@ -1,6 +1,7 @@
 package ir.sarmayehyar.data.tsetmc
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
@@ -9,12 +10,13 @@ import java.net.URL
 import java.time.Instant
 
 /**
- * Concrete blocking HTTP transport for the TSETMC CDN.
+ * Bounded native HTTP transport for the TSETMC CDN.
  *
- * Call from an IO/background dispatcher, never from the Android main thread.
- * TsetmcRawClient remains responsible for validating the destination host/path.
- * Each request has one monotonic wall-clock budget in addition to per-operation
- * connect/read limits, so a slowly streaming response cannot run indefinitely.
+ * The first profile is the lightweight direct request. Only an I/O/timeout
+ * failure activates the Accuracy-compatible browser-header profile. HTTP
+ * responses (including 4xx/5xx) are returned unchanged and are never replayed.
+ * Redirects in the fallback profile are followed manually and only on the
+ * exact TSETMC CDN host.
  */
 class TsetmcUrlConnectionTransport(
     private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,
@@ -38,37 +40,78 @@ class TsetmcUrlConnectionTransport(
     }
 
     override fun get(url: String): TsetmcHttpResponse {
-        val parsed = URI(url).toURL()
-        require(parsed.protocol.equals("https", ignoreCase = true)) {
-            "TSETMC transport requires HTTPS"
-        }
+        val parsed = URI(url)
+        require(isAllowedRedirectTarget(parsed)) { "TSETMC transport requires an allowed HTTPS CDN URL" }
         val deadlineNanos = monotonicTimeNanos() + requestTimeoutMillis.toLong() * NANOS_PER_MILLI
-        val connection = connectionFactory(parsed)
-        try {
-            connection.requestMethod = "GET"
-            connection.connectTimeout = minOf(connectTimeoutMillis, remainingTimeoutMillis(deadlineNanos))
-            connection.readTimeout = minOf(readTimeoutMillis, remainingTimeoutMillis(deadlineNanos))
-            connection.instanceFollowRedirects = false
-            connection.useCaches = false
-            connection.setRequestProperty("User-Agent", userAgent)
-            connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("Accept-Encoding", "identity")
-
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.use {
-                readAtMostLimitPlusOne(it, connection, deadlineNanos)
-            } ?: ByteArray(0)
-            return TsetmcHttpResponse(
-                statusCode = status,
-                body = body.toString(Charsets.UTF_8),
-                receivedAt = clock(),
-                contentType = connection.getHeaderField("Content-Type")
-            )
-        } finally {
-            connection.disconnect()
+        return try {
+            execute(parsed.toURL(), deadlineNanos, browserProfile = false)
+        } catch (error: IOException) {
+            // A second profile is useful only for connection-level failures.
+            // Never retry an HTTP response or a validation/parsing failure.
+            execute(parsed.toURL(), deadlineNanos, browserProfile = true)
         }
     }
+
+    private fun execute(
+        initialUrl: URL,
+        deadlineNanos: Long,
+        browserProfile: Boolean
+    ): TsetmcHttpResponse {
+        var current = initialUrl
+        var redirects = 0
+        while (true) {
+            val connection = connectionFactory(current)
+            try {
+                connection.requestMethod = "GET"
+                connection.connectTimeout = remainingTimeoutMillis(deadlineNanos)
+                connection.readTimeout = minOf(readTimeoutMillis, remainingTimeoutMillis(deadlineNanos))
+                connection.instanceFollowRedirects = false
+                connection.useCaches = false
+                connection.setRequestProperty("User-Agent", userAgent)
+                connection.setRequestProperty("Accept", "application/json")
+                connection.setRequestProperty("Accept-Encoding", "identity")
+                if (browserProfile) {
+                    connection.setRequestProperty("Referer", "https://www.tsetmc.com/")
+                    connection.setRequestProperty("Origin", "https://www.tsetmc.com")
+                }
+
+                val status = connection.responseCode
+                if (browserProfile && status in 300..399) {
+                    val location = connection.getHeaderField("Location")
+                        ?: throw IOException("TSETMC redirect has no Location header")
+                    if (redirects >= MAX_REDIRECTS) throw IOException("Too many TSETMC redirects")
+                    val next = URI(current.toString()).resolve(location)
+                    if (!isAllowedRedirectTarget(next)) {
+                        throw IOException("Blocked TSETMC redirect destination")
+                    }
+                    current = next.toURL()
+                    redirects++
+                    continue
+                }
+
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.use { readAtMostLimitPlusOne(it, connection, deadlineNanos) }
+                    ?: ByteArray(0)
+                return TsetmcHttpResponse(
+                    statusCode = status,
+                    body = body.toString(Charsets.UTF_8),
+                    receivedAt = clock(),
+                    contentType = connection.getHeaderField("Content-Type")
+                )
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    private fun isAllowedRedirectTarget(uri: URI): Boolean =
+        uri.scheme.equals("https", ignoreCase = true) &&
+            uri.host.equals("cdn.tsetmc.com", ignoreCase = true) &&
+            (uri.port == -1 || uri.port == 443) &&
+            uri.userInfo == null && uri.fragment == null &&
+            uri.rawPath.startsWith("/api/") &&
+            !uri.rawPath.contains("\\") &&
+            !Regex("%(?:2e|2f|5c|25)", RegexOption.IGNORE_CASE).containsMatchIn(uri.rawPath)
 
     private fun readAtMostLimitPlusOne(
         input: InputStream,
@@ -79,12 +122,7 @@ class TsetmcUrlConnectionTransport(
         val buffer = ByteArray(8192)
         var remaining = maxResponseBytes.toLong() + 1L
         while (remaining > 0) {
-            // Recompute before every blocking read: readTimeout alone is only
-            // an inactivity timeout and does not bound a slow trickle response.
-            connection.readTimeout = minOf(
-                readTimeoutMillis,
-                remainingTimeoutMillis(deadlineNanos)
-            )
+            connection.readTimeout = minOf(readTimeoutMillis, remainingTimeoutMillis(deadlineNanos))
             val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
             if (read < 0) break
             output.write(buffer, 0, read)
@@ -107,6 +145,7 @@ class TsetmcUrlConnectionTransport(
         const val DEFAULT_READ_TIMEOUT_MILLIS = 12_000
         const val DEFAULT_REQUEST_TIMEOUT_MILLIS = 20_000
         const val DEFAULT_MAX_RESPONSE_BYTES = 2_000_000
+        const val MAX_REDIRECTS = 3
         const val NANOS_PER_MILLI = 1_000_000L
         const val DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
