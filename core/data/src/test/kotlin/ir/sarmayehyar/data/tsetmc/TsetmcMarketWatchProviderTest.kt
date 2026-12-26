@@ -83,6 +83,24 @@ class TsetmcMarketWatchProviderTest {
     }
 
     @Test
+    fun `skips non instrument rows and preserves valid market rows`() {
+        val invalidId = row.replace("\"insCode\":\"46348559193224090\"", "\"insCode\":\"0\"")
+        val result = assertIs<ProviderResult.Success<*>>(
+            provider("""{"marketwatch":[$invalidId,$row]}""").fetchMarketWatch(MarketWatchQuery())
+        )
+        val quotes = result.value as List<*>
+        assertEquals(1, quotes.size)
+        assertEquals("فولاد", (quotes.single() as ir.sarmayehyar.data.provider.MarketWatchQuote).symbol)
+    }
+
+    @Test
+    fun `fails clearly when every market row has an invalid instrument identity`() {
+        val invalidId = row.replace("\"insCode\":\"46348559193224090\"", "\"insCode\":\"0\"")
+        val result = provider("""{"marketwatch":[$invalidId]}""").fetchMarketWatch(MarketWatchQuery())
+        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(result).error.kind)
+    }
+
+    @Test
     fun `accepts an empty market watch result`() {
         val result = assertIs<ProviderResult.Success<*>>(
             provider("""{"marketwatch":[]}""").fetchMarketWatch(MarketWatchQuery())
@@ -99,21 +117,29 @@ class TsetmcMarketWatchProviderTest {
     }
 
     @Test
-    fun `rejects duplicate instrument identifiers`() {
-        val result = assertIs<ProviderResult.Failure>(
+    fun `keeps first quote and skips duplicate instrument rows`() {
+        val result = assertIs<ProviderResult.Success<*>>(
             provider("""{"marketwatch":[$row,$row]}""").fetchMarketWatch(MarketWatchQuery())
         )
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
+        assertEquals(1, (result.value as List<*>).size)
     }
 
     @Test
-    fun `rejects negative trading values and inverted daily price limits`() {
-        val negativeValue = provider("""{"marketwatch":[${row.replace("\"qtc\":4000000000", "\"qtc\":-1")}]}""")
-            .fetchMarketWatch(MarketWatchQuery())
-        val invertedLimits = provider("""{"marketwatch":[${row.replace("\"pmn\":3100", "\"pmn\":3300")}]}""")
-            .fetchMarketWatch(MarketWatchQuery())
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(negativeValue).error.kind)
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(invertedLimits).error.kind)
+    fun `invalid optional trading fields are omitted without losing the quote`() {
+        val invalidValue = row.replace("\"qtc\":4000000000", "\"qtc\":-1")
+        val invertedLimits = row.replace("\"pmn\":3100", "\"pmn\":3300")
+        val first = assertIs<ProviderResult.Success<*>>(
+            provider("""{"marketwatch":[$invalidValue]}""").fetchMarketWatch(MarketWatchQuery())
+        )
+        val firstQuote = (first.value as List<*>).single() as ir.sarmayehyar.data.provider.MarketWatchQuote
+        assertNull(firstQuote.tradedValueRial)
+
+        val second = assertIs<ProviderResult.Success<*>>(
+            provider("""{"marketwatch":[$invertedLimits]}""").fetchMarketWatch(MarketWatchQuery())
+        )
+        val secondQuote = (second.value as List<*>).single() as ir.sarmayehyar.data.provider.MarketWatchQuote
+        assertNull(secondQuote.minimumPrice)
+        assertNull(secondQuote.maximumPrice)
     }
 
     @Test
@@ -127,12 +153,13 @@ class TsetmcMarketWatchProviderTest {
         assertEquals("فولاد", quote.symbol)
     }
     @Test
-    fun `rejects impossible market watch event times from the raw TSETMC payload`() {
+    fun `omits impossible optional event times without losing the quote`() {
         val invalidTime = row.replace("\"hEven\":123045", "\"hEven\":126060")
-        val result = provider("""{"marketwatch":[$invalidTime]}""")
-            .fetchMarketWatch(MarketWatchQuery())
-
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(result).error.kind)
+        val result = assertIs<ProviderResult.Success<*>>(
+            provider("""{"marketwatch":[$invalidTime]}""").fetchMarketWatch(MarketWatchQuery())
+        )
+        val quote = (result.value as List<*>).single() as ir.sarmayehyar.data.provider.MarketWatchQuote
+        assertNull(quote.eventTime)
     }
 
     @Test
