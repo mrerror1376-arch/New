@@ -13,13 +13,13 @@ class TsetmcMarketSnapshotProviderTest {
     private val now = Instant.parse("2026-12-22T10:00:00Z")
     private val code = "46348559193224090"
 
-    private fun provider(payload: String): TsetmcMarketSnapshotProvider {
+    private fun provider(payload: String, evaluationTime: Instant = now): TsetmcMarketSnapshotProvider {
         val transport = TsetmcHttpTransport {
             TsetmcHttpResponse(200, payload, now, "application/json")
         }
         return TsetmcMarketSnapshotProvider(
             client = TsetmcRawClient(transport),
-            now = { now },
+            now = { evaluationTime },
             maxAgeSeconds = 7200
         )
     }
@@ -44,6 +44,26 @@ class TsetmcMarketSnapshotProviderTest {
         assertEquals(DataQuality.VALID, snapshot.observation("closing_price")?.quality)
         assertEquals("percent", snapshot.observation("price_change_percent")?.unit)
         assertEquals(DataQuality.VALID, snapshot.observation("trade_count")?.quality)
+    }
+
+    @Test
+    fun `marks provider observations stale when exchange event exceeds freshness window`() {
+        val payload = """
+            {"closingPriceInfo":{
+              "insCode":"46348559193224090",
+              "pClosing":3150,"pDrCotVal":3160,"priceFirst":3100,
+              "priceYesterday":3000,"priceMin":3050,"priceMax":3200,
+              "priceChange":150,"priceChangePercent":5,"zTotTran":12000,
+              "lastHEven":123045,"finalLastDate":20261222
+            }}
+        """.trimIndent()
+        val result = assertIs<ProviderResult.Success<*>>(
+            provider(payload, evaluationTime = now.plusSeconds(7201))
+                .fetchSnapshot(InstrumentId(code))
+        )
+        val snapshot = result.value as ir.sarmayehyar.domain.MarketSnapshot
+        assertEquals(DataQuality.STALE, snapshot.observation("closing_price")?.quality)
+        assertEquals("3150", snapshot.observation("closing_price")?.value.toString())
     }
 
     @Test

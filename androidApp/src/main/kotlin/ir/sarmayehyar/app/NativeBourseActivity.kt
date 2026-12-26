@@ -346,6 +346,11 @@ fun NativeBourseScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
                                     "تاریخ داده: ${fa(flow!!.tradingDate.toString())} · قدمت: ${fa(flowAgeDays.toString())} روز تقویمی",
                                     color = Muted, fontSize = 10.sp
                                 )
+                                Text(
+                                    "این اطلاعات تاریخچه روزانه است، نه جریان لحظه‌ای؛ برای تصمیم لحظه‌ای به‌تنهایی ملاک نیست.",
+                                    color = if (flowAgeDays > 1) Danger else Muted,
+                                    fontSize = 10.sp
+                                )
                                 FlowLine("حجم خرید حقیقی", flow!!.naturalBuyVolume)
                                 FlowLine("حجم فروش حقیقی", flow!!.naturalSellVolume)
                                 FlowLine("حجم خرید حقوقی", flow!!.legalBuyVolume)
