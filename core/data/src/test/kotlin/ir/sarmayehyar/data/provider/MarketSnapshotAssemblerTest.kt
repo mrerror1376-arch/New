@@ -76,7 +76,7 @@ class MarketSnapshotAssemblerTest {
         val result = assertIs<ProviderResult.Success<*>>(
             assembler.assemble(id, now, received, "aggregate", listOf(missing, invalid, stale), now, 60)
         )
-        val snapshot = result.value as ir.sarmayeh.domain.MarketSnapshot
+        val snapshot = result.value as ir.sarmayehyar.domain.MarketSnapshot
         assertEquals(DataQuality.MISSING, snapshot.observation("missing")?.quality)
         assertEquals(DataQuality.INVALID, snapshot.observation("invalid")?.quality)
         assertEquals("provider stale", snapshot.observation("stale")?.qualityReason)
