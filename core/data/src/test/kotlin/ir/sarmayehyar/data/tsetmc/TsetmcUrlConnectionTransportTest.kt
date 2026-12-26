@@ -138,10 +138,15 @@ class TsetmcUrlConnectionTransportTest {
             requestTimeoutMillis = 20_000,
             monotonicTimeNanos = { elapsedNanos },
             connectionFactory = { url ->
-                FakeConnection(url, 200, """{"ok":true}""".toByteArray()) {
-                    // Simulate eleven seconds spent receiving response headers.
-                    elapsedNanos += 11_000_000_000L
-                }.also { fake = it }
+                FakeConnection(
+                    url = url,
+                    status = 200,
+                    payload = """{"ok":true}""".toByteArray(),
+                    onInputStream = {
+                        // Simulate eleven seconds spent receiving response headers.
+                        elapsedNanos += 11_000_000_000L
+                    }
+                ).also { fake = it }
             }
         )
 
