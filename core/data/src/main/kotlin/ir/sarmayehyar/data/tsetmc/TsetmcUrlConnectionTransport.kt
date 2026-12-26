@@ -63,7 +63,7 @@ class TsetmcUrlConnectionTransport(
             val connection = connectionFactory(current)
             try {
                 connection.requestMethod = "GET"
-                connection.connectTimeout = remainingTimeoutMillis(deadlineNanos)
+                connection.connectTimeout = minOf(connectTimeoutMillis, remainingTimeoutMillis(deadlineNanos))
                 connection.readTimeout = minOf(readTimeoutMillis, remainingTimeoutMillis(deadlineNanos))
                 connection.instanceFollowRedirects = false
                 connection.useCaches = false
