@@ -74,8 +74,7 @@ jobs:
               if attempt < 3:
                   time.sleep(4)
           else:
-              print(f"::warning::LIVE_CODAL_SKIPPED_NETWORK: Codal endpoint unreachable after 3 attempts: {last_error}", flush=True)
-              print("LIVE_CODAL_NOT_VALIDATED: network access failed; parser validation did not run.", flush=True)
+              print(f"SKIPPED: Codal endpoint unreachable after 3 attempts ({type(last_error).__name__ if last_error else 'network error'}). Parser validation did not run.", flush=True)
               raise SystemExit(0)
 
           if status != 200:
