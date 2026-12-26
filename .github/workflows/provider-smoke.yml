@@ -3,6 +3,14 @@ name: Provider live smoke tests
 
 on:
   workflow_dispatch:
+    inputs:
+      target_branch:
+        description: "Development branch whose source revision is being validated"
+        required: true
+        default: "rebuild/bourse-only"
+        type: choice
+        options:
+          - rebuild/bourse-only
 
 permissions:
   contents: read
@@ -14,6 +22,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check out selected development branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+      - name: Report tested source revision
+        run: |
+          echo "target_branch=${{ inputs.target_branch }}"
+          echo "target_commit=$(git rev-parse HEAD)"
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -131,6 +147,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check out selected development branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+      - name: Report tested source revision
+        run: |
+          echo "target_branch=${{ inputs.target_branch }}"
+          echo "target_commit=$(git rev-parse HEAD)"
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
