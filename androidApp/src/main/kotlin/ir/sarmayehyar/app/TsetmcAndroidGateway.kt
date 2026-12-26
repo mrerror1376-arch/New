@@ -35,7 +35,9 @@ import ir.sarmayehyar.domain.InstrumentTradingAssessment
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Android composition root for typed TSETMC providers.
@@ -44,7 +46,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 class TsetmcAndroidGateway(
     private val worker: ExecutorService = Executors.newFixedThreadPool(2),
     private val client: TsetmcRawClient = TsetmcRawClient(TsetmcUrlConnectionTransport()),
-    private val mainHandler: Handler = Handler(Looper.getMainLooper())
+    private val callbackDispatcher: (Runnable) -> Unit = { command ->
+        Handler(Looper.getMainLooper()).post(command)
+    }
 ) : AutoCloseable, HunterScanGateway {
     private val searchProvider = TsetmcInstrumentSearchProvider(client)
     private val candleHistoryProvider: CandleHistoryProvider = TsetmcCandleHistoryProvider(client)
@@ -54,6 +58,8 @@ class TsetmcAndroidGateway(
     private val marketWatchProvider: MarketWatchProvider = TsetmcMarketWatchProvider(client)
     private val tradingStatusProvider = TsetmcTradingStatusProvider(client)
     private val closed = AtomicBoolean(false)
+    private val requestSequence = AtomicLong(0L)
+    private val pendingCancellations = ConcurrentHashMap<Long, () -> Unit>()
 
     fun search(text: String, callback: (ProviderResult<List<InstrumentSearchResult>>) -> Unit) =
         submit(callback) { searchProvider.search(InstrumentSearchQuery(text)) }
@@ -123,21 +129,49 @@ class TsetmcAndroidGateway(
         callback: (ProviderResult<T>) -> Unit,
         request: () -> ProviderResult<T>
     ) {
-        if (closed.get()) return
-        try {
-            worker.execute {
-                if (closed.get()) return@execute
-                val result = executeWithRetry(request)
-                mainHandler.post { if (!closed.get()) callback(result) }
+        val requestId = requestSequence.incrementAndGet()
+        val completed = AtomicBoolean(false)
+        val complete: (ProviderResult<T>) -> Unit = { result ->
+            if (completed.compareAndSet(false, true)) {
+                pendingCancellations.remove(requestId)
+                callbackDispatcher(Runnable { callback(result) })
             }
-        } catch (_: RejectedExecutionException) {
-            if (!closed.get()) {
-                val failure = failed<T>(
+        }
+        val cancel = {
+            complete(
+                failed(
                     ProviderFailureKind.UNKNOWN,
-                    "TSETMC request could not be scheduled",
+                    "TSETMC request was cancelled",
                     retryable = false
                 )
-                mainHandler.post { if (!closed.get()) callback(failure) }
+            )
+        }
+        pendingCancellations[requestId] = cancel
+
+        if (closed.get()) {
+            cancel()
+            return
+        }
+
+        try {
+            worker.execute {
+                if (closed.get()) {
+                    cancel()
+                } else {
+                    complete(executeWithRetry(request))
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            if (closed.get()) {
+                cancel()
+            } else {
+                complete(
+                    failed(
+                        ProviderFailureKind.UNKNOWN,
+                        "TSETMC request could not be scheduled",
+                        retryable = false
+                    )
+                )
             }
         }
     }
@@ -173,6 +207,9 @@ class TsetmcAndroidGateway(
     )
 
     override fun close() {
-        if (closed.compareAndSet(false, true)) worker.shutdownNow()
+        if (closed.compareAndSet(false, true)) {
+            worker.shutdownNow()
+            pendingCancellations.values.toList().forEach { cancel -> cancel() }
+        }
     }
 }
