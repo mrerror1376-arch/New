@@ -38,6 +38,24 @@ class AperPeakScannerTest {
         assertEquals((1.0 - 105.0 / 110.0) * 100.0, result.gapPercent, 1e-9)
     }
 
+    @Test
+    fun rejectsInvalidExplicitLivePriceInsteadOfFallingBackToHistoricalClose() {
+        val candles = history(60).mapIndexed { index, candle ->
+            if (index == 59) candle.copy(
+                open = BigDecimal("105"),
+                high = BigDecimal("110"),
+                low = BigDecimal("104"),
+                close = BigDecimal("105")
+            ) else candle
+        }
+
+        assertNotNull(AperPeakScanner.evaluate(candles, currentPrice = null))
+        assertNull(AperPeakScanner.evaluate(candles, currentPrice = Double.NaN))
+        assertNull(AperPeakScanner.evaluate(candles, currentPrice = 0.0))
+        assertNull(AperPeakScanner.evaluate(candles, currentPrice = -1.0))
+        assertNull(AperPeakScanner.evaluate(candles, currentPrice = Double.POSITIVE_INFINITY))
+    }
+
     @Test fun rejectsPriceAbovePeakOrMoreThanSevenPercentBelow() {
         assertNull(AperPeakScanner.evaluate(history(60), currentPrice = 111.0))
         assertNull(AperPeakScanner.evaluate(history(60), currentPrice = 102.0))

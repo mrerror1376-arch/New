@@ -79,7 +79,7 @@ class AperScanController(
         val token = ++generation
         publish(AperUiState(loading = true))
         try {
-            gateway.fetchMarketWatch(MarketWatchQuery()) market@{ market ->
+            gateway.fetchMarketWatch(MarketWatchQuery(showTraded = true)) market@{ market ->
                 if (!current(token)) return@market
                 when (market) {
                     is ProviderResult.Failure -> publish(AperUiState(error = market.error.message))
@@ -150,15 +150,26 @@ class AperScanController(
                                             if (!usableHistory) {
                                                 skipped++
                                             } else {
-                                                val currentPrice = listOfNotNull(quote.lastTradePrice, quote.closingPrice)
-                                                    .firstOrNull { it.signum() > 0 }?.toDouble()
-                                                val peak = AperPeakScanner.evaluate(candles, currentPrice, range.lookback)
-                                                evaluated++
-                                                if (peak != null && peak.instrumentId == quote.instrumentId) {
-                                                matches += AperCandidate(
-                                                    quote.instrumentId, quote.symbol, quote.fullName,
-                                                    peak.price, peak.peakPrice, peak.peakDate, peak.gapPercent
-                                                )
+                                                val livePrice = listOfNotNull(quote.lastTradePrice, quote.closingPrice)
+                                                    .firstOrNull { it.signum() > 0 }
+                                                val currentPrice = livePrice?.toDouble()
+                                                val outsideSessionRange = livePrice?.let { price ->
+                                                    quote.minimumPrice?.let { price < it } == true ||
+                                                        quote.maximumPrice?.let { price > it } == true
+                                                } == true
+                                                if (currentPrice == null || !currentPrice.isFinite() ||
+                                                    currentPrice <= 0.0 || outsideSessionRange
+                                                ) {
+                                                    skipped++
+                                                } else {
+                                                    val peak = AperPeakScanner.evaluate(candles, currentPrice, range.lookback)
+                                                    evaluated++
+                                                    if (peak != null && peak.instrumentId == quote.instrumentId) {
+                                                        matches += AperCandidate(
+                                                            quote.instrumentId, quote.symbol, quote.fullName,
+                                                            peak.price, peak.peakPrice, peak.peakDate, peak.gapPercent
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }

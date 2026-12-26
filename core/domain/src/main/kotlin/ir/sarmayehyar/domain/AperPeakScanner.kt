@@ -72,7 +72,11 @@ object AperPeakScanner {
         }
 
         val lastClose = rawClose.last() * (adjustedHigh.last() / selected.last().high.toDouble())
-        val price = currentPrice?.takeIf { it.isFinite() && it > 0.0 } ?: lastClose
+        val price = if (currentPrice == null) {
+            lastClose
+        } else {
+            currentPrice.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        }
         if (!price.isFinite() || price <= 0.0) return null
 
         val peaks = (PEAK_SIDE_SESSIONS until selected.size - PEAK_SIDE_SESSIONS)
