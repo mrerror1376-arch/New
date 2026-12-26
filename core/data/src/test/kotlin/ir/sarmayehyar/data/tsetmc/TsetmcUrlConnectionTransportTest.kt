@@ -21,7 +21,8 @@ class TsetmcUrlConnectionTransportTest {
         url: URL,
         private val status: Int,
         private val payload: ByteArray,
-        private val onInputStream: () -> Unit = {}
+        private val onInputStream: () -> Unit = {},
+        private val responseFailure: java.io.IOException? = null
     ) : HttpURLConnection(url) {
         val headers = mutableMapOf<String, String>()
         val readTimeoutValues = mutableListOf<Int>()
@@ -29,7 +30,10 @@ class TsetmcUrlConnectionTransportTest {
         override fun connect() = Unit
         override fun disconnect() { disconnected = true }
         override fun usingProxy() = false
-        override fun getResponseCode() = status
+        override fun getResponseCode(): Int {
+            responseFailure?.let { throw it }
+            return status
+        }
         override fun getInputStream(): InputStream {
             onInputStream()
             return ByteArrayInputStream(payload)
@@ -71,6 +75,49 @@ class TsetmcUrlConnectionTransportTest {
         assertEquals(403, result.statusCode)
         assertEquals("blocked", result.body)
         assertEquals(false, fake.instanceFollowRedirects)
+    }
+
+
+    @Test
+    fun `uses Accuracy style headers only after a direct network failure`() {
+        val connections = mutableListOf<FakeConnection>()
+        var attempts = 0
+        val transport = TsetmcUrlConnectionTransport(
+            connectionFactory = { url ->
+                attempts++
+                FakeConnection(
+                    url = url,
+                    status = 200,
+                    payload = """{"ok":true}""".toByteArray(),
+                    responseFailure = if (attempts == 1) java.io.IOException("offline") else null
+                ).also { connections += it }
+            }
+        )
+
+        val result = transport.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
+
+        assertEquals(200, result.statusCode)
+        assertEquals(2, attempts)
+        assertEquals("https://www.tsetmc.com/", connections[1].getRequestProperty("Referer"))
+        assertEquals("https://www.tsetmc.com", connections[1].getRequestProperty("Origin"))
+        assertEquals(false, connections[0].getRequestProperty("Referer") != null)
+        assertTrue(connections.all { it.disconnected })
+    }
+
+    @Test
+    fun `does not activate fallback for an HTTP error response`() {
+        var attempts = 0
+        val transport = TsetmcUrlConnectionTransport(
+            connectionFactory = { url ->
+                attempts++
+                FakeConnection(url, 403, "blocked".toByteArray())
+            }
+        )
+
+        val result = transport.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
+
+        assertEquals(403, result.statusCode)
+        assertEquals(1, attempts)
     }
 
     @Test
