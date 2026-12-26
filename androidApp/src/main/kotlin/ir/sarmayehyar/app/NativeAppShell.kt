@@ -11,14 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,14 +37,11 @@ fun NativeAppShell(
     gateway: TsetmcAndroidGateway,
     codalGateway: CodalAndroidGateway
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
     var selectedTool by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().background(ShellBackground)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (selectedTab) {
-                0 -> {
-                    when (selectedTool) {
+            when (selectedTool) {
                         "analysis" -> ToolPanel("تحلیل نماد", onBack = { selectedTool = null }) {
                             NativeBourseScreen(gateway, codalGateway)
                         }
@@ -79,42 +72,6 @@ fun NativeAppShell(
                             )
                         }
                         else -> BourseHome(onOpenTool = { selectedTool = it })
-                    }
-                }
-                1 -> ToolPanel("سرمایه من", onBack = null) {
-                    NativePortfolioScreen()
-                }
-                else -> ToolPanel("بازارها", onBack = null) {
-                    TsetmcMarketWatchScreen(gateway, watchlistOnly = false)
-                }
-            }
-        }
-
-        NavigationBar(
-            containerColor = ShellPanel,
-            contentColor = ShellText
-        ) {
-            val labels = listOf("بورس", "سرمایه من", "بازارها")
-            val icons = listOf("⌁", "▤", "◎")
-            labels.forEachIndexed { index, label ->
-                NavigationBarItem(
-                    selected = selectedTab == index,
-                    onClick = {
-                        selectedTab = index
-                        selectedTool = null
-                    },
-                    icon = {
-                        Text(icons[index], fontSize = 21.sp, fontWeight = FontWeight.Medium)
-                    },
-                    label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = ShellAccent,
-                        selectedTextColor = ShellAccent,
-                        indicatorColor = Color(0xFF1B3030),
-                        unselectedIconColor = ShellMuted,
-                        unselectedTextColor = ShellMuted
-                    )
-                )
             }
         }
     }
