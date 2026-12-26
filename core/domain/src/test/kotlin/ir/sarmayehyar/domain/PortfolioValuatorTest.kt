@@ -6,6 +6,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class PortfolioValuatorTest {
+    private fun assertDecimalEquals(expected: String, actual: BigDecimal) {
+        assertEquals(0, BigDecimal(expected).compareTo(actual))
+    }
+
     @Test
     fun `values mixed asset categories using rial prices`() {
         val result = PortfolioValuator.evaluate(
@@ -19,9 +23,9 @@ class PortfolioValuatorTest {
             )
         )
 
-        assertEquals(BigDecimal("130100000"), result.totalMarketValueRial)
-        assertEquals(BigDecimal("75090000"), result.totalCostBasisRial)
-        assertEquals(BigDecimal("5010000"), result.unrealizedProfitLossRial)
+        assertDecimalEquals("130100000", result.totalMarketValueRial)
+        assertDecimalEquals("75090000", result.totalCostBasisRial)
+        assertDecimalEquals("5010000", result.unrealizedProfitLossRial)
         assertEquals(3, result.valuedAssetCount)
         assertEquals(2, result.profitLossAssetCount)
     }
