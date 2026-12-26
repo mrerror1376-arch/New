@@ -2,6 +2,11 @@ name: Provider live smoke tests
 # External connectivity checks are manual and are not part of deterministic CI.
 
 on:
+  push:
+    branches:
+      - rebuild/bourse-only
+    paths:
+      - .github/workflows/provider-smoke.yml
   workflow_dispatch:
     inputs:
       target_branch:
