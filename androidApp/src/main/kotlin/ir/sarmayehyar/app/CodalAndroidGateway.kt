@@ -23,6 +23,7 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URL
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -35,10 +36,14 @@ class CodalAndroidGateway(
     private val worker: ExecutorService = Executors.newSingleThreadExecutor(),
     private val callbackDispatcher: (Runnable) -> Unit = { command ->
         Handler(Looper.getMainLooper()).post(command)
-    }
+    },
+    private val connectionFactory: (URL) -> HttpURLConnection = {
+        it.openConnection() as HttpURLConnection
+    },
+    private val monotonicTimeNanos: () -> Long = System::nanoTime
 ) : AutoCloseable, CodalSearchGateway {
-    private val transport = CodalHttpTransport { address, headers ->
-        val deadlineNanos = System.nanoTime() + 90_000_000_000L
+    internal val transport = CodalHttpTransport { address, headers ->
+        val deadlineNanos = monotonicTimeNanos() + 90_000_000_000L
         var browserProfile = false
         while (true) {
             var current = URI(address)
@@ -54,7 +59,7 @@ class CodalAndroidGateway(
                     host == "excel.codal.ir")) {
                     "Blocked Codal redirect destination"
                 }
-            val connection = (current.toURL().openConnection() as HttpURLConnection).apply {
+            val connection = connectionFactory(current.toURL()).apply {
                 requestMethod = "GET"
                 useCaches = false
                 instanceFollowRedirects = false
@@ -76,6 +81,10 @@ class CodalAndroidGateway(
                 }
             }
             try {
+                // Recompute the shared deadline after connect; otherwise the
+                // connect and response-header waits can each consume a full timeout.
+                connection.connect()
+                connection.readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
                 val status = connection.responseCode
                 if (status in 300..399) {
                     val location = connection.getHeaderField("Location")
@@ -117,7 +126,7 @@ class CodalAndroidGateway(
         throw java.io.IOException("Codal request did not complete")
     }
     private fun remainingTimeoutMillis(deadlineNanos: Long): Int {
-        val remainingNanos = deadlineNanos - System.nanoTime()
+        val remainingNanos = deadlineNanos - monotonicTimeNanos()
         if (remainingNanos <= 0L) throw java.net.SocketTimeoutException("Codal request exceeded its time budget")
         return ((remainingNanos + 999_999L) / 1_000_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
