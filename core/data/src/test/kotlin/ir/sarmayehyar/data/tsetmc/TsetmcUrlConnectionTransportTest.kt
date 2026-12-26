@@ -155,6 +155,28 @@ class TsetmcUrlConnectionTransportTest {
     }
 
     @Test
+    fun `blocks fallback redirects containing dot path segments`() {
+        var attempts = 0
+        val transport = TsetmcUrlConnectionTransport(
+            connectionFactory = { url ->
+                attempts++
+                FakeConnection(
+                    url = url,
+                    status = if (attempts == 1) 200 else 302,
+                    payload = byteArrayOf(),
+                    responseFailure = if (attempts == 1) java.io.IOException("offline") else null,
+                    redirectLocation = "/api/../Loader.aspx"
+                )
+            }
+        )
+
+        assertFailsWith<java.io.IOException> {
+            transport.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
+        }
+        assertEquals(2, attempts)
+    }
+
+    @Test
     fun `blocks a fallback redirect to a different host`() {
         val connections = mutableListOf<FakeConnection>()
         var attempts = 0

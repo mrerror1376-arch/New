@@ -109,9 +109,11 @@ class TsetmcUrlConnectionTransport(
             uri.host?.equals("cdn.tsetmc.com", ignoreCase = true) == true &&
             (uri.port == -1 || uri.port == 443) &&
             uri.userInfo == null && uri.fragment == null &&
-            uri.rawPath.startsWith("/api/") &&
-            !uri.rawPath.contains("\\") &&
-            !Regex("%(?:2e|2f|5c|25)", RegexOption.IGNORE_CASE).containsMatchIn(uri.rawPath)
+            uri.rawPath.matches(Regex("/api/(?:[A-Za-z0-9/_-]|%[0-9A-Fa-f]{2})+")) &&
+            uri.rawPath.length > "/api/".length &&
+            !Regex("%(?:2e|2f|5c|25)", RegexOption.IGNORE_CASE).containsMatchIn(uri.rawPath) &&
+            uri.path.split('/').none { it == "." || it == ".." } &&
+            !uri.path.contains("\\")
 
     private fun readAtMostLimitPlusOne(
         input: InputStream,
