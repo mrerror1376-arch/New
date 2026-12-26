@@ -89,11 +89,7 @@ fun NativeAppShell(
                     )
                 }
                 else -> ToolPanel("بازارها", onBack = null) {
-                    FeatureContent(
-                        "نمای کلی بازارهای مالی",
-                        "شاخص‌ها، ارزش معاملات، نقشه بازار، طلا و ارز با زمان به‌روزرسانی مشخص.",
-                        "مرحله توسعه"
-                    )
+                    TsetmcMarketWatchScreen(gateway, watchlistOnly = false)
                 }
             }
         }
