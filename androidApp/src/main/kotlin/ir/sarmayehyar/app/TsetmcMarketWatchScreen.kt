@@ -107,6 +107,30 @@ fun TsetmcMarketWatchScreen(
             Text("برای این بخش نماد معتبری دریافت نشد.", color = Color.Gray)
         }
 
+        if (visibleQuotes.isNotEmpty()) {
+            val gainers = visibleQuotes.count { quote ->
+                val close = quote.closingPrice
+                val previous = quote.previousClose
+                close != null && previous != null && close > previous
+            }
+            val losers = visibleQuotes.count { quote ->
+                val close = quote.closingPrice
+                val previous = quote.previousClose
+                close != null && previous != null && close < previous
+            }
+            val totalValue = visibleQuotes.mapNotNull { it.tradedValueRial }
+                .fold(BigDecimal.ZERO, BigDecimal::add)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                MarketSummaryCell("نماد", visibleQuotes.size.toString(), Modifier.weight(1f))
+                MarketSummaryCell("مثبت", gainers.toString(), Modifier.weight(1f))
+                MarketSummaryCell("منفی", losers.toString(), Modifier.weight(1f))
+                MarketSummaryCell("ارزش (ریال)", formatMarketValue(totalValue), Modifier.weight(1.6f))
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -114,6 +138,23 @@ fun TsetmcMarketWatchScreen(
             items(visibleQuotes, key = { it.instrumentId.value }) { quote ->
                 MarketWatchQuoteRow(quote)
             }
+        }
+    }
+}
+
+@Composable
+private fun MarketSummaryCell(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = Color(0xFF151B22),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(label, color = Color.Gray, fontSize = 9.sp, maxLines = 1)
+            Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
