@@ -77,16 +77,16 @@ fun NativePortfolioScreen() {
         ) {
             Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("ارزش روز دارایی‌ها", color = PortfolioMuted, fontSize = 11.sp)
-                Text("\${formatToman(valuation.totalMarketValueRial)} تومان",
+                Text("${formatToman(valuation.totalMarketValueRial)} تومان",
                     color = PortfolioText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 val pnl = valuation.unrealizedProfitLossRial
                 Text(
-                    "سود و زیان دارایی‌های دارای قیمت خرید و قیمت روز: \${formatToman(pnl)} تومان",
+                    "سود و زیان دارایی‌های دارای قیمت خرید و قیمت روز: ${formatToman(pnl)} تومان",
                     color = if (pnl.signum() >= 0) PortfolioAccent else Color(0xFFFF7777),
                     fontSize = 11.sp
                 )
                 Text(
-                    "قیمت‌گذاری دستی · \${valuation.valuedAssetCount} دارایی قیمت‌دار · \${valuation.unpricedAssetCount} بدون قیمت روز",
+                    "قیمت‌گذاری دستی · ${valuation.valuedAssetCount} دارایی قیمت‌دار · ${valuation.unpricedAssetCount} بدون قیمت روز",
                     color = PortfolioMuted, fontSize = 10.sp
                 )
             }
@@ -127,15 +127,15 @@ fun NativePortfolioScreen() {
                         }
                         val row = valuation.assets.firstOrNull { it.assetId == asset.id }
                         Text(
-                            "ارزش روز: \${row?.marketValueRial?.let(::formatToman) ?: "نامشخص"} تومان",
+                            "ارزش روز: ${row?.marketValueRial?.let(::formatToman) ?: "نامشخص"} تومان",
                             color = PortfolioText, fontSize = 11.sp
                         )
                         Text(
-                            "بهای تمام‌شده: \${row?.costBasisRial?.let(::formatToman) ?: "نامشخص"} تومان",
+                            "بهای تمام‌شده: ${row?.costBasisRial?.let(::formatToman) ?: "نامشخص"} تومان",
                             color = PortfolioMuted, fontSize = 10.sp
                         )
                         row?.unrealizedProfitLossRial?.let {
-                            Text("سود/زیان: \${formatToman(it)} تومان",
+                            Text("سود/زیان: ${formatToman(it)} تومان",
                                 color = if (it.signum() >= 0) PortfolioAccent else Color(0xFFFF7777),
                                 fontSize = 10.sp)
                         }
@@ -158,8 +158,10 @@ fun NativePortfolioScreen() {
                     val parsedAverage = parsePortfolioDecimal(averageBuy)
                     if (type != PortfolioAssetType.CASH && parsedQuantity.signum() <= 0)
                         throw IllegalArgumentException("مقدار دارایی باید بیشتر از صفر باشد")
-                    if (parsedCurrent == null) throw IllegalArgumentException("قیمت روز یا مبلغ وجه نقد را وارد کن")
-                    if (parsedCurrent.signum() <= 0) throw IllegalArgumentException("قیمت باید بیشتر از صفر باشد")
+                    if (type == PortfolioAssetType.CASH && parsedCurrent == null)
+                        throw IllegalArgumentException("موجودی نقد را وارد کن")
+                    if (parsedCurrent != null && parsedCurrent.signum() <= 0)
+                        throw IllegalArgumentException("قیمت باید بیشتر از صفر باشد")
                     if (parsedAverage != null && parsedAverage.signum() <= 0)
                         throw IllegalArgumentException("میانگین خرید باید بیشتر از صفر باشد")
                     val asset = PortfolioAsset(
@@ -168,7 +170,7 @@ fun NativePortfolioScreen() {
                         type = type,
                         quantity = parsedQuantity,
                         averageBuyPriceRial = parsedAverage?.multiply(BigDecimal.TEN),
-                        currentUnitPriceRial = parsedCurrent.multiply(BigDecimal.TEN)
+                        currentUnitPriceRial = parsedCurrent?.multiply(BigDecimal.TEN)
                     )
                     assets.add(asset)
                     savePortfolioAssets(context, assets)
@@ -235,9 +237,13 @@ private fun PortfolioAddDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = currentPrice, onValueChange = { currentPrice = it },
-                    label = { Text(if (type == PortfolioAssetType.CASH) "موجودی نقد (تومان)" else "قیمت روز هر واحد (تومان)") },
+                    label = { Text(if (type == PortfolioAssetType.CASH) "موجودی نقد (تومان)" else "قیمت روز هر واحد (تومان، اختیاری)") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth())
+                if (type != PortfolioAssetType.CASH && currentPrice.isBlank()) {
+                    Text("می‌توانی دارایی را بدون قیمت روز ثبت کنی و بعداً قیمتش را وارد کنی.",
+                        color = PortfolioMuted, fontSize = 10.sp)
+                }
                 error?.let { Text(it, color = Color(0xFFFF7777), fontSize = 10.sp) }
             }
         },
