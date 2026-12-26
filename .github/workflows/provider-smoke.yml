@@ -2,11 +2,6 @@ name: Provider live smoke tests
 # External connectivity checks are manual and are not part of deterministic CI.
 
 on:
-  push:
-    branches:
-      - rebuild/bourse-only
-    paths:
-      - .github/workflows/provider-smoke.yml
   workflow_dispatch:
     inputs:
       target_branch:
@@ -75,12 +70,10 @@ jobs:
                 raise RuntimeError(f"Codal returned HTTP {error.code}") from error
               except (urllib.error.URLError, TimeoutError, OSError) as error:
                 last_error = error
-                print(f"Codal network attempt {attempt}/3 failed: {type(error).__name__}: {error}", flush=True)
                 if attempt < 3:
                     time.sleep(4)
           else:
-              print(f"::warning::LIVE_CODAL_SKIPPED_NETWORK: Codal endpoint unreachable after 3 attempts: {last_error}", flush=True)
-              print("LIVE_CODAL_NOT_VALIDATED: network access failed; parser validation did not run.", flush=True)
+              print(f"SKIPPED: Codal endpoint unreachable after 3 attempts ({type(last_error).__name__ if last_error else 'network error'}). Parser validation did not run.", flush=True)
               raise SystemExit(0)
 
           if status != 200:
@@ -204,11 +197,9 @@ jobs:
                       raise RuntimeError(f"TSETMC returned HTTP {error.code} for {url}") from error
                   except (urllib.error.URLError, TimeoutError, OSError) as error:
                       last_error = error
-                      print(f"request_attempt={attempt}/3 url={url} network_error={type(error).__name__}: {error}", flush=True)
                       if attempt < 3:
                           time.sleep(4)
-              print(f"::warning::LIVE_TSETMC_SKIPPED_NETWORK: endpoint unreachable after 3 attempts: {last_error}", flush=True)
-              print("LIVE_TSETMC_NOT_VALIDATED: network access failed; provider contract checks did not run.", flush=True)
+              print(f"SKIPPED: TSETMC endpoint unreachable after 3 attempts ({type(last_error).__name__ if last_error else 'network error'}). Provider checks did not run.", flush=True)
               raise SystemExit(0)
 
           search = get_json("Instrument/GetInstrumentSearch/" + urllib.parse.quote("فولاد", safe=""))
