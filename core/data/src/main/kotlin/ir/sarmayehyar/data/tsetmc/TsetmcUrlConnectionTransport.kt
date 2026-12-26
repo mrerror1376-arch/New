@@ -75,6 +75,11 @@ class TsetmcUrlConnectionTransport(
                     connection.setRequestProperty("Origin", "https://www.tsetmc.com")
                 }
 
+                // Connect first, then recompute the remaining total budget before
+                // waiting for response headers. Otherwise connect + header waits
+                // can each consume their own timeout and exceed the request deadline.
+                connection.connect()
+                connection.readTimeout = minOf(readTimeoutMillis, remainingTimeoutMillis(deadlineNanos))
                 val status = connection.responseCode
                 if (browserProfile && status in 300..399) {
                     val location = connection.getHeaderField("Location")

@@ -23,15 +23,18 @@ class TsetmcUrlConnectionTransportTest {
         private val payload: ByteArray,
         private val onInputStream: () -> Unit = {},
         private val responseFailure: java.io.IOException? = null,
-        private val redirectLocation: String? = null
+        private val redirectLocation: String? = null,
+        private val onConnect: () -> Unit = {}
     ) : HttpURLConnection(url) {
         val headers = mutableMapOf<String, String>()
         val readTimeoutValues = mutableListOf<Int>()
+        val responseReadTimeoutValues = mutableListOf<Int>()
         var disconnected = false
-        override fun connect() = Unit
+        override fun connect() { onConnect() }
         override fun disconnect() { disconnected = true }
         override fun usingProxy() = false
         override fun getResponseCode(): Int {
+            responseReadTimeoutValues += readTimeout
             responseFailure?.let { throw it }
             return status
         }
@@ -233,6 +236,30 @@ class TsetmcUrlConnectionTransportTest {
         transport.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
 
         assertTrue(fake.readTimeoutValues.any { it == 9_000 })
+    }
+
+    @Test
+    fun `recomputes response header timeout after connection consumes request budget`() {
+        var elapsedNanos = 0L
+        lateinit var fake: FakeConnection
+        val transport = TsetmcUrlConnectionTransport(
+            connectTimeoutMillis = 15_000,
+            readTimeoutMillis = 15_000,
+            requestTimeoutMillis = 20_000,
+            monotonicTimeNanos = { elapsedNanos },
+            connectionFactory = { url ->
+                FakeConnection(
+                    url = url,
+                    status = 200,
+                    payload = """{"ok":true}""".toByteArray(),
+                    onConnect = { elapsedNanos += 11_000_000_000L }
+                ).also { fake = it }
+            }
+        )
+
+        transport.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
+
+        assertTrue(fake.responseReadTimeoutValues.any { it == 9_000 })
     }
 
     @Test
