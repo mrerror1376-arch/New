@@ -24,14 +24,18 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /** Native Android Codal search gateway. Network work never runs on the UI thread. */
 class CodalAndroidGateway(
     private val worker: ExecutorService = Executors.newSingleThreadExecutor(),
-    private val mainHandler: Handler = Handler(Looper.getMainLooper())
+    private val callbackDispatcher: (Runnable) -> Unit = { command ->
+        Handler(Looper.getMainLooper()).post(command)
+    }
 ) : AutoCloseable, CodalSearchGateway {
     private val transport = CodalHttpTransport { address, headers ->
         var current = URI(address)
@@ -99,14 +103,15 @@ class CodalAndroidGateway(
         sheets = CodalStatementSheetLoader { url, sheetId -> statementSheets.loadSheet(url, sheetId) }
     )
     private val closed = AtomicBoolean(false)
+    private val requestSequence = AtomicLong(0L)
+    private val pendingCancellations = ConcurrentHashMap<Long, () -> Unit>()
 
     override fun searchPage(
         query: CodalDisclosureSearchQuery,
         callback: (ProviderResult<CodalDisclosureSearchPage>) -> Unit
     ) {
-        if (closed.get()) return
         if (query.symbol.isBlank()) {
-            dispatchResult(callback, failure("نماد معتبر نیست"))
+            callbackDispatcher(Runnable { callback(failure("نماد معتبر نیست")) })
             return
         }
         submit(callback, maxAttempts = 3) {
@@ -151,15 +156,39 @@ class CodalAndroidGateway(
         request: () -> ProviderResult<T>
     ) {
         require(maxAttempts in 1..3)
-        if (closed.get()) return
+        val requestId = requestSequence.incrementAndGet()
+        val completed = AtomicBoolean(false)
+        val complete: (ProviderResult<T>) -> Unit = { result ->
+            if (completed.compareAndSet(false, true)) {
+                pendingCancellations.remove(requestId)
+                callbackDispatcher(Runnable { callback(result) })
+            }
+        }
+        val cancel = {
+            complete(failure("درخواست کدال لغو شد"))
+        }
+        pendingCancellations[requestId] = cancel
+
+        if (closed.get()) {
+            cancel()
+            return
+        }
+
         try {
             worker.execute {
-                if (closed.get()) return@execute
-                val result = executeWithRetry(maxAttempts, request)
-                if (result != null) dispatchResult(callback, result)
+                if (closed.get()) {
+                    cancel()
+                } else {
+                    val result = executeWithRetry(maxAttempts, request)
+                    complete(result ?: failure("درخواست کدال لغو شد"))
+                }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            if (!closed.get()) dispatchResult(callback, failure("درخواست کدال در صف اجرا قرار نگرفت"))
+            if (closed.get()) {
+                cancel()
+            } else {
+                complete(failure("درخواست کدال در صف اجرا قرار نگرفت"))
+            }
         }
     }
 
@@ -187,21 +216,15 @@ class CodalAndroidGateway(
         return failure("دریافت اطلاعات کدال ناموفق بود")
     }
 
-    private fun <T> dispatchResult(
-        callback: (ProviderResult<T>) -> Unit,
-        result: ProviderResult<T>
-    ) {
-        if (!closed.get()) {
-            mainHandler.post { if (!closed.get()) callback(result) }
-        }
-    }
-
     private fun <T> failure(message: String): ProviderResult<T> =
         ProviderResult.Failure(
             ProviderFailure(ProviderFailureKind.UNKNOWN, message, Instant.now(), retryable = false)
         )
 
     override fun close() {
-        if (closed.compareAndSet(false, true)) worker.shutdownNow()
+        if (closed.compareAndSet(false, true)) {
+            worker.shutdownNow()
+            pendingCancellations.values.toList().forEach { cancel -> cancel() }
+        }
     }
 }
