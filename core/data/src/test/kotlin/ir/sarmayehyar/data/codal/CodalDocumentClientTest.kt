@@ -104,6 +104,15 @@ class CodalDocumentClientTest {
         assertEquals(ProviderFailureKind.PROVIDER_UNAVAILABLE, assertIs<ProviderResult.Failure>(unavailable).error.kind)
     }
 
+    @Test fun defaultResponseLimitMatchesAndroidTransportLimit() {
+        val oversized = "x".repeat(2_000_001)
+        val client = CodalDocumentClient(
+            CodalHttpTransport { _, _ -> CodalHttpResponse(200, oversized, at, "text/html") }
+        )
+        val result = assertIs<ProviderResult.Failure>(client.get("https://www.codal.ir/report"))
+        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
+    }
+
     @Test fun enforcesResponseSizeLimit() {
         val client = CodalDocumentClient(
             CodalHttpTransport { _, _ -> CodalHttpResponse(200, "123456", at, "text/html") },

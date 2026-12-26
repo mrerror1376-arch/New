@@ -53,8 +53,10 @@ import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.provider.InstrumentSearchResult
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
+import ir.sarmayehyar.domain.DataQuality
 import ir.sarmayehyar.domain.InstrumentTradingAssessment
 import ir.sarmayehyar.domain.InstrumentTradingCondition
+import ir.sarmayehyar.domain.MarketObservation
 import ir.sarmayehyar.domain.MarketSnapshot
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -309,12 +311,12 @@ fun NativeBourseScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                MetricTile("قیمت پایانی", snapshot?.observation("closing_price")?.value, Modifier.weight(1f))
-                                MetricTile("آخرین معامله", snapshot?.observation("last_trade_price")?.value, Modifier.weight(1f))
+                                MetricTile("قیمت پایانی", snapshot?.observation("closing_price"), Modifier.weight(1f))
+                                MetricTile("آخرین معامله", snapshot?.observation("last_trade_price"), Modifier.weight(1f))
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                MetricTile("تغییر قیمت", snapshot?.observation("price_change")?.value, Modifier.weight(1f))
-                                MetricTile("درصد تغییر", snapshot?.observation("price_change_percent")?.value, Modifier.weight(1f), "%")
+                                MetricTile("تغییر قیمت", snapshot?.observation("price_change"), Modifier.weight(1f))
+                                MetricTile("درصد تغییر", snapshot?.observation("price_change_percent"), Modifier.weight(1f), "%")
                             }
                             if (loadingDetails) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -337,6 +339,13 @@ fun NativeBourseScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
                             if (flow == null) {
                                 Text("اطلاعات جریان حقیقی و حقوقی هنوز دریافت نشده است.", color = Muted, fontSize = 11.sp)
                             } else {
+                                val flowAgeDays = java.time.temporal.ChronoUnit.DAYS.between(
+                                    flow!!.tradingDate, LocalDate.now(ZoneId.of("Asia/Tehran"))
+                                )
+                                Text(
+                                    "تاریخ داده: ${fa(flow!!.tradingDate.toString())} · قدمت: ${fa(flowAgeDays.toString())} روز تقویمی",
+                                    color = Muted, fontSize = 10.sp
+                                )
                                 FlowLine("حجم خرید حقیقی", flow!!.naturalBuyVolume)
                                 FlowLine("حجم فروش حقیقی", flow!!.naturalSellVolume)
                                 FlowLine("حجم خرید حقوقی", flow!!.legalBuyVolume)
@@ -567,12 +576,23 @@ private fun tradingConditionLabel(condition: InstrumentTradingCondition): String
 }
 
 @Composable
-private fun MetricTile(label: String, value: BigDecimal?, modifier: Modifier = Modifier, suffix: String = "") {
+private fun MetricTile(label: String, observation: MarketObservation?, modifier: Modifier = Modifier, suffix: String = "") {
+    val usableValue = observation?.takeIf { it.quality == DataQuality.VALID }?.value
+    val qualityMessage = when (observation?.quality) {
+        DataQuality.STALE -> "داده قدیمی است؛ در تحلیل جاری استفاده نشود"
+        DataQuality.MISSING -> "داده از منبع دریافت نشده است"
+        DataQuality.INVALID -> "داده نامعتبر است"
+        DataQuality.VALID, null -> null
+    }
     Surface(modifier = modifier, color = PanelSoft, shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(label, color = Muted, fontSize = 10.sp)
-            Text(value?.let { fa(it.toPlainString()) + suffix } ?: "—", color = Color.White,
+            Text(usableValue?.let { fa(it.toPlainString()) + suffix } ?: "—", color = Color.White,
                 fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+            qualityMessage?.let { Text(it, color = if (observation?.quality == DataQuality.STALE || observation?.quality == DataQuality.INVALID) Danger else Muted, fontSize = 9.sp) }
+            observation?.takeIf { it.quality == DataQuality.VALID }?.eventTime?.let {
+                Text("زمان داده: $it", color = Muted, fontSize = 8.sp, maxLines = 1)
+            }
         }
     }
 }

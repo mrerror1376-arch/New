@@ -31,24 +31,56 @@ class CodalRawClientTest {
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }
 
-    @Test fun rateLimitOpensCooldownWithoutSecondNetworkCall() {
+    @Test fun rateLimitCooldownExpiresAndAllowsRequestsAgain() {
         var calls = 0
         var now = 1_000L
         val client = CodalRawClient(
             CodalHttpTransport { _, _ ->
                 calls++
-                CodalHttpResponse(429, "blocked", at, "text/plain")
+                if (calls == 1) CodalHttpResponse(429, "blocked", at, "text/plain")
+                else CodalHttpResponse(200, """{"Letters":[]}""", at, "application/json")
             },
             minRequestIntervalMillis = 0,
             rateLimitCooldownMillis = 60_000,
             clockMillis = { now }
         )
-        val first = assertIs<ProviderResult.Failure>(client.get(url))
-        val second = assertIs<ProviderResult.Failure>(client.get(url))
-        assertEquals(ProviderFailureKind.RATE_LIMITED, first.error.kind)
-        assertEquals(ProviderFailureKind.RATE_LIMITED, second.error.kind)
+        assertEquals(ProviderFailureKind.RATE_LIMITED, assertIs<ProviderResult.Failure>(client.get(url)).error.kind)
+        assertEquals(ProviderFailureKind.RATE_LIMITED, assertIs<ProviderResult.Failure>(client.get(url)).error.kind)
         assertEquals(1, calls)
-        now += 60_001
+        now = 61_001L
+        assertIs<ProviderResult.Success<String>>(client.get(url))
+        assertEquals(2, calls)
+    }
+
+    @Test fun enforcesMinimumRequestInterval() {
+        var now = 1_000L
+        var slept = 0L
+        var calls = 0
+        val client = CodalRawClient(
+            CodalHttpTransport { _, _ ->
+                calls++
+                CodalHttpResponse(200, """{"Letters":[]}""", at, "application/json")
+            },
+            minRequestIntervalMillis = 1_500,
+            clockMillis = { now },
+            sleeper = { delay -> slept += delay; now += delay }
+        )
+        assertIs<ProviderResult.Success<String>>(client.get(url))
+        assertIs<ProviderResult.Success<String>>(client.get(url))
+        assertEquals(1_500L, slept)
+        assertEquals(2, calls)
+    }
+
+    @Test fun rejectsOversizedResponse() {
+        val client = CodalRawClient(
+            CodalHttpTransport { _, _ ->
+                CodalHttpResponse(200, "x".repeat(6), at, "application/json")
+            },
+            minRequestIntervalMillis = 0,
+            maxResponseBytes = 5
+        )
+        val result = assertIs<ProviderResult.Failure>(client.get(url))
+        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }
 
     @Test fun allowsOnlyKnownCodalReferenceEndpoints() {

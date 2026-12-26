@@ -15,7 +15,7 @@ import java.util.concurrent.TimeoutException
  */
 class CodalDocumentClient(
     private val transport: CodalHttpTransport,
-    private val maxResponseBytes: Int = 8 * 1024 * 1024
+    private val maxResponseBytes: Int = 2_000_000
 ) {
     init { require(maxResponseBytes > 0) }
 
