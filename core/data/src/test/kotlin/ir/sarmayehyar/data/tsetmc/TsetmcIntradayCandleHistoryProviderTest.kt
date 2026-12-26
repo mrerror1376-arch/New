@@ -138,7 +138,19 @@ class TsetmcIntradayCandleHistoryProviderTest {
     }
 
     @Test
-    fun `fetches one trade tape and derives all three intervals`() {
+    fun `omits a five minute candle that has not closed at response receipt`() {
+        val earlyReceipt = Instant.parse("2026-12-23T05:33:00Z")
+        val client = TsetmcRawClient(TsetmcHttpTransport {
+            TsetmcHttpResponse(200, payload, earlyReceipt, "application/json")
+        })
+        val result = assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(
+            TsetmcIntradayCandleHistoryProvider(client, clock = { earlyReceipt }).fetchCandles(query())
+        )
+        assertEquals(emptyList(), result.value)
+    }
+
+    @Test
+    fun `fetches one trade tape and returns only fully closed intervals`() {
         var calls = 0
         val client = TsetmcRawClient(TsetmcHttpTransport { url ->
             calls++
@@ -155,8 +167,9 @@ class TsetmcIntradayCandleHistoryProviderTest {
         )
         assertEquals(1, calls)
         assertEquals(1, result.value.getValue(CandleInterval.FIVE_MINUTES).size)
-        assertEquals(1, result.value.getValue(CandleInterval.ONE_HOUR).size)
-        assertEquals(1, result.value.getValue(CandleInterval.THREE_HOURS).size)
+        assertEquals(0, result.value.getValue(CandleInterval.ONE_HOUR).size)
+        assertEquals(0, result.value.getValue(CandleInterval.THREE_HOURS).size)
+        assertEquals(true, result.value.getValue(CandleInterval.FIVE_MINUTES).single().closeTime <= receivedAt)
         assertEquals(receivedAt, result.receivedAt)
     }
 

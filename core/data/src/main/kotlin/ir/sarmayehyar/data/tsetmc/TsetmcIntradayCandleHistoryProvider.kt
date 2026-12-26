@@ -96,7 +96,11 @@ class TsetmcIntradayCandleHistoryProvider(
                         intervals.forEach { interval ->
                             candlesByInterval.getValue(interval) += parser.toCandles(
                                 trades, instrumentId, interval
-                            ).filter { candle -> candle.openTime.isBefore(until) && candle.closeTime.isAfter(from) }
+                            ).filter { candle ->
+                                candle.openTime.isBefore(until) &&
+                                    candle.closeTime.isAfter(from) &&
+                                    !candle.closeTime.isAfter(response.receivedAt)
+                            }
                         }
                     } catch (_: ArithmeticException) {
                         return failure("Intraday candle volume exceeds the supported Long range", clock())
