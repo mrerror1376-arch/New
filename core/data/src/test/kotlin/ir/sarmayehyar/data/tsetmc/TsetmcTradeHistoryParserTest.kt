@@ -93,6 +93,17 @@ class TsetmcTradeHistoryParserTest {
     }
 
     @Test
+    fun `rejects candle volume aggregation that overflows Long`() {
+        val trades = listOf(
+            trade("2026-12-23T09:05:00+03:30", "100", Long.MAX_VALUE),
+            trade("2026-12-23T09:06:00+03:30", "101", 1)
+        )
+        assertFailsWith<ArithmeticException> {
+            parser.toCandles(trades, instrument, CandleInterval.FIVE_MINUTES)
+        }
+    }
+
+    @Test
     fun `rejects daily and unsupported intervals for trade aggregation`() {
         assertFailsWith<IllegalArgumentException> {
             parser.toCandles(emptyList(), instrument, CandleInterval.ONE_DAY)

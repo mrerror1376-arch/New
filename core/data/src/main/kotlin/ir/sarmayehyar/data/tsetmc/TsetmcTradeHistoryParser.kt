@@ -105,7 +105,7 @@ class TsetmcTradeHistoryParser(
                 high = prices.maxOrNull()!!,
                 low = prices.minOrNull()!!,
                 close = prices.last(),
-                volume = ordered.sumOf { it.volume },
+                volume = ordered.fold(0L) { total, trade -> Math.addExact(total, trade.volume) },
                 source = "TSETMC_TRADE_HISTORY"
             )
         }

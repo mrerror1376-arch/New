@@ -8,6 +8,7 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.MarketCandle
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -25,10 +26,12 @@ class TsetmcIntradayCandleHistoryProvider(
     private val parser: TsetmcTradeHistoryParser = TsetmcTradeHistoryParser(),
     private val marketZone: ZoneId = ZoneId.of("Asia/Tehran"),
     private val maxCalendarDays: Long = 10,
+    private val maxTotalDuration: Duration = Duration.ofSeconds(90),
     private val clock: () -> Instant = Instant::now
 ) : CandleHistoryProvider {
     init {
         require(maxCalendarDays in 1..31) { "Calendar-day request cap must be between 1 and 31" }
+        require(!maxTotalDuration.isNegative && !maxTotalDuration.isZero) { "Total intraday request duration must be positive" }
     }
 
     override fun fetchCandles(query: CandleQuery): ProviderResult<List<MarketCandle>> {
@@ -71,11 +74,17 @@ class TsetmcIntradayCandleHistoryProvider(
             return failure("Intraday query exceeds the $maxCalendarDays calendar-day safety limit", requestedAt)
         }
 
+        val deadline = requestedAt.plus(maxTotalDuration)
         val candlesByInterval = intervals.associateWith { mutableListOf<MarketCandle>() }
         var receivedAt: Instant? = null
         var date = firstDate
         while (!date.isAfter(lastDate)) {
-            when (val response = client.get(TsetmcEndpoints.tradeHistory(insCode, date, summarize = false))) {
+            val beforeRequest = clock()
+            if (!beforeRequest.isBefore(deadline)) return timeoutFailure("Intraday request exceeded its total time budget", beforeRequest)
+            val response = client.get(TsetmcEndpoints.tradeHistory(insCode, date, summarize = false))
+            val afterRequest = clock()
+            if (!afterRequest.isBefore(deadline)) return timeoutFailure("Intraday request exceeded its total time budget", afterRequest)
+            when (response) {
                 is ProviderResult.Failure -> return response
                 is ProviderResult.Success -> {
                     receivedAt = receivedAt?.let { maxOf(it, response.receivedAt) } ?: response.receivedAt
@@ -83,12 +92,14 @@ class TsetmcIntradayCandleHistoryProvider(
                         is ProviderResult.Failure -> return parsed
                         is ProviderResult.Success -> parsed.value
                     }
-                    intervals.forEach { interval ->
-                        candlesByInterval.getValue(interval) += parser.toCandles(
-                            trades, instrumentId, interval
-                        ).filter { candle ->
-                            candle.openTime.isBefore(until) && candle.closeTime.isAfter(from)
+                    try {
+                        intervals.forEach { interval ->
+                            candlesByInterval.getValue(interval) += parser.toCandles(
+                                trades, instrumentId, interval
+                            ).filter { candle -> candle.openTime.isBefore(until) && candle.closeTime.isAfter(from) }
                         }
+                    } catch (_: ArithmeticException) {
+                        return failure("Intraday candle volume exceeds the supported Long range", clock())
                     }
                 }
             }
@@ -101,6 +112,10 @@ class TsetmcIntradayCandleHistoryProvider(
             receivedAt ?: requestedAt
         )
     }
+
+    private fun timeoutFailure(message: String, at: Instant) = ProviderResult.Failure(
+        ProviderFailure(ProviderFailureKind.TIMEOUT, message, at, retryable = true)
+    )
 
     private fun failure(message: String, at: Instant) = ProviderResult.Failure(
         ProviderFailure(

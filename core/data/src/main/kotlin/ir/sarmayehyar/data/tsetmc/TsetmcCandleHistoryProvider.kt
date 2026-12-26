@@ -62,9 +62,17 @@ class TsetmcCandleHistoryProvider(
 
         // Request only enough recent daily bars to cover the caller's calendar window
         // plus boundary sessions, instead of downloading the instrument's full history.
-        val requestCount = if (historyLimit > 0) historyLimit else
-            (ChronoUnit.DAYS.between(query.from, query.until).coerceAtLeast(1L) + 2L)
-                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val requiredCount = (ChronoUnit.DAYS.between(query.from, query.until).coerceAtLeast(1L) + 2L)
+            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        if (historyLimit > 0 && historyLimit < requiredCount) {
+            return failure(
+                ProviderFailureKind.INVALID_PAYLOAD,
+                "Configured history limit ($historyLimit) cannot cover the requested window (requires $requiredCount rows)",
+                requestedAt,
+                retryable = false
+            )
+        }
+        val requestCount = if (historyLimit > 0) historyLimit else requiredCount
 
         return when (val response = client.get(TsetmcEndpoints.dailyClosingPrices(insCode, requestCount))) {
             is ProviderResult.Failure -> response

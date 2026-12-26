@@ -76,6 +76,20 @@ class TsetmcCandleHistoryProviderTest {
     }
 
     @Test
+    fun `rejects explicit history limit smaller than requested coverage before network call`() {
+        var called = false
+        val client = TsetmcRawClient(TsetmcHttpTransport {
+            called = true
+            TsetmcHttpResponse(200, payload, receivedAt, "application/json")
+        })
+        val result = assertIs<ProviderResult.Failure>(
+            TsetmcCandleHistoryProvider(client, historyLimit = 3, clock = { now }).fetchCandles(query())
+        )
+        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
+        assertEquals(false, called)
+    }
+
+    @Test
     fun `maps parsed daily history into bounded provider contract`() {
         val result = assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(
             provider().fetchCandles(query())

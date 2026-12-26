@@ -121,6 +121,23 @@ class TsetmcIntradayCandleHistoryProviderTest {
         assertEquals(ProviderFailureKind.PROVIDER_UNAVAILABLE, result.error.kind)
     }
     @Test
+    fun `stops a multi-day request when its total time budget is exhausted`() {
+        var now = receivedAt
+        var calls = 0
+        val client = TsetmcRawClient(TsetmcHttpTransport {
+            calls++
+            now = now.plusSeconds(91)
+            TsetmcHttpResponse(200, payload, now, "application/json")
+        })
+        val result = assertIs<ProviderResult.Failure>(
+            TsetmcIntradayCandleHistoryProvider(client, maxTotalDuration = java.time.Duration.ofSeconds(90), clock = { now })
+                .fetchCandles(query(until = Instant.parse("2026-12-24T06:00:00Z")))
+        )
+        assertEquals(ProviderFailureKind.TIMEOUT, result.error.kind)
+        assertEquals(1, calls)
+    }
+
+    @Test
     fun `fetches one trade tape and derives all three intervals`() {
         var calls = 0
         val client = TsetmcRawClient(TsetmcHttpTransport { url ->
