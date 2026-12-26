@@ -81,7 +81,7 @@ jobs:
                     time.sleep(4)
           else:
               print(f"SKIPPED: Codal endpoint unreachable after 3 attempts ({type(last_error).__name__ if last_error else 'network error'}). Parser validation did not run.", flush=True)
-              raise SystemExit(0)
+              raise SystemExit(2)
 
           if status != 200:
               raise RuntimeError(f"Codal HTTP status: {status}")
@@ -207,7 +207,7 @@ jobs:
                       if attempt < 3:
                           time.sleep(4)
               print(f"SKIPPED: TSETMC endpoint unreachable after 3 attempts ({type(last_error).__name__ if last_error else 'network error'}). Provider checks did not run.", flush=True)
-              raise SystemExit(0)
+              raise SystemExit(2)
 
           search = get_json("Instrument/GetInstrumentSearch/" + urllib.parse.quote("فولاد", safe=""))
           rows = search.get("instrumentSearch")
