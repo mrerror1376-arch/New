@@ -11,6 +11,14 @@ on:
         type: choice
         options:
           - rebuild/bourse-only
+      runner_target:
+        description: "Use a self-hosted runner only when it has direct access to Iranian provider endpoints"
+        required: true
+        default: "github-hosted"
+        type: choice
+        options:
+          - github-hosted
+          - iran-network
 
 permissions:
   contents: read
@@ -19,7 +27,7 @@ jobs:
   codal-live:
     needs: tsetmc-live
     name: Codal live disclosure search smoke test
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner_target == 'iran-network' && fromJSON('["self-hosted", "linux", "x64", "iran-network"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Check out selected development branch
@@ -144,7 +152,7 @@ jobs:
 
   tsetmc-live:
     name: TSETMC live CDN smoke test
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner_target == 'iran-network' && fromJSON('["self-hosted", "linux", "x64", "iran-network"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Check out selected development branch
