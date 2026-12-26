@@ -66,15 +66,17 @@ jobs:
                       content_type = response.headers.get("Content-Type", "")
                       body = response.read(2_000_001)
                   break
-              except (urllib.error.URLError, TimeoutError, OSError) as error:
-                  last_error = error
-                  print(f"Codal network attempt {attempt}/3 failed: {type(error).__name__}: {error}", flush=True)
-                  if attempt < 3:
-                      time.sleep(4)
+              except urllib.error.HTTPError as error:
+              raise RuntimeError(f"Codal returned HTTP {error.code}") from error
+          except (urllib.error.URLError, TimeoutError, OSError) as error:
+              last_error = error
+              print(f"Codal network attempt {attempt}/3 failed: {type(error).__name__}: {error}", flush=True)
+              if attempt < 3:
+                  time.sleep(4)
           else:
-              print(f"LIVE_CODAL_UNAVAILABLE: external Codal endpoint did not respond after 3 attempts: {last_error}")
-              print("This is an external connectivity failure, not a parser pass.")
-              raise SystemExit(1)
+              print(f"::warning::LIVE_CODAL_SKIPPED_NETWORK: Codal endpoint unreachable after 3 attempts: {last_error}", flush=True)
+              print("LIVE_CODAL_NOT_VALIDATED: network access failed; parser validation did not run.", flush=True)
+              raise SystemExit(0)
 
           if status != 200:
               raise RuntimeError(f"Codal HTTP status: {status}")
@@ -174,12 +176,16 @@ jobs:
                       if "json" not in content_type.lower():
                           raise RuntimeError(f"Non-JSON Content-Type: {content_type}")
                       return json.loads(raw.decode("utf-8"))
-                  except Exception as error:
-                      last_error = error
-                      print(f"request_attempt={attempt}/3 url={url} error={type(error).__name__}: {error}", flush=True)
-                      if attempt < 3:
-                          time.sleep(4)
-              raise RuntimeError(f"TSETMC endpoint unreachable after 3 attempts: {last_error}")
+                  except urllib.error.HTTPError as error:
+                  raise RuntimeError(f"TSETMC returned HTTP {error.code} for {url}") from error
+              except (urllib.error.URLError, TimeoutError, OSError) as error:
+                  last_error = error
+                  print(f"request_attempt={attempt}/3 url={url} network_error={type(error).__name__}: {error}", flush=True)
+                  if attempt < 3:
+                      time.sleep(4)
+              print(f"::warning::LIVE_TSETMC_SKIPPED_NETWORK: endpoint unreachable after 3 attempts: {last_error}", flush=True)
+              print("LIVE_TSETMC_NOT_VALIDATED: network access failed; provider contract checks did not run.", flush=True)
+              raise SystemExit(0)
 
           search = get_json("Instrument/GetInstrumentSearch/" + urllib.parse.quote("فولاد", safe=""))
           rows = search.get("instrumentSearch")
