@@ -89,11 +89,14 @@ class CodalQuarterlyFinancialsClient(
     private val sheets: CodalStatementSheetLoader,
     private val maxSearchPages: Int = 20,
     private val sheetId: Int = 1,
-    private val clock: () -> Instant = Instant::now
+    private val clock: () -> Instant = Instant::now,
+    private val monotonicTimeMillis: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val maxLoadDurationMillis: Long = 180_000L
 ) {
     init {
         require(maxSearchPages in 1..100)
         require(sheetId in 0..1000)
+        require(maxLoadDurationMillis > 0)
     }
 
     fun loadEightQuarters(symbol: String): ProviderResult<CodalQuarterlyFinancialHistory> =
@@ -104,6 +107,13 @@ class CodalQuarterlyFinancialsClient(
         if (normalizedSymbol.isEmpty() || requiredQuarters !in 2..16) {
             return invalid("Invalid symbol or requested quarter count")
         }
+        val startedAtMillis = monotonicTimeMillis()
+        val deadlineMillis = if (startedAtMillis > Long.MAX_VALUE - maxLoadDurationMillis) {
+            Long.MAX_VALUE
+        } else {
+            startedAtMillis + maxLoadDurationMillis
+        }
+        fun timeBudgetExceeded(): Boolean = monotonicTimeMillis() >= deadlineMillis
 
         val selected = linkedMapOf<FiscalQuarter, Pair<CodalJalaliDate, CodalDisclosureSummary>>()
         val periodCandidates = mutableListOf<Triple<CodalJalaliDate, Int, CodalDisclosureSummary>>()
@@ -115,6 +125,10 @@ class CodalQuarterlyFinancialsClient(
         var searchError: String? = null
 
         while (pageNumber <= maxSearchPages) {
+            if (timeBudgetExceeded()) {
+                searchError = "Codal quarterly history exceeded its total time budget"
+                break
+            }
             val query = CodalDisclosureSearchQuery(
                 symbol = normalizedSymbol,
                 page = pageNumber,
@@ -203,7 +217,12 @@ class CodalQuarterlyFinancialsClient(
         val reports = filings.map { (period, pair) ->
             val (periodEnd, filing) = pair
             val url = filing.url
-            if (url.isNullOrBlank()) {
+            if (timeBudgetExceeded()) {
+                CodalQuarterlyFinancialReport(
+                    period, periodEnd, filing, null, null,
+                    "Codal quarterly history exceeded its total time budget"
+                )
+            } else if (url.isNullOrBlank()) {
                 CodalQuarterlyFinancialReport(
                     period, periodEnd, filing, null, null, "Codal filing has no report URL"
                 )
