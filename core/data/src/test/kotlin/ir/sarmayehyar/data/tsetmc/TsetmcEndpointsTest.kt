@@ -76,10 +76,13 @@ class TsetmcEndpointsTest {
     }
 
     @Test
-    fun `market watch uses the same three paper types as Accuracy`() {
-        val url = TsetmcEndpoints.marketWatch(showTraded = true)
-        assertTrue(url.contains("paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4"))
-        assertFalse(url.contains("paperTypes%5B3%5D"))
+    fun `market watch requests the complete nine paper type universe used by Accuracy`() {
+        val url = TsetmcEndpoints.marketWatch(showTraded = false)
+        for (index in 0..8) {
+            assertTrue(url.contains("paperTypes%5B$index%5D=${index + 1}"))
+        }
+        assertFalse(url.contains("paperTypes%5B9%5D"))
+        assertTrue(url.contains("&showTraded=false"))
     }
 
     @Test
@@ -113,6 +116,7 @@ class TsetmcEndpointsTest {
             TsetmcEndpoints.instrumentState(code, LocalDate.parse("2026-12-22"))
         )
     }
+
     @Test
     fun `builds detailed dated trade history endpoint by default`() {
         assertEquals(
@@ -128,5 +132,4 @@ class TsetmcEndpointsTest {
             TsetmcEndpoints.tradeHistory(code, LocalDate.parse("2026-12-23"), summarize = true)
         )
     }
-
 }

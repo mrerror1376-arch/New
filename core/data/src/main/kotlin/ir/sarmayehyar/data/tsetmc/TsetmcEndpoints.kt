@@ -21,7 +21,6 @@ value class TsetmcInsCode(val value: String) {
     }
 }
 
-
 /**
  * TSETMC can serialize its 64-bit InsCode as a JSON number. Normalize the
  * original decimal representation without passing through Double/Long.
@@ -40,7 +39,6 @@ internal fun parseTsetmcInsCode(raw: String): TsetmcInsCode {
 object TsetmcEndpoints {
     const val BASE_URL = "https://cdn.tsetmc.com/api/"
 
-
     fun marketWatch(
         market: Int = 0,
         hEven: Int = 0,
@@ -49,7 +47,10 @@ object TsetmcEndpoints {
         showTraded: Boolean = false
     ): String {
         require(market >= 0 && hEven >= 0 && refId >= 0)
-        val paperTypes = "paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4"
+        // Match Accuracy's full instrument universe: all nine TSETMC paper types.
+        val paperTypes = (1..9).mapIndexed { index, type ->
+            "paperTypes%5B$index%5D=$type"
+        }.joinToString("&")
         return BASE_URL + "ClosingPrice/GetMarketWatch?market=$market&industrialGroup=&$paperTypes" +
             "&showTraded=$showTraded&withBestLimits=$withBestLimits&hEven=$hEven&RefID=$refId"
     }

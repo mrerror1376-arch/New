@@ -19,9 +19,10 @@ import java.time.LocalDate
 /**
  * Defensive parser for TSETMC's bulk market-watch response.
  *
- * The endpoint can include non-tradable/synthetic rows and optional fields with
- * sentinel values. A bad row or optional field must not invalidate unrelated,
- * well-formed instruments. Instrument identity and symbol remain strict.
+ * TSETMC and its proxy variants expose both abbreviated fields (lva, pdv,
+ * qtj, ...) and descriptive fields (lVal18AFC, pDrCotVal, qTotTran5J, ...).
+ * Both schemas are accepted so a valid row is not silently discarded merely
+ * because the upstream response uses the other field naming convention.
  */
 class TsetmcMarketWatchParser(
     private val json: Json = Json { isLenient = false; ignoreUnknownKeys = true }
@@ -30,7 +31,7 @@ class TsetmcMarketWatchParser(
         return try {
             val root = json.parseToJsonElement(payload) as? JsonObject
                 ?: return invalid(receivedAt, "Market-watch response root is not an object")
-            val rows = root["marketwatch"] as? JsonArray
+            val rows = (root["marketwatch"] ?: root["MarketWatch"] ?: root["marketWatch"]) as? JsonArray
                 ?: return invalid(receivedAt, "Market-watch response has no marketwatch array")
 
             val quotes = ArrayList<MarketWatchQuote>(rows.size)
@@ -63,14 +64,14 @@ class TsetmcMarketWatchParser(
 
     private fun parseRow(row: JsonObject, receivedAt: Instant): MarketWatchQuote? {
         return try {
-            val rawCode = row.requiredText("insCode")
+            val rawCode = row.requiredText("insCode", "InsCode")
             val instrumentId = InstrumentId(parseTsetmcInsCode(rawCode).value)
-            val symbol = row.requiredText("lva").trim()
-            val fullName = row.requiredText("lvc").trim()
+            val symbol = row.requiredText("lva", "lVal18AFC", "LVal18AFC").trim()
+            val fullName = row.requiredText("lvc", "lVal30", "LVal30").trim()
             if (symbol.isBlank() || fullName.isBlank()) return null
 
-            var minimum = row.optionalNonNegativeDecimal("pmn")
-            var maximum = row.optionalNonNegativeDecimal("pmx")
+            var minimum = row.optionalNonNegativeDecimal("pmn", "priceMin", "pMin")
+            var maximum = row.optionalNonNegativeDecimal("pmx", "priceMax", "pMax")
             if (minimum != null && maximum != null && minimum > maximum) {
                 minimum = null
                 maximum = null
@@ -81,18 +82,18 @@ class TsetmcMarketWatchParser(
                 symbol = symbol,
                 fullName = fullName,
                 marketFlow = row.optionalLong("flow")?.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }?.toInt(),
-                lastTradePrice = row.optionalNonNegativeDecimal("pdv"),
-                closingPrice = row.optionalNonNegativeDecimal("pcl"),
-                previousClose = row.optionalNonNegativeDecimal("py"),
-                firstPrice = row.optionalNonNegativeDecimal("pf"),
+                lastTradePrice = row.optionalNonNegativeDecimal("pdv", "pDrCotVal"),
+                closingPrice = row.optionalNonNegativeDecimal("pcl", "pClosing"),
+                previousClose = row.optionalNonNegativeDecimal("py", "priceYesterday"),
+                firstPrice = row.optionalNonNegativeDecimal("pf", "priceFirst"),
                 minimumPrice = minimum,
                 maximumPrice = maximum,
-                tradedVolume = row.optionalNonNegativeDecimal("qtj"),
-                tradedValueRial = row.optionalNonNegativeDecimal("qtc"),
-                tradeCount = row.optionalLong("ztt")?.takeIf { it >= 0L },
-                baseVolume = row.optionalLong("bv")?.takeIf { it >= 0L },
-                eventDate = row.optionalEventDate("dEven"),
-                eventTime = row.optionalEventTime("hEven"),
+                tradedVolume = row.optionalNonNegativeDecimal("qtj", "qTotTran5J"),
+                tradedValueRial = row.optionalNonNegativeDecimal("qtc", "qTotCap"),
+                tradeCount = row.optionalLong("ztt", "zTotTran")?.takeIf { it >= 0L },
+                baseVolume = row.optionalLong("bv", "baseVolume")?.takeIf { it >= 0L },
+                eventDate = row.optionalEventDate("dEven", "DEven"),
+                eventTime = row.optionalEventTime("hEven", "HEven"),
                 receivedAt = receivedAt
             )
         } catch (_: Exception) {
@@ -101,31 +102,32 @@ class TsetmcMarketWatchParser(
         }
     }
 
-    private fun JsonObject.requiredText(key: String): String =
-        optionalText(key)?.takeIf { it.isNotBlank() }
-            ?: throw IllegalArgumentException("Missing or blank field: $key")
+    private fun JsonObject.firstValue(vararg keys: String) =
+        keys.firstNotNullOfOrNull { key -> this[key]?.takeUnless { it == JsonNull } }
 
-    private fun JsonObject.optionalText(key: String): String? {
-        val value = this[key] ?: return null
-        if (value == JsonNull) return null
-        val primitive = value as? JsonPrimitive ?: return null
+    private fun JsonObject.requiredText(vararg keys: String): String =
+        optionalText(*keys)?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("Missing or blank field: ${keys.joinToString("/")}")
+
+    private fun JsonObject.optionalText(vararg keys: String): String? {
+        val primitive = firstValue(*keys) as? JsonPrimitive ?: return null
         return primitive.contentOrNull
     }
 
-    private fun JsonObject.optionalNonNegativeDecimal(key: String): BigDecimal? =
-        optionalText(key)?.trim()
+    private fun JsonObject.optionalNonNegativeDecimal(vararg keys: String): BigDecimal? =
+        optionalText(*keys)?.trim()
             ?.takeIf { it.isNotEmpty() && it != "-" }
             ?.toBigDecimalOrNull()
             ?.takeIf { it.signum() >= 0 }
 
-    private fun JsonObject.optionalLong(key: String): Long? =
-        optionalText(key)?.trim()
+    private fun JsonObject.optionalLong(vararg keys: String): Long? =
+        optionalText(*keys)?.trim()
             ?.takeIf { it.isNotEmpty() && it != "-" }
             ?.toBigDecimalOrNull()
             ?.let { value -> runCatching { value.longValueExact() }.getOrNull() }
 
-    private fun JsonObject.optionalEventDate(key: String): Int? {
-        val value = optionalLong(key) ?: return null
+    private fun JsonObject.optionalEventDate(vararg keys: String): Int? {
+        val value = optionalLong(*keys) ?: return null
         if (value !in 19000101L..29991231L) return null
         val date = value.toInt()
         return try {
@@ -136,8 +138,8 @@ class TsetmcMarketWatchParser(
         }
     }
 
-    private fun JsonObject.optionalEventTime(key: String): Int? {
-        val value = optionalLong(key) ?: return null
+    private fun JsonObject.optionalEventTime(vararg keys: String): Int? {
+        val value = optionalLong(*keys) ?: return null
         if (value !in 0L..235959L) return null
         val normalized = value.toString().padStart(6, '0')
         val hour = normalized.substring(0, 2).toInt()

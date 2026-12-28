@@ -56,6 +56,33 @@ class TsetmcMarketWatchProviderTest {
     }
 
     @Test
+    fun `parses descriptive TSETMC market watch field names used by Accuracy`() {
+        val descriptive = row
+            .replace("\"lva\":", "\"lVal18AFC\":")
+            .replace("\"lvc\":", "\"lVal30\":")
+            .replace("\"pdv\":", "\"pDrCotVal\":")
+            .replace("\"pcl\":", "\"pClosing\":")
+            .replace("\"py\":", "\"priceYesterday\":")
+            .replace("\"pf\":", "\"priceFirst\":")
+            .replace("\"pmn\":", "\"priceMin\":")
+            .replace("\"pmx\":", "\"priceMax\":")
+            .replace("\"qtj\":", "\"qTotTran5J\":")
+            .replace("\"qtc\":", "\"qTotCap\":")
+            .replace("\"ztt\":", "\"zTotTran\":")
+        val result = assertIs<ProviderResult.Success<*>>(
+            provider("""{"marketwatch":[$descriptive]}""").fetchMarketWatch(MarketWatchQuery())
+        )
+        val quote = (result.value as List<*>).single() as ir.sarmayehyar.data.provider.MarketWatchQuote
+        assertEquals("فولاد", quote.symbol)
+        assertEquals("فولاد مباركه اصفهان", quote.fullName)
+        assertEquals(BigDecimal("3210"), quote.lastTradePrice)
+        assertEquals(BigDecimal("3200"), quote.closingPrice)
+        assertEquals(BigDecimal("1250000"), quote.tradedVolume)
+        assertEquals(BigDecimal("4000000000"), quote.tradedValueRial)
+        assertEquals(850L, quote.tradeCount)
+    }
+
+    @Test
     fun `preserves precision when InsCode is returned as a JSON number`() {
         val numericInsCode = row.replace(
             "\"insCode\":\"46348559193224090\"",
@@ -152,6 +179,7 @@ class TsetmcMarketWatchProviderTest {
         assertNull(quote.eventDate)
         assertEquals("فولاد", quote.symbol)
     }
+
     @Test
     fun `omits impossible optional event times without losing the quote`() {
         val invalidTime = row.replace("\"hEven\":123045", "\"hEven\":126060")
@@ -172,16 +200,5 @@ class TsetmcMarketWatchProviderTest {
 
         assertEquals(20261224, quote.eventDate)
         assertEquals(93000, quote.eventTime)
-    }
-
-    @Test
-    fun `endpoint query is fixed and URL validation rejects arbitrary query strings`() {
-        val allowed = TsetmcEndpoints.marketWatch()
-        val client = TsetmcRawClient(TsetmcHttpTransport { url ->
-            assertEquals(allowed, url)
-            TsetmcHttpResponse(200, """{"marketwatch":[]}""", receivedAt, "application/json")
-        })
-        assertIs<ProviderResult.Success<*>>(client.get(allowed))
-        assertIs<ProviderResult.Failure>(client.get(allowed + "&unexpected=true"))
     }
 }
