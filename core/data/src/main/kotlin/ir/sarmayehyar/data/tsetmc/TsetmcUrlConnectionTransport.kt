@@ -151,7 +151,7 @@ class TsetmcUrlConnectionTransport(
         const val DEFAULT_CONNECT_TIMEOUT_MILLIS = 8_000
         const val DEFAULT_READ_TIMEOUT_MILLIS = 12_000
         const val DEFAULT_REQUEST_TIMEOUT_MILLIS = 20_000
-        const val DEFAULT_MAX_RESPONSE_BYTES = 2_000_000
+        const val DEFAULT_MAX_RESPONSE_BYTES = 16 * 1024 * 1024
         const val MAX_REDIRECTS = 3
         const val NANOS_PER_MILLI = 1_000_000L
         const val DEFAULT_USER_AGENT =

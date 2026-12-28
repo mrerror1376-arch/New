@@ -160,6 +160,6 @@ class TsetmcRawClient(
     )
 
     private companion object {
-        const val DEFAULT_MAX_RESPONSE_BYTES = 2_000_000
+        const val DEFAULT_MAX_RESPONSE_BYTES = 16 * 1024 * 1024
     }
 }
