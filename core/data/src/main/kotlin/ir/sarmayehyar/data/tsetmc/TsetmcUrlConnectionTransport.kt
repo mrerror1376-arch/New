@@ -12,11 +12,9 @@ import java.time.Instant
 /**
  * Bounded native HTTP transport for the TSETMC CDN.
  *
- * The first profile is the lightweight direct request. Only an I/O/timeout
- * failure activates the Accuracy-compatible browser-header profile. HTTP
- * responses (including 4xx/5xx) are returned unchanged and are never replayed.
- * Redirects in the fallback profile are followed manually and only on the
- * exact TSETMC CDN host.
+ * Uses the same browser-compatible request headers as the working Accuracy
+ * Android bridge. Redirects are followed manually and only on the exact
+ * TSETMC CDN host. A second request profile is reserved for I/O failures.
  */
 class TsetmcUrlConnectionTransport(
     private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,
@@ -68,12 +66,18 @@ class TsetmcUrlConnectionTransport(
                 connection.instanceFollowRedirects = false
                 connection.useCaches = false
                 connection.setRequestProperty("User-Agent", userAgent)
-                connection.setRequestProperty("Accept", "application/json")
+                // Match the working Accuracy Android bridge. Sending only
+                // Accept: application/json can trigger a different CDN response.
+                connection.setRequestProperty(
+                    "Accept",
+                    "application/json, text/plain, text/html, */*"
+                )
+                connection.setRequestProperty("Accept-Language", "fa,en;q=0.8")
                 connection.setRequestProperty("Accept-Encoding", "identity")
-                if (browserProfile) {
-                    connection.setRequestProperty("Referer", "https://www.tsetmc.com/")
-                    connection.setRequestProperty("Origin", "https://www.tsetmc.com")
-                }
+                connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                connection.setRequestProperty("Pragma", "no-cache")
+                connection.setRequestProperty("Referer", "https://www.tsetmc.com/")
+                connection.setRequestProperty("Origin", "https://www.tsetmc.com")
 
                 // Connect first, then recompute the remaining total budget before
                 // waiting for response headers. Otherwise connect + header waits
