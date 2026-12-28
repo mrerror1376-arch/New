@@ -1,0 +1,76 @@
+name: KtLint Format Export
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ktlint-format-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  format:
+    name: Format Kotlin sources and export patch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v7
+        with:
+          ref: rebuild/bourse-only
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android compile SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Run ktlint formatter
+        run: >-
+          ./gradlew --no-daemon --build-cache --max-workers=2
+          :core:domain:ktlintFormat
+          :core:data:ktlintFormat
+          :androidApp:ktlintFormat
+
+      - name: Export formatting patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --binary -- '*.kt' '*.kts' > ktlint-format.patch
+          if [[ -s ktlint-format.patch ]]; then
+            echo "Formatter produced source changes."
+          else
+            echo "Formatter completed; no source changes were necessary."
+          fi
+          {
+            echo "Branch: rebuild/bourse-only"
+            echo "Base commit: $(git rev-parse HEAD)"
+            echo "Patch bytes: $(wc -c < ktlint-format.patch)"
+          } > ktlint-format-summary.txt
+
+      - name: Upload formatted source patch
+        uses: actions/upload-artifact@v4
+        with:
+          name: ktlint-format-patch
+          path: |
+            ktlint-format.patch
+            ktlint-format-summary.txt
+          if-no-files-found: error
+          retention-days: 7
