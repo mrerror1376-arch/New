@@ -89,7 +89,10 @@ class CodalRawClient(
                         ProviderFailureKind.INVALID_PAYLOAD, "Codal response exceeded the size limit", response.receivedAt, false
                     )
                     !isJson(response.contentType) -> failure(
-                        ProviderFailureKind.INVALID_PAYLOAD, "Codal did not return JSON; verify Accept negotiation", response.receivedAt, false
+                        ProviderFailureKind.INVALID_PAYLOAD,
+                        "Codal did not return JSON; verify Accept negotiation",
+                        response.receivedAt,
+                        false
                     )
                     else -> ProviderResult.Success(response.body, response.receivedAt)
                 }
@@ -100,8 +103,18 @@ class CodalRawClient(
                 }
                 401, 403 -> failure(ProviderFailureKind.UNAUTHORIZED, "Codal rejected the request", response.receivedAt, false)
                 404 -> failure(ProviderFailureKind.NOT_FOUND, "Codal endpoint was not found", response.receivedAt, false)
-                in 500..599 -> failure(ProviderFailureKind.PROVIDER_UNAVAILABLE, "Codal server error: HTTP ${response.statusCode}", response.receivedAt, true)
-                else -> failure(ProviderFailureKind.INVALID_PAYLOAD, "Unexpected Codal HTTP status: ${response.statusCode}", response.receivedAt, false)
+                in 500..599 -> failure(
+                    ProviderFailureKind.PROVIDER_UNAVAILABLE,
+                    "Codal server error: HTTP ${response.statusCode}",
+                    response.receivedAt,
+                    true
+                )
+                else -> failure(
+                    ProviderFailureKind.INVALID_PAYLOAD,
+                    "Unexpected Codal HTTP status: ${response.statusCode}",
+                    response.receivedAt,
+                    false
+                )
             }
         } catch (error: SocketTimeoutException) {
             failure(ProviderFailureKind.TIMEOUT, "Codal transport timed out", clockInstant(), true)
@@ -123,7 +136,14 @@ class CodalRawClient(
             uri.host.equals("search.codal.ir", true) &&
             (uri.port == -1 || uri.port == 443) &&
             uri.userInfo == null && uri.fragment == null &&
-            setOf("/api/search/v2/q", "/api/search/v1/companies", "/api/search/v1/categories", "/api/search/v1/IndustryGroup", "/api/search/v1/auditors", "/api/search/v1/financialYears").contains(uri.rawPath)
+            setOf(
+                "/api/search/v2/q",
+                "/api/search/v1/companies",
+                "/api/search/v1/categories",
+                "/api/search/v1/IndustryGroup",
+                "/api/search/v1/auditors",
+                "/api/search/v1/financialYears"
+            ).contains(uri.rawPath)
     } catch (error: Exception) { false }
 
     private fun isJson(contentType: String?): Boolean {
