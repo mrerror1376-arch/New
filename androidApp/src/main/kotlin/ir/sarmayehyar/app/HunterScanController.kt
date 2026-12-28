@@ -208,10 +208,6 @@ class HunterScanController(
                     // from daily history later instead of discarding the instrument here.
                     val traded = eligibleUniverse.asSequence()
                         .filter { (it.tradedVolume ?: BigDecimal.ZERO).signum() > 0 }
-                        .sortedByDescending {
-                            it.tradedValueRial?.takeIf { value -> value.signum() > 0 }
-                                ?: it.tradedVolume ?: BigDecimal.ZERO
-                        }
                         .toList()
                     val closedMarket = allowClosedMarket && traded.isEmpty()
                     val shortlist = if (closedMarket) eligibleUniverse else traded
