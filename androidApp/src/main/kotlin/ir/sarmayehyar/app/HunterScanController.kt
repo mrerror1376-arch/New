@@ -335,42 +335,28 @@ class HunterScanController(
                                     step(true)
                                     return@candleResult
                                 }
-                                // Accuracy's stage 1 first evaluates the technical setup.
-                                // Only stage-1 candidates advance to stage 2 (live individual flow),
-                                // avoiding thousands of unnecessary per-symbol client-type requests.
-                                val lastCompletedBar = completedCandles.last()
+                                // Validate live quote integrity before requesting individual flow.
+                                // Do not use the final scorer as a stage-1 gate: it can reject
+                                // technically incomplete/neutral-flow candidates before stage 2,
+                                // even though the final scorer must still evaluate them with the
+                                // returned flow (or a neutral fallback).
                                 val preliminaryTurnover = if (closedMarket) {
-                                    lastCompletedBar.tradedValueRial?.toDouble()
-                                        ?: (lastCompletedBar.close.toDouble() * lastCompletedBar.volume)
+                                    val lastBar = completedCandles.last()
+                                    lastBar.tradedValueRial?.toDouble()
+                                        ?: (lastBar.close.toDouble() * lastBar.volume)
                                 } else {
                                     quote.tradedValueRial?.toDouble() ?: 0.0
                                 }
                                 val preliminaryPrice = if (closedMarket) null
                                     else quote.lastTradePrice ?: quote.closingPrice
-                                val outsideSessionRange = preliminaryPrice?.let { price ->
+                                val invalidLivePrice = preliminaryPrice?.let { price ->
                                     price.signum() <= 0 ||
                                         quote.minimumPrice?.let { price < it } == true ||
                                         quote.maximumPrice?.let { price > it } == true
                                 } ?: false
-                                val preliminary = if (preliminaryTurnover.isFinite() &&
-                                    preliminaryTurnover > 0.0 && !outsideSessionRange
-                                ) StockHunterScoring.evaluate(
-                                    HunterInput(
-                                        instrumentId = quote.instrumentId,
-                                        symbol = quote.symbol,
-                                        candles = completedCandles,
-                                        flow = neutralHunterFlow(),
-                                        turnoverRial = preliminaryTurnover,
-                                        currentMarketPrice = preliminaryPrice?.toDouble(),
-                                        averageDailyTurnoverRial20 = null,
-                                        marketAverageOneMonthReturnPercent = null,
-                                        horizon = HunterHorizon.SWING,
-                                        risk = HunterRisk.HIGH,
-                                        mode = HunterMode.ALL,
-                                        enforceMinimumTurnover = false
-                                    )
-                                ) else null
-                                if (preliminary == null) {
+                                if (!preliminaryTurnover.isFinite() ||
+                                    preliminaryTurnover <= 0.0 || invalidLivePrice
+                                ) {
                                     skipped++
                                     step(true)
                                     return@candleResult
