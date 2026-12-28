@@ -12,7 +12,21 @@ import kotlin.test.assertIs
 class TsetmcInstrumentDetailsProviderTest {
     private val receivedAt = Instant.parse("2026-12-22T10:00:00Z")
     private val id = InstrumentId("46348559193224090")
-    private val payload = """{"instrumentInfo":{"insCode":"46348559193224090","lVal18AFC":"فولاد","lVal30":"فولاد مباركه اصفهان","cIsin":"IRO1FOLD0009","flowTitle":"بازار بورس","flow":1,"zTitad":650000000000,"baseVol":123456789,"dEven":20261221,"eps":{"epsValue":2450.5,"sectorPE":7.2,"psr":1.1},"sector":{"lSecVal":"فلزات اساسي"},"staticThreshold":{"psGelStaMin":3000,"psGelStaMax":3300}}}"""
+    private val payload = """{"instrumentInfo":{"insCode":"46348559193224090",
+              "lVal18AFC":"فولاد",
+              "lVal30":"فولاد مباركه اصفهان",
+              "cIsin":"IRO1FOLD0009",
+              "flowTitle":"بازار بورس",
+              "flow":1,
+              "zTitad":650000000000,
+              "baseVol":123456789,
+              "dEven":20261221,
+              "eps":{"epsValue":2450.5,
+              "sectorPE":7.2,
+              "psr":1.1},
+              "sector":{"lSecVal":"فلزات اساسي"},
+              "staticThreshold":{"psGelStaMin":3000,
+              "psGelStaMax":3300}}}"""
 
     private fun provider(
         body: String = payload,
@@ -41,7 +55,9 @@ class TsetmcInstrumentDetailsProviderTest {
 
     @Test
     fun `preserves absent optional metadata as null`() {
-        val minimal = """{"instrumentInfo":{"insCode":"46348559193224090","lVal18AFC":"فولاد","lVal30":"شرکت"}}"""
+        val minimal = """{"instrumentInfo":{"insCode":"46348559193224090",
+              "lVal18AFC":"فولاد",
+              "lVal30":"شرکت"}}"""
         val result = assertIs<ProviderResult.Success<InstrumentDetails>>(provider(minimal).fetchDetails(id))
         assertEquals(null, result.value.eps)
         assertEquals(null, result.value.totalShares)
