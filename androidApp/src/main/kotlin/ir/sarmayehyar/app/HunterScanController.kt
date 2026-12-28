@@ -218,7 +218,10 @@ class HunterScanController(
                         ))
                     } else {
                         val raw = mutableListOf<RawCandidate>()
-                        val intradayByInstrument = linkedMapOf<String, Map<CandleInterval, HunterIntradayIntervalSummary>>()
+                        val intradayByInstrument = linkedMapOf<
+                            String,
+                            Map<CandleInterval, HunterIntradayIntervalSummary>
+                        >()
                         var skipped = 0
                         val now = result.receivedAt
                         var nextIndex = 0
@@ -312,7 +315,8 @@ class HunterScanController(
                                 skipped++
                                 step(true)
                             }
-                            try { gateway.fetchDailyCandles(quote.instrumentId, from, now) candleResult@{ candleResult ->
+                            try {
+                                gateway.fetchDailyCandles(quote.instrumentId, from, now) candleResult@{ candleResult ->
                                 if (!finishCandles()) return@candleResult
                                 if (token != generation) return@candleResult
                                 if (candleResult !is ProviderResult.Success) {
@@ -332,7 +336,8 @@ class HunterScanController(
                                 val containsDuplicateTimes = completedCandles.zipWithNext().any { (previous, current) ->
                                     !current.closeTime.isAfter(previous.closeTime)
                                 }
-                                val containsOverlappingPeriods = completedCandles.zipWithNext().any { (previous, current) ->
+                                val containsOverlappingPeriods = completedCandles.zipWithNext().any {
+                                    (previous, current) ->
                                     current.openTime.isBefore(previous.closeTime)
                                 }
                                 if (containsInvalidSeries || containsDuplicateTimes || containsOverlappingPeriods ||
@@ -374,7 +379,9 @@ class HunterScanController(
                                 val finishFlow = armRequestTimeout(token) {
                                     raw += RawCandidate(
                                         quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
-                                        candlesReceivedAt = candleResult.receivedAt, flowReceivedAt = now, flowTradingDate = null
+                                        candlesReceivedAt = candleResult.receivedAt,
+                                            flowReceivedAt = now,
+                                            flowTradingDate = null
                                     )
                                     step(true)
                                 }
@@ -404,13 +411,19 @@ class HunterScanController(
                                             .minusDays(INTRADAY_CALENDAR_LOOKBACK_DAYS - 1)
                                             .atStartOfDay(TEHRAN_ZONE).toInstant()
                                         val intradayIntervals = setOf(
-                                            CandleInterval.FIVE_MINUTES, CandleInterval.ONE_HOUR, CandleInterval.THREE_HOURS
+                                            CandleInterval.FIVE_MINUTES,
+                                            CandleInterval.ONE_HOUR,
+                                            CandleInterval.THREE_HOURS
                                         )
                                         val finishIntraday = armRequestTimeout(
                                             token, timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS
                                         ) {
                                             intradayByInstrument[quote.instrumentId.value] =
-                                                unavailableIntraday(intradayIntervals, now, "مهلت دریافت داده درون‌روزی پایان یافت")
+                                                unavailableIntraday(
+                                                    intradayIntervals,
+                                                    now,
+                                                    "مهلت دریافت داده درون‌روزی پایان یافت"
+                                                )
                                             step(true)
                                         }
                                         try {
@@ -421,10 +434,15 @@ class HunterScanController(
                                                 if (token != generation) return@intradayResult
                                                 intradayByInstrument[quote.instrumentId.value] = when (intradayResult) {
                                                     is ProviderResult.Success -> summarizeIntraday(
-                                                        quote.instrumentId, intradayResult.value, intradayResult.receivedAt, now
+                                                        quote.instrumentId,
+                                                        intradayResult.value,
+                                                        intradayResult.receivedAt,
+                                                        now
                                                     )
                                                     is ProviderResult.Failure -> unavailableIntraday(
-                                                        intradayIntervals, intradayResult.error.occurredAt, intradayResult.error.message
+                                                        intradayIntervals,
+                                                        intradayResult.error.occurredAt,
+                                                        intradayResult.error.message
                                                     )
                                                 }
                                                 step(true)
@@ -432,7 +450,11 @@ class HunterScanController(
                                         } catch (_: Exception) {
                                             if (finishIntraday()) {
                                                 intradayByInstrument[quote.instrumentId.value] =
-                                                    unavailableIntraday(intradayIntervals, now, "دریافت تاریخچه درون‌روزی ناموفق بود")
+                                                    unavailableIntraday(
+                                                        intradayIntervals,
+                                                        now,
+                                                        "دریافت تاریخچه درون‌روزی ناموفق بود"
+                                                    )
                                                 step(true)
                                             }
                                         }
@@ -441,7 +463,9 @@ class HunterScanController(
                                     if (finishFlow()) {
                                         raw += RawCandidate(
                                             quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
-                                            candlesReceivedAt = candleResult.receivedAt, flowReceivedAt = now, flowTradingDate = null
+                                            candlesReceivedAt = candleResult.receivedAt,
+                                            flowReceivedAt = now,
+                                            flowTradingDate = null
                                         )
                                         step(true)
                                     }

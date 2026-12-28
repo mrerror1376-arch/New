@@ -86,7 +86,8 @@ fun NativePortfolioScreen() {
                     fontSize = 11.sp
                 )
                 Text(
-                    "قیمت‌گذاری دستی · ${valuation.valuedAssetCount} دارایی قیمت‌دار · ${valuation.unpricedAssetCount} بدون قیمت روز",
+                    "قیمت‌گذاری دستی · ${valuation.valuedAssetCount} دارایی قیمت‌دار · " +
+                        "${valuation.unpricedAssetCount} بدون قیمت روز",
                     color = PortfolioMuted, fontSize = 10.sp
                 )
             }
@@ -96,7 +97,10 @@ fun NativePortfolioScreen() {
             Text("دارایی‌ها", color = PortfolioText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Button(
                 onClick = { formError = null; showAddDialog = true },
-                colors = ButtonDefaults.buttonColors(containerColor = PortfolioAccent, contentColor = Color(0xFF08110E)),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PortfolioAccent,
+                    contentColor = Color(0xFF08110E)
+                ),
                 shape = RoundedCornerShape(10.dp)
             ) { Text("افزودن دارایی", fontSize = 11.sp) }
         }
@@ -153,7 +157,10 @@ fun NativePortfolioScreen() {
             onAdd = { title, type, quantity, averageBuy, currentPrice ->
                 try {
                     val parsedQuantity = if (type == PortfolioAssetType.CASH) BigDecimal.ONE
-                        else parsePortfolioDecimal(quantity) ?: throw IllegalArgumentException("مقدار دارایی را وارد کن")
+                        else {
+                            parsePortfolioDecimal(quantity)
+                                ?: throw IllegalArgumentException("مقدار دارایی را وارد کن")
+                        }
                     val parsedCurrent = parsePortfolioDecimal(currentPrice)
                     val parsedAverage = parsePortfolioDecimal(averageBuy)
                     if (type != PortfolioAssetType.CASH && parsedQuantity.signum() <= 0)
@@ -237,7 +244,15 @@ private fun PortfolioAddDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = currentPrice, onValueChange = { currentPrice = it },
-                    label = { Text(if (type == PortfolioAssetType.CASH) "موجودی نقد (تومان)" else "قیمت روز هر واحد (تومان، اختیاری)") },
+                    label = {
+                        Text(
+                            if (type == PortfolioAssetType.CASH) {
+                                "موجودی نقد (تومان)"
+                            } else {
+                                "قیمت روز هر واحد (تومان، اختیاری)"
+                            }
+                        )
+                    },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth())
                 if (type != PortfolioAssetType.CASH && currentPrice.isBlank()) {
@@ -296,8 +311,12 @@ private fun loadPortfolioAssets(context: Context): List<PortfolioAsset> {
                 title = item.getString("title"),
                 type = PortfolioAssetType.valueOf(item.getString("type")),
                 quantity = BigDecimal(item.getString("quantity")),
-                averageBuyPriceRial = item.optString("averageBuyPriceRial").takeIf { it.isNotBlank() && it != "null" }?.let(::BigDecimal),
-                currentUnitPriceRial = item.optString("currentUnitPriceRial").takeIf { it.isNotBlank() && it != "null" }?.let(::BigDecimal)
+                averageBuyPriceRial = item.optString("averageBuyPriceRial")
+                    .takeIf { it.isNotBlank() && it != "null" }
+                    ?.let(::BigDecimal),
+                currentUnitPriceRial = item.optString("currentUnitPriceRial")
+                    .takeIf { it.isNotBlank() && it != "null" }
+                    ?.let(::BigDecimal)
             )
         } catch (_: Exception) {
             // Skip a malformed row without discarding the user's other saved assets.
