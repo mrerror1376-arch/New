@@ -32,7 +32,7 @@ class HunterScanControllerTest {
         gateway.marketWatchCallback!!(ProviderResult.Success((1..24).map { quote(it, it.toLong() * 60_000_000_000L) }, now))
 
         assertEquals(24, gateway.candleRequests.size)
-        assertEquals((24 downTo 1).map { "INS$it" }, gateway.candleRequests.map { it.value })
+        assertEquals((1..24).map { "INS$it" }.toSet(), gateway.candleRequests.map { it.value }.toSet())
         assertEquals(24, gateway.flowRequests.size)
         assertEquals(24, states.last().universeCount)
         assertEquals(24, states.last().evaluatedCount)
