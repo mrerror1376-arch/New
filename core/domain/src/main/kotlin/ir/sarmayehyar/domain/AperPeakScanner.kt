@@ -35,7 +35,8 @@ object AperPeakScanner {
         currentPrice: Double? = null,
         lookback: AperLookback = AperLookback.TWO_YEARS,
     ): AperPeakMatch? {
-        val history = candles.asSequence()
+        val history =
+            candles.asSequence()
             .filter { it.volume > 0L }
             .sortedBy { it.closeTime }
             .toList()
@@ -44,12 +45,16 @@ object AperPeakScanner {
         val instrumentId = history.first().instrumentId
         if (
             history.any { it.instrumentId != instrumentId || it.interval != CandleInterval.ONE_DAY }
-        ) return null
+        ) {
+            return null
+        }
         if (
             history.zipWithNext().any { (a, b) ->
                 !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
             }
-        ) return null
+        ) {
+            return null
+        }
 
         val selected = if (lookback.sessions > 0) history.takeLast(lookback.sessions) else history
         if (selected.size < MINIMUM_HISTORY) return null
@@ -82,7 +87,8 @@ object AperPeakScanner {
             }
         }
 
-        val lastClose = rawClose.last() * (adjustedHigh.last() / selected.last().high.toDouble())
+        val lastClose =
+            rawClose.last() * (adjustedHigh.last() / selected.last().high.toDouble())
         val price = if (currentPrice == null) {
             lastClose
         } else {
@@ -90,12 +96,14 @@ object AperPeakScanner {
         }
         if (!price.isFinite() || price <= 0.0) return null
 
-        val peaks = (PEAK_SIDE_SESSIONS until selected.size - PEAK_SIDE_SESSIONS)
+        val peaks =
+            (PEAK_SIDE_SESSIONS until selected.size - PEAK_SIDE_SESSIONS)
             .asSequence()
             .filter { index ->
                 val candidate = adjustedHigh[index]
-                candidate > 0.0 && (index - PEAK_SIDE_SESSIONS..index + PEAK_SIDE_SESSIONS)
-                    .all { adjustedHigh[it] <= candidate }
+                candidate > 0.0 &&
+                    (index - PEAK_SIDE_SESSIONS..index + PEAK_SIDE_SESSIONS)
+                        .all { adjustedHigh[it] <= candidate }
             }
             .map { index -> index to adjustedHigh[index] }
             .filter { (_, peak) ->
