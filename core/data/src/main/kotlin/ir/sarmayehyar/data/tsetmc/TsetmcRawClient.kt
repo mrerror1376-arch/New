@@ -136,6 +136,7 @@ class TsetmcRawClient(
                         (
                             "market=[0-9]+&industrialGroup=" +
                                 "&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3" +
+                                "&paperTypes%5B3%5D=4" +
                                 "&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7" +
                                 "&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9" +
                                 "&showTraded=(true|false)&withBestLimits=(true|false)" +
