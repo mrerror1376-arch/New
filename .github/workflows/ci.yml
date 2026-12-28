@@ -77,9 +77,12 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: Run focused unit tests only
+      - name: Run focused unit tests and Kotlin formatting checks
         run: >-
           ./gradlew --no-daemon --parallel --build-cache --max-workers=2
           :core:domain:test
           :core:data:test
           :androidApp:testDebugUnitTest
+          :core:domain:ktlintCheck
+          :core:data:ktlintCheck
+          :androidApp:ktlintCheck
