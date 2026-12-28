@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ktlint-format-${{ github.ref }}
@@ -56,6 +56,21 @@ jobs:
         id: format_android
         continue-on-error: true
         run: ./gradlew --no-daemon --no-build-cache --max-workers=2 :androidApp:ktlintFormat
+
+      - name: Commit formatted Kotlin sources
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.kt' '*.kts'
+          if git diff --cached --quiet; then
+            echo "No Kotlin formatting changes to commit."
+          else
+            git commit -m "style: format Kotlin sources with ktlint"
+            git push origin HEAD:rebuild/bourse-only
+          fi
 
       - name: Export formatting patch
         if: always()
