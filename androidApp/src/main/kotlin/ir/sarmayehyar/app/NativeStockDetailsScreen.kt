@@ -183,7 +183,11 @@ fun NativeStockDetailsScreen(
             else if (quarterly == null) Text("گزارش‌های بنیادی دریافت نشدند.", color = StockDetailMuted, fontSize = 11.sp)
             else {
                 Detail("وضعیت پوشش", if (quarterly!!.isComplete) "۸ فصل کامل" else "ناقص · ${quarterly!!.reports.size} گزارش")
-                Detail("رشد EPS سال‌به‌سال", quarterly!!.analysis.latestEpsYearOverYearGrowthPercent?.let { stockPercent(it.toDouble()) } ?: "نامشخص")
+                Detail(
+                "رشد EPS سال‌به‌سال",
+                quarterly!!.analysis.latestEpsYearOverYearGrowthPercent
+                    ?.let { stockPercent(it.toDouble()) } ?: "نامشخص"
+            )
                 Detail("تعداد فصل‌های متوالی", quarterly!!.analysis.consecutiveQuarterCount.toString())
                 quarterly!!.searchError?.let { Text("خطای تکمیل جست‌وجو: $it", color = Color(0xFFF04452), fontSize = 10.sp) }
             }
