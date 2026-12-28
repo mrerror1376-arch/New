@@ -19,8 +19,23 @@ class TsetmcDailyCandlesParserTest {
     fun `parses daily OHLCV and sorts chronologically`() {
         val payload = """
             {"closingPriceDaily":[
-              {"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"pDrCotVal":122,"priceYesterday":115,"qTotTran5J":9000,"qTotCap":123456789000},
-              {"insCode":"46348559193224090","dEven":20261220,"priceFirst":100,"priceMax":115,"priceMin":95,"pClosing":110,"qTotTran5J":7000}
+              {"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "pDrCotVal":122,
+              "priceYesterday":115,
+              "qTotTran5J":9000,
+              "qTotCap":123456789000},
+              {"insCode":"46348559193224090",
+              "dEven":20261220,
+              "priceFirst":100,
+              "priceMax":115,
+              "priceMin":95,
+              "pClosing":110,
+              "qTotTran5J":7000}
             ]}
         """.trimIndent()
 
@@ -51,7 +66,16 @@ class TsetmcDailyCandlesParserTest {
     fun `accepts alternate casing and fallback fields used by Accuracy`() {
         val payload = """
             {"ClosingPriceDaily":[
-              {"InsCode":"46348559193224090","DEven":20261221,"PriceFirst":110,"PriceMax":125,"PriceMin":105,"PClosing":120,"PDrCotVal":122,"PriceYesterday":115,"QTotTran5J":9000,"QTotCap":123456789000}
+              {"InsCode":"46348559193224090",
+              "DEven":20261221,
+              "PriceFirst":110,
+              "PriceMax":125,
+              "PriceMin":105,
+              "PClosing":120,
+              "PDrCotVal":122,
+              "PriceYesterday":115,
+              "QTotTran5J":9000,
+              "QTotCap":123456789000}
             ]}
         """.trimIndent()
         val result = assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(
@@ -67,7 +91,13 @@ class TsetmcDailyCandlesParserTest {
     fun `preserves zero volume and zero prices as reported halt placeholders`() {
         val payload = """
             {"closingPriceDaily":[
-              {"insCode":"46348559193224090","dEven":20261221,"priceFirst":0,"priceMax":0,"priceMin":0,"pClosing":0,"qTotTran5J":0}
+              {"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":0,
+              "priceMax":0,
+              "priceMin":0,
+              "pClosing":0,
+              "qTotTran5J":0}
             ]}
         """.trimIndent()
         val result = assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(
@@ -82,7 +112,13 @@ class TsetmcDailyCandlesParserTest {
     fun `rejects daily rows dated after response receipt time`() {
         val future = """
             {"closingPriceDaily":[
-              {"insCode":"46348559193224090","dEven":20261223,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000}
+              {"insCode":"46348559193224090",
+              "dEven":20261223,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000}
             ]}
         """.trimIndent()
 
@@ -94,11 +130,23 @@ class TsetmcDailyCandlesParserTest {
     fun `rejects missing envelope malformed numbers and invalid OHLC range`() {
         val missing = parser.parse("{}", code, receivedAt)
         val malformed = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":"x","priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":"x",
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000}]}""",
             code, receivedAt
         )
         val invalidRange = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":130,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":130,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000}]}""",
             code, receivedAt
         )
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(missing).error.kind)
@@ -109,13 +157,31 @@ class TsetmcDailyCandlesParserTest {
     @Test
     fun `rejects instrument mismatch and duplicate dates`() {
         val mismatch = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"12345678901234567","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000}]}""",
+            """{"closingPriceDaily":[{"insCode":"12345678901234567",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000}]}""",
             code, receivedAt
         )
         val duplicate = parser.parse(
             """{"closingPriceDaily":[
-              {"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000},
-              {"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000}
+              {"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000},
+              {"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000}
             ]}""",
             code, receivedAt
         )
@@ -126,15 +192,33 @@ class TsetmcDailyCandlesParserTest {
     @Test
     fun `rejects numeric strings in daily candle fields`() {
         val quotedPrice = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":"110","priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":"110",
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000}]}""",
             code, receivedAt
         )
         val quotedDate = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":"20261221","priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":"20261221",
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000}]}""",
             code, receivedAt
         )
         val quotedVolume = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":"9000"}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":"9000"}]}""",
             code, receivedAt
         )
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(quotedPrice).error.kind)
@@ -145,11 +229,27 @@ class TsetmcDailyCandlesParserTest {
     @Test
     fun `rejects malformed optional previous close and last trade price`() {
         val malformedPreviousClose = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"priceYesterday":"bad","pDrCotVal":122,"qTotTran5J":9000}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "priceYesterday":"bad",
+              "pDrCotVal":122,
+              "qTotTran5J":9000}]}""",
             code, receivedAt
         )
         val malformedLastTradePrice = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"priceYesterday":115,"pDrCotVal":"bad","qTotTran5J":9000}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "priceYesterday":115,
+              "pDrCotVal":"bad",
+              "qTotTran5J":9000}]}""",
             code, receivedAt
         )
         assertEquals(
@@ -165,11 +265,25 @@ class TsetmcDailyCandlesParserTest {
     @Test
     fun `rejects malformed and negative reported traded value`() {
         val malformed = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000,"qTotCap":"bad"}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000,
+              "qTotCap":"bad"}]}""",
             code, receivedAt
         )
         val negative = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000,"qTotCap":-1}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000,
+              "qTotCap":-1}]}""",
             code, receivedAt
         )
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(malformed).error.kind)
@@ -179,7 +293,14 @@ class TsetmcDailyCandlesParserTest {
     @Test
     fun `rejects negative reported last trade price`() {
         val negativeLastTrade = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"pDrCotVal":-1,"qTotTran5J":9000}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "pDrCotVal":-1,
+              "qTotTran5J":9000}]}""",
             code, receivedAt
         )
         assertEquals(
@@ -191,11 +312,23 @@ class TsetmcDailyCandlesParserTest {
     @Test
     fun `rejects negative OHLC prices and negative volume`() {
         val negativePrice = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":-1,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":9000}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":-1,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":9000}]}""",
             code, receivedAt
         )
         val negativeVolume = parser.parse(
-            """{"closingPriceDaily":[{"insCode":"46348559193224090","dEven":20261221,"priceFirst":110,"priceMax":125,"priceMin":105,"pClosing":120,"qTotTran5J":-1}]}""",
+            """{"closingPriceDaily":[{"insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":120,
+              "qTotTran5J":-1}]}""",
             code, receivedAt
         )
         assertEquals(
