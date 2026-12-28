@@ -16,7 +16,7 @@ data class AperPeakMatch(
     val price: Double,
     val peakPrice: Double,
     val peakDate: LocalDate,
-    val gapPercent: Double
+    val gapPercent: Double,
 )
 
 /**
@@ -64,9 +64,12 @@ object AperPeakScanner {
             val low = candle.low.toDouble()
             val close = rawClose[index]
             val previousClose = candle.previousClose?.toDouble()
-            if (listOf(open, high, low, close).any { !it.isFinite() || it <= 0.0 } ||
+            if (
+                listOf(open, high, low, close).any { !it.isFinite() || it <= 0.0 } ||
                 high < low || high < max(open, close) || low > min(open, close)
-            ) return null
+            ) {
+                return null
+            }
             adjustedHigh[index] = high * factor
             if (
                 index > 0 && previousClose != null && previousClose > 0.0 &&
