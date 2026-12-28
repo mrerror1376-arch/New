@@ -42,29 +42,29 @@ class TsetmcDailyCandlesParser(
         return try {
             val root = json.parseToJsonElement(payload) as? JsonObject
                 ?: return invalid(receivedAt, "TSETMC daily history root is not an object")
-            val rows = root["closingPriceDaily"] as? JsonArray
+            val rows = (root["closingPriceDaily"] ?: root["ClosingPriceDaily"]) as? JsonArray
                 ?: return invalid(receivedAt, "TSETMC response has no closingPriceDaily array")
 
             val candles = rows.mapIndexed { index, element ->
                 val row = element as? JsonObject
                     ?: throw IllegalArgumentException("Daily history row $index is not an object")
-                val code = TsetmcInsCode(row.requiredString("insCode"))
+                val code = TsetmcInsCode(row.requiredString("insCode", "InsCode"))
                 require(code == expectedInsCode) {
                     "Daily history row belongs to another instrument"
                 }
                 val date = LocalDate.parse(
-                    row.requiredLong("dEven").toString(),
+                    row.requiredLong("dEven", "DEven", "date").toString(),
                     DateTimeFormatter.BASIC_ISO_DATE
                 )
                 val openTime = date.atStartOfDay(marketZone).toInstant()
                 require(!openTime.isAfter(receivedAt)) {
                     "Daily history contains a trading date after the response receipt time"
                 }
-                val open = row.requiredDecimal("priceFirst")
-                val high = row.requiredDecimal("priceMax")
-                val low = row.requiredDecimal("priceMin")
-                val close = row.requiredDecimal("pClosing")
-                val volume = row.requiredLong("qTotTran5J")
+                val open = row.requiredDecimal("priceFirst", "PriceFirst", "pFirst")
+                val high = row.requiredDecimal("priceMax", "PriceMax")
+                val low = row.requiredDecimal("priceMin", "PriceMin")
+                val close = row.requiredDecimal("pClosing", "PClosing", "pDrCotVal", "PDrCotVal")
+                val volume = row.requiredLong("qTotTran5J", "QTotTran5J")
                 require(volume >= 0) { "Daily volume must not be negative" }
 
                 MarketCandle(
@@ -78,9 +78,9 @@ class TsetmcDailyCandlesParser(
                     close = close,
                     volume = volume,
                     source = "TSETMC",
-                    previousClose = row.optionalDecimal("priceYesterday"),
-                    lastTradePrice = row.optionalDecimal("pDrCotVal"),
-                    tradedValueRial = row.optionalDecimal("qTotCap")
+                    previousClose = row.optionalDecimal("priceYesterday", "PriceYesterday", "pYVal"),
+                    lastTradePrice = row.optionalDecimal("pDrCotVal", "PDrCotVal"),
+                    tradedValueRial = row.optionalDecimal("qTotCap", "QTotCap")
                 )
             }
 
@@ -93,42 +93,43 @@ class TsetmcDailyCandlesParser(
         }
     }
 
-    private fun JsonObject.requiredString(key: String): String =
-        optionalPrimitive(key)?.takeIf { it.isNotBlank() }
-            ?: throw IllegalArgumentException("Missing or blank field: $key")
+    private fun JsonObject.firstPresent(vararg keys: String) =
+        keys.firstNotNullOfOrNull { key -> this[key]?.takeUnless { it == JsonNull } }
 
-    private fun JsonObject.requiredLong(key: String): Long =
-        requiredNumberText(key).toBigDecimalOrNull()?.longValueExact()
-            ?: throw IllegalArgumentException("Missing or invalid integer field: $key")
+    private fun JsonObject.requiredString(vararg keys: String): String =
+        optionalPrimitive(*keys)?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("Missing or blank field: ${keys.joinToString("/")}")
 
-    private fun JsonObject.optionalDecimal(key: String): BigDecimal? {
-        val value = this[key] ?: return null
-        if (value == JsonNull) return null
+    private fun JsonObject.requiredLong(vararg keys: String): Long =
+        requiredNumberText(*keys).toBigDecimalOrNull()?.longValueExact()
+            ?: throw IllegalArgumentException("Missing or invalid integer field: ${keys.joinToString("/")}")
+
+    private fun JsonObject.optionalDecimal(vararg keys: String): BigDecimal? {
+        val value = firstPresent(*keys) ?: return null
         val primitive = value as? JsonPrimitive
-            ?: throw IllegalArgumentException("Invalid decimal field: $key")
+            ?: throw IllegalArgumentException("Invalid decimal field: ${keys.joinToString("/")}")
         val text = primitive.contentOrNull?.trim()
-            ?: throw IllegalArgumentException("Invalid decimal field: $key")
+            ?: throw IllegalArgumentException("Invalid decimal field: ${keys.joinToString("/")}")
         return text.toBigDecimalOrNull()
-            ?: throw IllegalArgumentException("Invalid decimal field: $key")
+            ?: throw IllegalArgumentException("Invalid decimal field: ${keys.joinToString("/")}")
     }
 
-    private fun JsonObject.requiredDecimal(key: String): BigDecimal =
-        requiredNumberText(key).toBigDecimalOrNull()
-            ?: throw IllegalArgumentException("Missing or invalid decimal field: $key")
+    private fun JsonObject.requiredDecimal(vararg keys: String): BigDecimal =
+        requiredNumberText(*keys).toBigDecimalOrNull()
+            ?: throw IllegalArgumentException("Missing or invalid decimal field: ${keys.joinToString("/")}")
 
-    private fun JsonObject.requiredNumberText(key: String): String {
-        val value = this[key] as? JsonPrimitive
-            ?: throw IllegalArgumentException("Missing or invalid numeric field: $key")
-        require(!value.isString) { "Numeric field must be a JSON number: $key" }
+    private fun JsonObject.requiredNumberText(vararg keys: String): String {
+        val value = firstPresent(*keys) as? JsonPrimitive
+            ?: throw IllegalArgumentException("Missing or invalid numeric field: ${keys.joinToString("/")}")
+        require(!value.isString) { "Numeric field must be a JSON number: ${keys.joinToString("/")}" }
         return value.contentOrNull
-            ?: throw IllegalArgumentException("Invalid numeric field: $key")
+            ?: throw IllegalArgumentException("Invalid numeric field: ${keys.joinToString("/")}")
     }
 
-    private fun JsonObject.optionalPrimitive(key: String): String? {
-        val value = this[key] ?: return null
-        if (value == JsonNull) return null
+    private fun JsonObject.optionalPrimitive(vararg keys: String): String? {
+        val value = firstPresent(*keys) ?: return null
         return (value as? JsonPrimitive)?.contentOrNull
-            ?: throw IllegalArgumentException("Invalid primitive field: $key")
+            ?: throw IllegalArgumentException("Invalid primitive field: ${keys.joinToString("/")}")
     }
 
     private fun invalid(at: Instant, message: String): ProviderResult.Failure =

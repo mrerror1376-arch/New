@@ -66,9 +66,12 @@ class TsetmcMarketWatchParser(
         return try {
             val rawCode = row.requiredText("insCode", "InsCode")
             val instrumentId = InstrumentId(parseTsetmcInsCode(rawCode).value)
-            val symbol = row.requiredText("lva", "lVal18AFC", "LVal18AFC").trim()
-            val fullName = row.requiredText("lvc", "lVal30", "LVal30").trim()
-            if (symbol.isBlank() || fullName.isBlank()) return null
+            // Accuracy accepts any available display-name field; some TSETMC
+            // variants omit lva/lvc but still provide lVal30.
+            val symbol = row.requiredText("lva", "lVal18AFC", "LVal18AFC", "lVal30", "LVal30").trim()
+            val fullName = row.optionalText("lvc", "lVal30", "LVal30")
+                ?.trim()?.takeIf { it.isNotBlank() } ?: symbol
+            if (symbol.isBlank()) return null
 
             var minimum = row.optionalNonNegativeDecimal("pmn", "priceMin", "pMin")
             var maximum = row.optionalNonNegativeDecimal("pmx", "priceMax", "pMax")

@@ -83,6 +83,22 @@ class TsetmcMarketWatchProviderTest {
     }
 
     @Test
+    fun `accepts market rows with only the long display name field`() {
+        val longNameOnly = """{
+            "insCode":"46348559193224090",
+            "lVal30":"نماد با نام بلند",
+            "qTotTran5J":1250000
+        }"""
+        val result = assertIs<ProviderResult.Success<*>>(
+            provider("""{"marketwatch":[$longNameOnly]}""").fetchMarketWatch(MarketWatchQuery())
+        )
+        val quote = (result.value as List<*>).single() as ir.sarmayehyar.data.provider.MarketWatchQuote
+        assertEquals("نماد با نام بلند", quote.symbol)
+        assertEquals("نماد با نام بلند", quote.fullName)
+        assertEquals(BigDecimal("1250000"), quote.tradedVolume)
+    }
+
+    @Test
     fun `preserves precision when InsCode is returned as a JSON number`() {
         val numericInsCode = row.replace(
             "\"insCode\":\"46348559193224090\"",

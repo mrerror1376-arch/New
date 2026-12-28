@@ -83,6 +83,27 @@ class HunterScanControllerTest {
     }
 
     @Test
+    fun missingMarketWatchTurnoverFallsBackToDailyHistoryTurnover() {
+        val gateway = FakeHunterGateway()
+        gateway.candleOverride = { id ->
+            ProviderResult.Success(
+                candles(id).map { it.copy(tradedValueRial = BigDecimal("1000000000")) },
+                now
+            )
+        }
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.scan()
+        gateway.marketWatchCallback!!(ProviderResult.Success(
+            listOf(quote(1, 0).copy(tradedValueRial = null)), now
+        ))
+
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals(0, states.last().skippedCount)
+        assertEquals(1_000_000_000.0, states.last().candidates.single().turnoverRial, 0.0001)
+    }
+
+    @Test
     fun outOfRangeLiveQuotePriceIsNotSilentlyReplacedByHistoricalPrice() {
         val gateway = FakeHunterGateway()
         val states = mutableListOf<HunterScanUiState>()
@@ -164,7 +185,7 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun zeroVolumeOrZeroValueQuotesAreExcludedFromShortlist() {
+    fun zeroVolumeQuotesAreExcludedButZeroLiveTurnoverIsResolvedFromHistory() {
         val gateway = FakeHunterGateway()
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
@@ -175,7 +196,7 @@ class HunterScanControllerTest {
             quote(3, 60_000_000_000L)
         ), now))
 
-        assertEquals(listOf("INS3"), gateway.candleRequests.map { it.value })
+        assertEquals(listOf("INS2", "INS3"), gateway.candleRequests.map { it.value })
         assertEquals(3, states.last().universeCount)
     }
 

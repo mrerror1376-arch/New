@@ -48,6 +48,22 @@ class TsetmcDailyCandlesParserTest {
     }
 
     @Test
+    fun `accepts alternate casing and fallback fields used by Accuracy`() {
+        val payload = """
+            {"ClosingPriceDaily":[
+              {"InsCode":"46348559193224090","DEven":20261221,"PriceFirst":110,"PriceMax":125,"PriceMin":105,"PClosing":120,"PDrCotVal":122,"PriceYesterday":115,"QTotTran5J":9000,"QTotCap":123456789000}
+            ]}
+        """.trimIndent()
+        val result = assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(
+            parser.parse(payload, code, receivedAt)
+        )
+        assertEquals(1, result.value.size)
+        assertEquals(BigDecimal("120"), result.value.single().close)
+        assertEquals(9000L, result.value.single().volume)
+        assertEquals(BigDecimal("123456789000"), result.value.single().tradedValueRial)
+    }
+
+    @Test
     fun `preserves zero volume and zero prices as reported halt placeholders`() {
         val payload = """
             {"closingPriceDaily":[

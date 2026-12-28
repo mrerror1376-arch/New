@@ -203,10 +203,15 @@ class HunterScanController(
                         .filter { it.symbol.isNotBlank() }
                         .distinctBy { it.instrumentId.value }
                         .toList()
+                    // Match Accuracy's market universe: traded volume determines eligibility.
+                    // qTotCap is optional in some market-watch payload variants; resolve turnover
+                    // from daily history later instead of discarding the instrument here.
                     val traded = eligibleUniverse.asSequence()
                         .filter { (it.tradedVolume ?: BigDecimal.ZERO).signum() > 0 }
-                        .filter { (it.tradedValueRial ?: BigDecimal.ZERO).signum() > 0 }
-                        .sortedByDescending { it.tradedValueRial }
+                        .sortedByDescending {
+                            it.tradedValueRial?.takeIf { value -> value.signum() > 0 }
+                                ?: it.tradedVolume ?: BigDecimal.ZERO
+                        }
                         .toList()
                     val closedMarket = allowClosedMarket && traded.isEmpty()
                     val shortlist = if (closedMarket) eligibleUniverse else traded
@@ -231,19 +236,21 @@ class HunterScanController(
                             if (completed == shortlist.size) {
                                 val scored = raw.mapNotNull { item ->
                                     val lastBar = item.candles.last()
+                                    val historicalTurnover = lastBar.tradedValueRial?.toDouble()
+                                        ?.takeIf { it.isFinite() && it > 0.0 }
+                                    val liveTurnover = item.quote.tradedValueRial?.toDouble()
+                                        ?.takeIf { it.isFinite() && it > 0.0 }
                                     val turnover = if (closedMarket) {
-                                        lastBar.tradedValueRial?.toDouble()
-                                            ?: (lastBar.close.toDouble() * lastBar.volume)
+                                        historicalTurnover ?: (lastBar.close.toDouble() * lastBar.volume)
                                     } else {
-                                        item.quote.tradedValueRial?.toDouble() ?: return@mapNotNull null
+                                        // Accuracy uses qTotCap from daily history. A missing live
+                                        // market-watch qTotCap must not erase a valid historical value.
+                                        liveTurnover ?: historicalTurnover ?: return@mapNotNull null
                                     }
                                     val quotePrice = if (closedMarket) null
                                         else item.quote.lastTradePrice ?: item.quote.closingPrice
                                     val currentMarketPrice = quotePrice?.let { price ->
-                                        val outsideSessionRange =
-                                            item.quote.minimumPrice?.let { price < it } == true ||
-                                                item.quote.maximumPrice?.let { price > it } == true
-                                        if (price.signum() <= 0 || outsideSessionRange) return@mapNotNull null
+                                        if (price.signum() <= 0) return@mapNotNull null
                                         price.toDouble().takeIf { it.isFinite() && it > 0.0 }
                                             ?: return@mapNotNull null
                                     }
@@ -298,7 +305,10 @@ class HunterScanController(
                             if (nextIndex >= shortlist.size) return
                             val index = nextIndex++
                             val quote = shortlist[index]
-                            val from = now.minus(500, ChronoUnit.DAYS)
+                            // 220 calendar days cover roughly 150 trading sessions:
+                            // enough for the six-month return while avoiding the oversized
+                            // 500-day request previously sent for every market symbol.
+                            val from = now.minus(DAILY_HISTORY_LOOKBACK_DAYS, ChronoUnit.DAYS)
                             val finishCandles = armRequestTimeout(token) {
                                 skipped++
                                 step(true)
@@ -338,19 +348,20 @@ class HunterScanController(
                                 // technically incomplete/neutral-flow candidates before stage 2,
                                 // even though the final scorer must still evaluate them with the
                                 // returned flow (or a neutral fallback).
+                                val lastCompletedBar = completedCandles.last()
+                                val historicalTurnover = lastCompletedBar.tradedValueRial?.toDouble()
+                                    ?.takeIf { it.isFinite() && it > 0.0 }
+                                val liveTurnover = quote.tradedValueRial?.toDouble()
+                                    ?.takeIf { it.isFinite() && it > 0.0 }
                                 val preliminaryTurnover = if (closedMarket) {
-                                    val lastBar = completedCandles.last()
-                                    lastBar.tradedValueRial?.toDouble()
-                                        ?: (lastBar.close.toDouble() * lastBar.volume)
+                                    historicalTurnover ?: (lastCompletedBar.close.toDouble() * lastCompletedBar.volume)
                                 } else {
-                                    quote.tradedValueRial?.toDouble() ?: 0.0
+                                    liveTurnover ?: historicalTurnover ?: 0.0
                                 }
                                 val preliminaryPrice = if (closedMarket) null
                                     else quote.lastTradePrice ?: quote.closingPrice
                                 val invalidLivePrice = preliminaryPrice?.let { price ->
-                                    price.signum() <= 0 ||
-                                        quote.minimumPrice?.let { price < it } == true ||
-                                        quote.maximumPrice?.let { price > it } == true
+                                    price.signum() <= 0
                                 } ?: false
                                 if (!preliminaryTurnover.isFinite() ||
                                     preliminaryTurnover <= 0.0 || invalidLivePrice
@@ -586,6 +597,7 @@ class HunterScanController(
         // Match Accuracy's 60-session horizon plus five warm-up sessions.
         // Six-month return remains unavailable until 121 sessions exist.
         const val MIN_RETURN_HISTORY_SESSIONS = 65
+        const val DAILY_HISTORY_LOOKBACK_DAYS = 220L
         const val REQUEST_TIMEOUT_MILLIS = 25_000L
         // The provider's multi-day intraday batch has a 90-second total budget.
         const val INTRADAY_REQUEST_TIMEOUT_MILLIS = 95_000L
