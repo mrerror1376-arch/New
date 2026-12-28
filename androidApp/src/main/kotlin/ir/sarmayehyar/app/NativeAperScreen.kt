@@ -227,7 +227,12 @@ private val AperAccent = Color(0xFF00C878)
 fun NativeAperScreen(gateway: TsetmcAndroidGateway) {
     var state by remember { mutableStateOf(AperUiState()) }
     var range by remember { mutableStateOf(AperRange.ONE_YEAR) }
-    val controller = remember(gateway) { AperScanController(gateway, onState = { state = it }).also { it.parallelism = 6; it.allowClosedMarket = true } }
+    val controller = remember(gateway) {
+        AperScanController(gateway, onState = { state = it }).also {
+            it.parallelism = 6
+            it.allowClosedMarket = true
+        }
+    }
     DisposableEffect(controller) { onDispose { controller.dispose() } }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -237,7 +242,9 @@ fun NativeAperScreen(gateway: TsetmcAndroidGateway) {
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("آپر · نمادهای نزدیک سقف", color = Color.White, fontSize = 17.sp,
                     fontWeight = FontWeight.Bold)
-                Text("اسکن همهٔ نمادهای دارای معامله در بورس و فرابورس؛ نماد متوقف، بدون معامله یا فاقد حداقل تاریخچه کنار گذاشته می‌شود. فاصلهٔ حداکثر ۷٪ تا قله.",
+                Text(
+                "اسکن همهٔ نمادهای دارای معامله در بورس و فرابورس؛ نماد متوقف، بدون معامله یا " +
+                    "فاقد حداقل تاریخچه کنار گذاشته می‌شود. فاصلهٔ حداکثر ۷٪ تا قله.",
                     color = AperMuted, fontSize = 10.sp, lineHeight = 17.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     AperRange.values().forEach { item ->
@@ -286,7 +293,9 @@ fun NativeAperScreen(gateway: TsetmcAndroidGateway) {
                                 Text("${faAper(String.format(Locale.US, "%.2f", item.gapPercent))}٪ تا سقف",
                                     color = AperAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             }
-                            Text("قیمت: ${faAper(item.price)}  ·  قله: ${faAper(item.peakPrice)}  ·  تاریخ قله: ${faAper(item.peakDate.toString())}",
+                            Text(
+                    "قیمت: ${faAper(item.price)}  ·  قله: ${faAper(item.peakPrice)}  ·  " +
+                        "تاریخ قله: ${faAper(item.peakDate.toString())}",
                                 color = Color.White, fontSize = 10.sp)
                         }
                     }
