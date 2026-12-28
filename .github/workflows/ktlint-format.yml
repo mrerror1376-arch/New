@@ -42,30 +42,49 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: Run ktlint formatter
-        run: >-
-          ./gradlew --no-daemon --build-cache --max-workers=2
-          :core:domain:ktlintFormat
-          :core:data:ktlintFormat
-          :androidApp:ktlintFormat
+      - name: Format domain
+        id: format_domain
+        continue-on-error: true
+        run: ./gradlew --no-daemon --build-cache --max-workers=2 :core:domain:ktlintFormat
+
+      - name: Format data
+        id: format_data
+        continue-on-error: true
+        run: ./gradlew --no-daemon --build-cache --max-workers=2 :core:data:ktlintFormat
+
+      - name: Format androidApp
+        id: format_android
+        continue-on-error: true
+        run: ./gradlew --no-daemon --build-cache --max-workers=2 :androidApp:ktlintFormat
 
       - name: Export formatting patch
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
-          git diff --binary -- '*.kt' '*.kts' > ktlint-format.patch
+          : > ktlint-format.patch
+          if git rev-parse --verify HEAD >/dev/null 2>&1; then
+            git diff --binary -- '*.kt' '*.kts' > ktlint-format.patch
+            base_commit="$(git rev-parse HEAD)"
+          else
+            base_commit="unavailable (checkout did not complete)"
+          fi
           if [[ -s ktlint-format.patch ]]; then
             echo "Formatter produced source changes."
           else
-            echo "Formatter completed; no source changes were necessary."
+            echo "No source changes were exported."
           fi
           {
             echo "Branch: rebuild/bourse-only"
-            echo "Base commit: $(git rev-parse HEAD)"
+            echo "Base commit: ${base_commit}"
             echo "Patch bytes: $(wc -c < ktlint-format.patch)"
+            echo "Domain formatter outcome: ${{ steps.format_domain.outcome }}"
+            echo "Data formatter outcome: ${{ steps.format_data.outcome }}"
+            echo "Android formatter outcome: ${{ steps.format_android.outcome }}"
           } > ktlint-format-summary.txt
 
       - name: Upload formatted source patch
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ktlint-format-patch
@@ -74,3 +93,14 @@ jobs:
             ktlint-format-summary.txt
           if-no-files-found: error
           retention-days: 7
+
+      - name: Validate formatter results
+        if: always()
+        shell: bash
+        run: |
+          if [[ "${{ steps.format_domain.outcome }}" != "success" ||
+                "${{ steps.format_data.outcome }}" != "success" ||
+                "${{ steps.format_android.outcome }}" != "success" ]]; then
+            echo "::error::One or more ktlint format tasks did not succeed; inspect the uploaded patch and module reports."
+            exit 1
+          fi
