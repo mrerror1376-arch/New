@@ -38,6 +38,13 @@ fun interface HunterScanTimeoutScheduler {
     fun schedule(delayMillis: Long, task: () -> Unit): HunterScanCancellation
 }
 
+private fun neutralHunterFlow() = HunterFlow(0L, 0L, 0, 0)
+
+private fun Long.toIntExact(): Int {
+    if (this < 0L || this > Int.MAX_VALUE) throw ArithmeticException("Count outside Int range")
+    return toInt()
+}
+
 private class MainThreadHunterScanTimeoutScheduler : HunterScanTimeoutScheduler {
     private val handler = Handler(Looper.getMainLooper())
 
@@ -65,6 +72,42 @@ interface HunterScanGateway {
         throughDate: LocalDate,
         callback: (ProviderResult<List<ClientTypeDailyActivity>>) -> Unit
     )
+    /**
+     * Current-day client activity, matching Accuracy's GetClientType snapshot.
+     * The default adapter is retained for lightweight fake gateways in tests;
+     * Android overrides it with the live snapshot endpoint.
+     */
+    fun fetchCurrentClientFlow(
+        quote: MarketWatchQuote,
+        callback: (ProviderResult<HunterFlow>) -> Unit
+    ) {
+        val throughDate = quote.eventDate?.let { raw ->
+            runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
+        } ?: LocalDate.now(ZoneId.of("Asia/Tehran"))
+        fetchClientTypeHistory(quote.instrumentId, throughDate.minusDays(14), throughDate) { result ->
+            val receivedAt = when (result) {
+                is ProviderResult.Success -> result.receivedAt
+                is ProviderResult.Failure -> result.error.occurredAt
+            }
+            val latest = (result as? ProviderResult.Success)?.value?.asSequence()
+                ?.filter { !it.tradingDate.isAfter(throughDate) }
+                ?.filter { !it.tradingDate.isBefore(throughDate.minusDays(10)) }
+                ?.maxByOrNull { it.tradingDate }
+            val flow = try {
+                if (latest == null) neutralHunterFlow() else HunterFlow(
+                    individualBuyVolume = latest.naturalBuyVolume.longValueExact(),
+                    individualSellVolume = latest.naturalSellVolume.longValueExact(),
+                    individualBuyCount = latest.naturalBuyCount.toIntExact(),
+                    individualSellCount = latest.naturalSellCount.toIntExact(),
+                    individualBuyValueRial = latest.naturalBuyValue,
+                    individualSellValueRial = latest.naturalSellValue
+                )
+            } catch (_: ArithmeticException) {
+                neutralHunterFlow()
+            }
+            callback(ProviderResult.Success(flow, receivedAt))
+        }
+    }
     fun fetchIntradayIntervals(
         instrumentId: InstrumentId,
         from: Instant,
@@ -125,7 +168,7 @@ class HunterScanController(
         val flow: HunterFlow,
         val candlesReceivedAt: Instant,
         val flowReceivedAt: Instant,
-        val flowTradingDate: LocalDate
+        val flowTradingDate: LocalDate?
     )
 
     /** تعداد نماد هم‌زمان؛ رابط کاربری آن را بالا می‌برد. */
@@ -284,79 +327,81 @@ class HunterScanController(
                                     step(true)
                                     return@candleResult
                                 }
-                                val throughDate = now.atZone(TEHRAN_ZONE).toLocalDate()
-                                val fromDate = throughDate.minusDays(FLOW_HISTORY_LOOKBACK_DAYS)
                                 val finishFlow = armRequestTimeout(token) {
-                                    skipped++
+                                    raw += RawCandidate(
+                                        quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
+                                        candlesReceivedAt = candleResult.receivedAt, flowReceivedAt = now, flowTradingDate = null
+                                    )
                                     step(true)
                                 }
-                                try { gateway.fetchClientTypeHistory(quote.instrumentId, fromDate, throughDate) flowResult@{ flowResult ->
-                                    if (!finishFlow()) return@flowResult
-                                    if (token != generation) return@flowResult
-                                    if (flowResult is ProviderResult.Success) {
-                                        val latestFlowDay = flowResult.value.asSequence()
-                                            .filter { !it.tradingDate.isAfter(throughDate) }
-                                            .filter { !it.tradingDate.isBefore(throughDate.minusDays(MAX_FLOW_AGE_DAYS)) }
-                                            .maxByOrNull { it.tradingDate }
-                                        val flow = latestFlowDay?.toHunterFlow()
-                                        if (flow != null && latestFlowDay != null) {
-                                            raw += RawCandidate(
-                                                quote = quote,
-                                                candles = completedCandles,
-                                                flow = flow,
-                                                candlesReceivedAt = candleResult.receivedAt,
-                                                flowReceivedAt = flowResult.receivedAt,
-                                                flowTradingDate = latestFlowDay.tradingDate
-                                            )
-                                            // درون‌روزی در امتیاز اثر ندارد و کند است؛ فقط برای پرمعامله‌ترین‌ها
-                                            if (index >= INTRADAY_SYMBOL_LIMIT) {
-                                                step(true)
-                                                return@flowResult
-                                            }
-                                            val intradayFrom = now.atZone(TEHRAN_ZONE).toLocalDate()
-                                                .minusDays(INTRADAY_CALENDAR_LOOKBACK_DAYS - 1)
-                                                .atStartOfDay(TEHRAN_ZONE).toInstant()
-                                            val intradayIntervals = setOf(
-                                                CandleInterval.FIVE_MINUTES,
-                                                CandleInterval.ONE_HOUR,
-                                                CandleInterval.THREE_HOURS
-                                            )
-                                            val finishIntraday = armRequestTimeout(
-                                                token,
-                                                timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS
-                                            ) {
-                                                intradayByInstrument[quote.instrumentId.value] =
-                                                    unavailableIntraday(intradayIntervals, now, "مهلت دریافت داده درون‌روزی پایان یافت")
-                                                step(true)
-                                            }
-                                            try {
-                                                gateway.fetchIntradayIntervals(
-                                                    quote.instrumentId, intradayFrom, now, intradayIntervals
-                                                ) intradayResult@{ intradayResult ->
-                                                    if (!finishIntraday()) return@intradayResult
-                                                    if (token != generation) return@intradayResult
-                                                    intradayByInstrument[quote.instrumentId.value] = when (intradayResult) {
-                                                        is ProviderResult.Success -> summarizeIntraday(
-                                                            quote.instrumentId, intradayResult.value, intradayResult.receivedAt, now
-                                                        )
-                                                        is ProviderResult.Failure -> unavailableIntraday(
-                                                            intradayIntervals, intradayResult.error.occurredAt, intradayResult.error.message
-                                                        )
-                                                    }
-                                                    step(true)
-                                                }
-                                            } catch (_: Exception) {
-                                                if (finishIntraday()) {
-                                                    intradayByInstrument[quote.instrumentId.value] =
-                                                        unavailableIntraday(intradayIntervals, now, "دریافت تاریخچه درون‌روزی ناموفق بود")
-                                                    step(true)
-                                                }
-                                            }
+                                try {
+                                    gateway.fetchCurrentClientFlow(quote) flowResult@{ flowResult ->
+                                        if (!finishFlow()) return@flowResult
+                                        if (token != generation) return@flowResult
+                                        val flowReceivedAt = when (flowResult) {
+                                            is ProviderResult.Success -> flowResult.receivedAt
+                                            is ProviderResult.Failure -> flowResult.error.occurredAt
+                                        }
+                                        val flow = when (flowResult) {
+                                            is ProviderResult.Success -> flowResult.value
+                                            is ProviderResult.Failure -> neutralHunterFlow()
+                                        }
+                                        raw += RawCandidate(
+                                            quote = quote, candles = completedCandles, flow = flow,
+                                            candlesReceivedAt = candleResult.receivedAt,
+                                            flowReceivedAt = flowReceivedAt, flowTradingDate = null
+                                        )
+                                        // Accuracy does not discard the symbol when this snapshot is unavailable.
+                                        if (flowResult is ProviderResult.Failure || index >= INTRADAY_SYMBOL_LIMIT) {
+                                            step(true)
                                             return@flowResult
-                                        } else skipped++
-                                    } else skipped++
-                                    step(true)
-                                } } catch (_: Exception) { if (finishFlow()) { skipped++; step(true) } }
+                                        }
+                                        val intradayFrom = now.atZone(TEHRAN_ZONE).toLocalDate()
+                                            .minusDays(INTRADAY_CALENDAR_LOOKBACK_DAYS - 1)
+                                            .atStartOfDay(TEHRAN_ZONE).toInstant()
+                                        val intradayIntervals = setOf(
+                                            CandleInterval.FIVE_MINUTES, CandleInterval.ONE_HOUR, CandleInterval.THREE_HOURS
+                                        )
+                                        val finishIntraday = armRequestTimeout(
+                                            token, timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS
+                                        ) {
+                                            intradayByInstrument[quote.instrumentId.value] =
+                                                unavailableIntraday(intradayIntervals, now, "مهلت دریافت داده درون‌روزی پایان یافت")
+                                            step(true)
+                                        }
+                                        try {
+                                            gateway.fetchIntradayIntervals(
+                                                quote.instrumentId, intradayFrom, now, intradayIntervals
+                                            ) intradayResult@{ intradayResult ->
+                                                if (!finishIntraday()) return@intradayResult
+                                                if (token != generation) return@intradayResult
+                                                intradayByInstrument[quote.instrumentId.value] = when (intradayResult) {
+                                                    is ProviderResult.Success -> summarizeIntraday(
+                                                        quote.instrumentId, intradayResult.value, intradayResult.receivedAt, now
+                                                    )
+                                                    is ProviderResult.Failure -> unavailableIntraday(
+                                                        intradayIntervals, intradayResult.error.occurredAt, intradayResult.error.message
+                                                    )
+                                                }
+                                                step(true)
+                                            }
+                                        } catch (_: Exception) {
+                                            if (finishIntraday()) {
+                                                intradayByInstrument[quote.instrumentId.value] =
+                                                    unavailableIntraday(intradayIntervals, now, "دریافت تاریخچه درون‌روزی ناموفق بود")
+                                                step(true)
+                                            }
+                                        }
+                                    }
+                                } catch (_: Exception) {
+                                    if (finishFlow()) {
+                                        raw += RawCandidate(
+                                            quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
+                                            candlesReceivedAt = candleResult.receivedAt, flowReceivedAt = now, flowTradingDate = null
+                                        )
+                                        step(true)
+                                    }
+                                }
                             } } catch (_: Exception) { if (finishCandles()) { skipped++; step(true) } }
                         }
                         repeat(minOf(parallelism, shortlist.size)) { step(false) }
@@ -504,10 +549,6 @@ class HunterScanController(
             null
         }
 
-    private fun Long.toIntExact(): Int {
-        if (this < 0L || this > Int.MAX_VALUE) throw ArithmeticException("Count outside Int range")
-        return toInt()
-    }
 
     private companion object {
         // 61 completed sessions cover three-month returns and the 50-session peak.
@@ -516,8 +557,6 @@ class HunterScanController(
         const val REQUEST_TIMEOUT_MILLIS = 25_000L
         // The provider's multi-day intraday batch has a 90-second total budget.
         const val INTRADAY_REQUEST_TIMEOUT_MILLIS = 95_000L
-        const val FLOW_HISTORY_LOOKBACK_DAYS = 14L
-        const val MAX_FLOW_AGE_DAYS = 10L
         const val INTRADAY_CALENDAR_LOOKBACK_DAYS = 10L
         const val INTRADAY_SYMBOL_LIMIT = 20
         val TEHRAN_ZONE: ZoneId = ZoneId.of("Asia/Tehran")

@@ -4,6 +4,8 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 class TsetmcEndpointsTest {
     private val code = TsetmcInsCode("12345678901234567")
@@ -71,6 +73,13 @@ class TsetmcEndpointsTest {
         assertFailsWith<IllegalArgumentException> {
             TsetmcEndpoints.dailyClosingPrices(code, -1)
         }
+    }
+
+    @Test
+    fun `market watch uses the same three paper types as Accuracy`() {
+        val url = TsetmcEndpoints.marketWatch(showTraded = true)
+        assertTrue(url.contains("paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4"))
+        assertFalse(url.contains("paperTypes%5B3%5D"))
     }
 
     @Test

@@ -254,20 +254,22 @@ class StockHunterScoringTest {
     }
 
     @Test
-    fun rejectsClientFlowWhenBothVolumesAreZero() {
-        assertNull(StockHunterScoring.evaluate(input().copy(
-            flow = HunterFlow(0, 0, 0, 0)
-        )))
+    fun unavailableZeroClientFlowKeepsSymbolWithNeutralFlowScore() {
+        val result = StockHunterScoring.evaluate(input().copy(flow = HunterFlow(0, 0, 0, 0)))
+        assertNotNull(result)
+        assertEquals(50.0, result.breakdown.flow, 0.0001)
+        assertEquals(0.0, result.netIndividualMoneyRial, 0.0001)
+        assertNull(result.buyerPower)
     }
 
     @Test
-    fun rejectsClientFlowWhenVolumeAndParticipantCountsDisagree() {
-        assertNull(StockHunterScoring.evaluate(input().copy(
-            flow = HunterFlow(2_000, 1_000, 0, 10)
-        )))
-        assertNull(StockHunterScoring.evaluate(input().copy(
-            flow = HunterFlow(2_000, 1_000, 10, 0)
-        )))
+    fun inconsistentClientFlowKeepsSymbolWithNeutralFlowScore() {
+        val noBuyers = StockHunterScoring.evaluate(input().copy(flow = HunterFlow(2_000, 1_000, 0, 10)))
+        val noSellers = StockHunterScoring.evaluate(input().copy(flow = HunterFlow(2_000, 1_000, 10, 0)))
+        assertNotNull(noBuyers)
+        assertNotNull(noSellers)
+        assertEquals(50.0, noBuyers.breakdown.flow, 0.0001)
+        assertEquals(50.0, noSellers.breakdown.flow, 0.0001)
     }
 
     @Test

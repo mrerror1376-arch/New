@@ -49,7 +49,7 @@ object TsetmcEndpoints {
         showTraded: Boolean = false
     ): String {
         require(market >= 0 && hEven >= 0 && refId >= 0)
-        val paperTypes = (0..8).joinToString("&") { "paperTypes%5B$it%5D=${it + 1}" }
+        val paperTypes = "paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4"
         return BASE_URL + "ClosingPrice/GetMarketWatch?market=$market&industrialGroup=&$paperTypes" +
             "&showTraded=$showTraded&withBestLimits=$withBestLimits&hEven=$hEven&RefID=$refId"
     }

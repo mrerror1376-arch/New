@@ -43,7 +43,7 @@ class HunterScanControllerTest {
         assertEquals(123045, provenance.marketWatchEventTime)
         assertEquals(now, provenance.candlesReceivedAt)
         assertEquals(now, provenance.clientFlowReceivedAt)
-        assertEquals(LocalDate.parse("2026-12-23"), provenance.clientFlowTradingDate)
+        assertNull(provenance.clientFlowTradingDate)
         assertFalse(states.last().loading)
     }
 
@@ -134,15 +134,17 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun synchronousClientFlowExceptionSkipsSymbolAndFinishesScan() {
+    fun synchronousClientFlowExceptionKeepsSymbolWithNeutralFlowScore() {
         val gateway = FakeHunterGateway().apply { throwFlow = true }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
-        assertEquals(1, states.last().skippedCount)
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals(0, states.last().skippedCount)
+        assertTrue(states.last().candidates.isNotEmpty())
+        assertEquals(50.0, states.last().candidates.first().breakdown.flow, 0.0001)
         assertFalse(states.last().loading)
-        assertTrue(states.last().candidates.isEmpty())
     }
 
     @Test
@@ -361,7 +363,7 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun unusableZeroClientFlowIsSkippedInsteadOfScored() {
+    fun unusableZeroClientFlowKeepsSymbolWithNeutralFlowScore() {
         val gateway = FakeHunterGateway()
         gateway.flowOverride = ProviderResult.Success(listOf(validFlow().copy(
             naturalBuyVolume = BigDecimal.ZERO, naturalSellVolume = BigDecimal.ZERO,
@@ -371,23 +373,22 @@ class HunterScanControllerTest {
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
-
-        assertTrue(states.last().candidates.isEmpty())
-        assertEquals(1, states.last().skippedCount)
+        assertEquals(1, states.last().evaluatedCount)
+        assertTrue(states.last().candidates.isNotEmpty())
+        assertEquals(50.0, states.last().candidates.first().breakdown.flow, 0.0001)
     }
 
     @Test
-    fun emptyClientFlowHistorySkipsSymbolInsteadOfScoring() {
+    fun emptyClientFlowHistoryKeepsSymbolWithNeutralFlowScore() {
         val gateway = FakeHunterGateway()
         gateway.flowOverride = ProviderResult.Success(emptyList(), now)
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
-
-        assertTrue(states.last().candidates.isEmpty())
-        assertEquals(1, states.last().skippedCount)
-        assertEquals(0, states.last().evaluatedCount)
+        assertTrue(states.last().candidates.isNotEmpty())
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals(0, states.last().skippedCount)
         assertFalse(states.last().loading)
     }
 
@@ -423,78 +424,78 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun clientFlowVolumeOverflowSkipsSymbolInsteadOfScoring() {
+    fun clientFlowVolumeOverflowKeepsSymbolWithNeutralFlowScore() {
         val gateway = FakeHunterGateway()
-        gateway.flowOverride = ProviderResult.Success(listOf(validFlow().copy(
-            naturalBuyVolume = BigDecimal("9223372036854775808")
-        )), now)
+        gateway.flowOverride = ProviderResult.Success(listOf(validFlow().copy(naturalBuyVolume = BigDecimal("9223372036854775808"))), now)
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
-
-        assertTrue(states.last().candidates.isEmpty())
-        assertEquals(1, states.last().skippedCount)
-        assertEquals(0, states.last().evaluatedCount)
+        assertTrue(states.last().candidates.isNotEmpty())
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals(0, states.last().skippedCount)
+        assertEquals(50.0, states.last().candidates.first().breakdown.flow, 0.0001)
         assertFalse(states.last().loading)
     }
 
     @Test
-    fun clientFlowParticipantCountOverflowSkipsSymbolInsteadOfScoring() {
+    fun clientFlowParticipantCountOverflowKeepsSymbolWithNeutralFlowScore() {
         val gateway = FakeHunterGateway()
-        gateway.flowOverride = ProviderResult.Success(listOf(validFlow().copy(
-            naturalBuyCount = Int.MAX_VALUE.toLong() + 1L
-        )), now)
+        gateway.flowOverride = ProviderResult.Success(listOf(validFlow().copy(naturalBuyCount = Int.MAX_VALUE.toLong() + 1L)), now)
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
-
-        assertTrue(states.last().candidates.isEmpty())
-        assertEquals(1, states.last().skippedCount)
-        assertEquals(0, states.last().evaluatedCount)
+        assertTrue(states.last().candidates.isNotEmpty())
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals(0, states.last().skippedCount)
+        assertEquals(50.0, states.last().candidates.first().breakdown.flow, 0.0001)
         assertFalse(states.last().loading)
     }
 
     @Test
-    fun failedClientFlowRequestSkipsSymbolInsteadOfScoring() {
+    fun failedClientFlowRequestKeepsSymbolWithNeutralFlowScore() {
         val gateway = FakeHunterGateway()
-        gateway.flowOverride = ProviderResult.Failure(
-            ProviderFailure(ProviderFailureKind.NETWORK, "flow offline", now, retryable = true)
-        )
+        gateway.flowOverride = ProviderResult.Failure(ProviderFailure(ProviderFailureKind.NETWORK, "flow offline", now, retryable = true))
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
-
-        assertTrue(states.last().candidates.isEmpty())
-        assertEquals(1, states.last().skippedCount)
-        assertEquals(0, states.last().evaluatedCount)
+        assertTrue(states.last().candidates.isNotEmpty())
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals(0, states.last().skippedCount)
+        assertEquals(50.0, states.last().candidates.first().breakdown.flow, 0.0001)
         assertFalse(states.last().loading)
     }
 
     @Test
-    fun staleClientFlowHistoryIsRejected() {
+    fun staleClientFlowHistoryDoesNotBlockNeutralFlowScoring() {
         val gateway = FakeHunterGateway()
         gateway.flowOverride = ProviderResult.Success(listOf(validFlow(LocalDate.parse("2026-12-01"))), now)
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
-        assertTrue(states.last().candidates.isEmpty())
-        assertEquals(1, states.last().skippedCount)
+        assertTrue(states.last().candidates.isNotEmpty())
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals(0, states.last().skippedCount)
+        assertEquals(50.0, states.last().candidates.first().breakdown.flow, 0.0001)
+        assertFalse(states.last().loading)
     }
 
     @Test
-    fun futureClientFlowHistoryIsRejected() {
+    fun futureClientFlowHistoryDoesNotBlockNeutralFlowScoring() {
         val gateway = FakeHunterGateway()
         gateway.flowOverride = ProviderResult.Success(listOf(validFlow(LocalDate.parse("2026-12-24"))), now)
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
-        assertTrue(states.last().candidates.isEmpty())
-        assertEquals(1, states.last().skippedCount)
+        assertTrue(states.last().candidates.isNotEmpty())
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals(0, states.last().skippedCount)
+        assertEquals(50.0, states.last().candidates.first().breakdown.flow, 0.0001)
+        assertFalse(states.last().loading)
     }
 
     @Test
@@ -588,7 +589,7 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun clientFlowTimeoutSkipsSymbolAndFinishesScan() {
+    fun clientFlowTimeoutKeepsSymbolWithNeutralFlowScore() {
         val gateway = FakeHunterGateway().apply { deferFlow = true }
         val scheduler = FakeTimeoutScheduler()
         val states = mutableListOf<HunterScanUiState>()
@@ -596,10 +597,11 @@ class HunterScanControllerTest {
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
         scheduler.runNext()
-        assertFalse(states.last().loading)
-        assertEquals(1, states.last().skippedCount)
+        assertTrue(states.last().candidates.isNotEmpty())
+        assertEquals(0, states.last().skippedCount)
+        assertEquals(50.0, states.last().candidates.first().breakdown.flow, 0.0001)
         gateway.pendingFlowCallbacks.single()(ProviderResult.Success(listOf(validFlow()), now))
-        assertEquals(1, states.last().skippedCount)
+        assertEquals(1, states.last().evaluatedCount)
     }
 
     @Test

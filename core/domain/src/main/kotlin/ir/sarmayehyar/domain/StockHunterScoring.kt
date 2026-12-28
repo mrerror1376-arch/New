@@ -85,7 +85,7 @@ data class HunterDataProvenance(
     val marketWatchEventTime: Int?,
     val candlesReceivedAt: Instant,
     val clientFlowReceivedAt: Instant,
-    val clientFlowTradingDate: LocalDate
+    val clientFlowTradingDate: LocalDate?
 )
 
 data class StockHunterCandidate(
@@ -142,10 +142,9 @@ object StockHunterScoring {
         if (input.marketAverageOneMonthReturnPercent?.isFinite() == false) return null
         if (input.averageDailyTurnoverRial20?.isFinite() == false) return null
 
-        // Never turn a missing/zero or internally inconsistent client-flow
-        // response into a neutral score. The endpoint exposes receipt time only,
-        // not an exchange event timestamp, so observation validity is essential.
-        if (!input.flow.isUsableObservation()) return null
+        // Match Accuracy: missing or unusable live client-flow data neutralizes
+        // this component; it must not discard an otherwise valid instrument.
+        val usableFlow = input.flow.isUsableObservation()
 
         // Accuracy's history adapter excludes zero-volume placeholder/halt rows.
         val candles = input.candles.filter { it.volume > 0 }.sortedBy { it.closeTime }
@@ -230,17 +229,17 @@ object StockHunterScoring {
         }
         if (!selected) return null
 
-        val buy = input.flow.individualBuyVolume.toDouble()
-        val sell = input.flow.individualSellVolume.toDouble()
-        val buyValue = input.flow.individualBuyValueRial.toDouble()
-        val sellValue = input.flow.individualSellValueRial.toDouble()
+        val buy = if (usableFlow) input.flow.individualBuyVolume.toDouble() else 0.0
+        val sell = if (usableFlow) input.flow.individualSellVolume.toDouble() else 0.0
+        val buyValue = if (usableFlow) input.flow.individualBuyValueRial.toDouble() else 0.0
+        val sellValue = if (usableFlow) input.flow.individualSellValueRial.toDouble() else 0.0
         val totalValue = buyValue + sellValue
         val buyerPower = averagePerBuyer(buy, input.flow.individualBuyCount)
             ?.let { buyAverage -> averagePerBuyer(sell, input.flow.individualSellCount)?.let { sellAverage ->
                 if (sellAverage > 0) buyAverage / sellAverage else null
             } }
         // Score real natural-person traded value; participant power remains volume per buyer.
-        var flowScore = if (totalValue > 0.0)
+        var flowScore = if (usableFlow && totalValue > 0.0)
             clamp(50.0 + (buyValue - sellValue) / totalValue * 50.0)
         else 50.0
         if (buyerPower != null) flowScore = clamp(flowScore + clamp((buyerPower - 1.0) * 12.0, -20.0, 20.0))

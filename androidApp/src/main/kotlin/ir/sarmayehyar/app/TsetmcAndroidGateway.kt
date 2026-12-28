@@ -18,6 +18,7 @@ import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.data.tsetmc.TsetmcCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcClientTypeHistoryProvider
+import ir.sarmayehyar.data.tsetmc.TsetmcCurrentClientTypeProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentSearchProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcIntradayCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcMarketSnapshotProvider
@@ -28,6 +29,8 @@ import ir.sarmayehyar.data.tsetmc.TsetmcUrlConnectionTransport
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.MarketCandle
+import ir.sarmayehyar.domain.HunterFlow
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import ir.sarmayehyar.domain.MarketSnapshot
@@ -54,6 +57,7 @@ class TsetmcAndroidGateway(
     private val candleHistoryProvider: CandleHistoryProvider = TsetmcCandleHistoryProvider(client)
     private val intradayCandleHistoryProvider = TsetmcIntradayCandleHistoryProvider(client)
     private val clientTypeHistoryProvider: ClientTypeHistoryProvider = TsetmcClientTypeHistoryProvider(client)
+    private val currentClientTypeProvider = TsetmcCurrentClientTypeProvider(client)
     private val snapshotProvider: MarketSnapshotProvider = TsetmcMarketSnapshotProvider(client)
     private val marketWatchProvider: MarketWatchProvider = TsetmcMarketWatchProvider(client)
     private val tradingStatusProvider = TsetmcTradingStatusProvider(client)
@@ -120,6 +124,44 @@ class TsetmcAndroidGateway(
         clientTypeHistoryProvider.fetchClientTypeHistory(
             ClientTypeHistoryQuery(instrumentId, fromDate, throughDate)
         )
+    }
+
+    override fun fetchCurrentClientFlow(
+        quote: MarketWatchQuote,
+        callback: (ProviderResult<HunterFlow>) -> Unit
+    ) = submit(callback) {
+        when (val result = currentClientTypeProvider.fetchCurrentClientType(quote.instrumentId)) {
+            is ProviderResult.Failure -> result
+            is ProviderResult.Success -> try {
+                val snapshot = result.value
+                val price = quote.lastTradePrice ?: quote.closingPrice ?: BigDecimal.ZERO
+                ProviderResult.Success(
+                    HunterFlow(
+                        individualBuyVolume = snapshot.naturalBuyVolume.longValueExact(),
+                        individualSellVolume = snapshot.naturalSellVolume.longValueExact(),
+                        individualBuyCount = snapshot.naturalBuyCount.toIntExact(),
+                        individualSellCount = snapshot.naturalSellCount.toIntExact(),
+                        individualBuyValueRial = snapshot.naturalBuyVolume.multiply(price),
+                        individualSellValueRial = snapshot.naturalSellVolume.multiply(price)
+                    ),
+                    result.receivedAt
+                )
+            } catch (_: ArithmeticException) {
+                ProviderResult.Failure(
+                    ProviderFailure(
+                        ProviderFailureKind.INVALID_PAYLOAD,
+                        "TSETMC client-type snapshot exceeds supported numeric range",
+                        result.receivedAt,
+                        false
+                    )
+                )
+            }
+        }
+    }
+
+    private fun Long.toIntExact(): Int {
+        if (this < 0L || this > Int.MAX_VALUE) throw ArithmeticException("Count outside Int range")
+        return toInt()
     }
 
     /**
