@@ -196,13 +196,11 @@ class HunterScanController(
             when (result) {
                 is ProviderResult.Failure -> publish(HunterScanUiState(error = result.error.message))
                 is ProviderResult.Success -> {
-                    // Match Accuracy's market-universe rule: remove synthetic series
-                    // whose displayed symbol ends in any Unicode digit before counting or scanning.
+                    // Keep every real, named instrument regardless of its symbol suffix.
+                    // Some valid exchange symbols/providers append digits; excluding all such
+                    // names silently emptied the scan universe (and broke every downstream stage).
                     val eligibleUniverse = result.value.asSequence()
-                        .filter { quote ->
-                            val symbol = quote.symbol.trim()
-                            symbol.isNotEmpty() && !symbol.last().isDigit()
-                        }
+                        .filter { it.symbol.isNotBlank() }
                         .distinctBy { it.instrumentId.value }
                         .toList()
                     val traded = eligibleUniverse.asSequence()
@@ -285,7 +283,7 @@ class HunterScanController(
                                     HunterScanUiState(
                                         candidates = scored,
                                         intradayByInstrument = intradayByInstrument.toMap(),
-                                        universeCount = result.value.size,
+                                        universeCount = eligibleUniverse.size,
                                         evaluatedCount = raw.size,
                                         skippedCount = skipped + raw.size - scored.size,
                                         error = if (scored.isEmpty())
