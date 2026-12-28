@@ -12,7 +12,11 @@ import kotlin.test.assertFailsWith
 
 class TsetmcInstrumentSearchProviderTest {
     private val receivedAt = Instant.parse("2026-12-22T10:00:00Z")
-    private val payload = """{"instrumentSearch":[{"insCode":"46348559193224090","lVal18AFC":"فولاد","lVal30":"فولاد مباركه اصفهان","cIsin":"IRO1FOLD0009","flowTitle":"بازار بورس"}]}"""
+    private val payload = """{"instrumentSearch":[{"insCode":"46348559193224090",
+              "lVal18AFC":"فولاد",
+              "lVal30":"فولاد مباركه اصفهان",
+              "cIsin":"IRO1FOLD0009",
+              "flowTitle":"بازار بورس"}]}"""
 
     private fun provider(body: String = payload): TsetmcInstrumentSearchProvider {
         val transport = TsetmcHttpTransport { url ->
