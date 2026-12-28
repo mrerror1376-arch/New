@@ -24,6 +24,6 @@ class TsetmcLargeResponseTest {
         val result = client.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
 
         val success = assertIs<ProviderResult.Success<String>>(result)
-        assertEquals(payload.length, success.data.length)
+        assertEquals(payload.length, success.value.length)
     }
 }
