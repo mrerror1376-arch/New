@@ -38,7 +38,9 @@ import java.time.LocalDate
 import ir.sarmayehyar.domain.MarketSnapshot
 import ir.sarmayehyar.domain.InstrumentTradingAssessment
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -49,7 +51,7 @@ import java.util.concurrent.atomic.AtomicLong
  * All network/provider work runs off the UI thread; callbacks return on main.
  */
 class TsetmcAndroidGateway(
-    private val worker: ExecutorService = Executors.newFixedThreadPool(8),
+    private val worker: ExecutorService = ProviderGatewayExecutors.tsetmc(),
     private val client: TsetmcRawClient = TsetmcRawClient(TsetmcUrlConnectionTransport()),
     private val callbackDispatcher: (Runnable) -> Unit = { command ->
         Handler(Looper.getMainLooper()).post(command)
@@ -267,4 +269,33 @@ class TsetmcAndroidGateway(
             pendingCancellations.values.toList().forEach { cancel -> cancel() }
         }
     }
+}
+
+/**
+ * Provider work must have a finite backlog. Saturation is surfaced through the
+ * gateway's existing RejectedExecutionException handling instead of retaining
+ * an unbounded number of requests in memory.
+ */
+internal object ProviderGatewayExecutors {
+    fun tsetmc(): ExecutorService = ThreadPoolExecutor(
+        TSETMC_THREADS,
+        TSETMC_THREADS,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(TSETMC_QUEUE_CAPACITY),
+        ThreadPoolExecutor.AbortPolicy()
+    )
+
+    fun codal(): ExecutorService = ThreadPoolExecutor(
+        1,
+        1,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(CODAL_QUEUE_CAPACITY),
+        ThreadPoolExecutor.AbortPolicy()
+    )
+
+    const val TSETMC_THREADS = 8
+    const val TSETMC_QUEUE_CAPACITY = 128
+    const val CODAL_QUEUE_CAPACITY = 32
 }

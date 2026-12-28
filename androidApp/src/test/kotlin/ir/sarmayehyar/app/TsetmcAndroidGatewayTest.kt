@@ -145,6 +145,25 @@ class TsetmcAndroidGatewayTest {
         assertEquals(0, worker.queuedCount)
     }
 
+
+    @Test
+    fun providerExecutorsUseFiniteQueuesAndPreserveConfiguredConcurrency() {
+        val tsetmc = ProviderGatewayExecutors.tsetmc() as java.util.concurrent.ThreadPoolExecutor
+        val codal = ProviderGatewayExecutors.codal() as java.util.concurrent.ThreadPoolExecutor
+
+        try {
+            assertEquals(ProviderGatewayExecutors.TSETMC_THREADS, tsetmc.corePoolSize)
+            assertEquals(ProviderGatewayExecutors.TSETMC_QUEUE_CAPACITY, tsetmc.queue.remainingCapacity())
+            assertEquals(1, codal.corePoolSize)
+            assertEquals(ProviderGatewayExecutors.CODAL_QUEUE_CAPACITY, codal.queue.remainingCapacity())
+            assertTrue(tsetmc.queue.remainingCapacity() < Int.MAX_VALUE)
+            assertTrue(codal.queue.remainingCapacity() < Int.MAX_VALUE)
+        } finally {
+            tsetmc.shutdownNow()
+            codal.shutdownNow()
+        }
+    }
+
     private class QueuedExecutorService : AbstractExecutorService() {
         private val queued = ArrayDeque<Runnable>()
         private val discarded = mutableListOf<Runnable>()

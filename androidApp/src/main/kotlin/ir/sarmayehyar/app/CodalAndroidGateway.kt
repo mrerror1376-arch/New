@@ -27,13 +27,15 @@ import java.net.URL
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /** Native Android Codal search gateway. Network work never runs on the UI thread. */
 class CodalAndroidGateway(
-    private val worker: ExecutorService = Executors.newSingleThreadExecutor(),
+    private val worker: ExecutorService = ProviderGatewayExecutors.codal(),
     private val callbackDispatcher: (Runnable) -> Unit = { command ->
         Handler(Looper.getMainLooper()).post(command)
     },
