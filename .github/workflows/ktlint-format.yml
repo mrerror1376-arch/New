@@ -45,17 +45,17 @@ jobs:
       - name: Format domain
         id: format_domain
         continue-on-error: true
-        run: ./gradlew --no-daemon --build-cache --max-workers=2 :core:domain:ktlintFormat
+        run: ./gradlew --no-daemon --no-build-cache --max-workers=2 :core:domain:ktlintFormat
 
       - name: Format data
         id: format_data
         continue-on-error: true
-        run: ./gradlew --no-daemon --build-cache --max-workers=2 :core:data:ktlintFormat
+        run: ./gradlew --no-daemon --no-build-cache --max-workers=2 :core:data:ktlintFormat
 
       - name: Format androidApp
         id: format_android
         continue-on-error: true
-        run: ./gradlew --no-daemon --build-cache --max-workers=2 :androidApp:ktlintFormat
+        run: ./gradlew --no-daemon --no-build-cache --max-workers=2 :androidApp:ktlintFormat
 
       - name: Export formatting patch
         if: always()
