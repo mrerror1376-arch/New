@@ -594,7 +594,15 @@ private fun MetricTile(label: String, observation: MarketObservation?, modifier:
             Text(label, color = Muted, fontSize = 10.sp)
             Text(usableValue?.let { fa(it.toPlainString()) + suffix } ?: "—", color = Color.White,
                 fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
-            qualityMessage?.let { Text(it, color = if (observation?.quality == DataQuality.STALE || observation?.quality == DataQuality.INVALID) Danger else Muted, fontSize = 9.sp) }
+            qualityMessage?.let {
+                Text(
+                    it,
+                    color = if (observation?.quality == DataQuality.STALE ||
+                        observation?.quality == DataQuality.INVALID
+                    ) Danger else Muted,
+                    fontSize = 9.sp
+                )
+            }
             observation?.takeIf { it.quality == DataQuality.VALID }?.eventTime?.let {
                 Text("زمان داده: $it", color = Muted, fontSize = 8.sp, maxLines = 1)
             }
