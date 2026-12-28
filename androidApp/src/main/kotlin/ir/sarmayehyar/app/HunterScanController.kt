@@ -196,17 +196,25 @@ class HunterScanController(
             when (result) {
                 is ProviderResult.Failure -> publish(HunterScanUiState(error = result.error.message))
                 is ProviderResult.Success -> {
-                    val traded = result.value.asSequence()
+                    // Match Accuracy's market-universe rule: remove synthetic series
+                    // whose displayed symbol ends in any Unicode digit before counting or scanning.
+                    val eligibleUniverse = result.value.asSequence()
+                        .filter { quote ->
+                            val symbol = quote.symbol.trim()
+                            symbol.isNotEmpty() && !symbol.last().isDigit()
+                        }
+                        .distinctBy { it.instrumentId.value }
+                        .toList()
+                    val traded = eligibleUniverse.asSequence()
                         .filter { (it.tradedVolume ?: BigDecimal.ZERO).signum() > 0 }
                         .filter { (it.tradedValueRial ?: BigDecimal.ZERO).signum() > 0 }
-                        .distinctBy { it.instrumentId.value }
                         .sortedByDescending { it.tradedValueRial }
                         .toList()
                     val closedMarket = allowClosedMarket && traded.isEmpty()
-                    val shortlist = if (closedMarket) result.value.distinctBy { it.instrumentId.value } else traded
+                    val shortlist = if (closedMarket) eligibleUniverse else traded
                     if (shortlist.isEmpty()) {
                         publish(HunterScanUiState(
-                            universeCount = result.value.size,
+                            universeCount = eligibleUniverse.size,
                             error = "نماد دارای معامله و ارزش معاملات معتبر پیدا نشد"
                         ))
                     } else {
@@ -323,6 +331,46 @@ class HunterScanController(
                                 if (containsInvalidSeries || containsDuplicateTimes || containsOverlappingPeriods ||
                                     completedCandles.count { it.volume > 0 } < MIN_RETURN_HISTORY_SESSIONS
                                 ) {
+                                    skipped++
+                                    step(true)
+                                    return@candleResult
+                                }
+                                // Accuracy's stage 1 first evaluates the technical setup.
+                                // Only stage-1 candidates advance to stage 2 (live individual flow),
+                                // avoiding thousands of unnecessary per-symbol client-type requests.
+                                val lastCompletedBar = completedCandles.last()
+                                val preliminaryTurnover = if (closedMarket) {
+                                    lastCompletedBar.tradedValueRial?.toDouble()
+                                        ?: (lastCompletedBar.close.toDouble() * lastCompletedBar.volume)
+                                } else {
+                                    quote.tradedValueRial?.toDouble() ?: 0.0
+                                }
+                                val preliminaryPrice = if (closedMarket) null
+                                    else quote.lastTradePrice ?: quote.closingPrice
+                                val outsideSessionRange = preliminaryPrice?.let { price ->
+                                    price.signum() <= 0 ||
+                                        quote.minimumPrice?.let { price < it } == true ||
+                                        quote.maximumPrice?.let { price > it } == true
+                                } ?: false
+                                val preliminary = if (preliminaryTurnover.isFinite() &&
+                                    preliminaryTurnover > 0.0 && !outsideSessionRange
+                                ) StockHunterScoring.evaluate(
+                                    HunterInput(
+                                        instrumentId = quote.instrumentId,
+                                        symbol = quote.symbol,
+                                        candles = completedCandles,
+                                        flow = neutralHunterFlow(),
+                                        turnoverRial = preliminaryTurnover,
+                                        currentMarketPrice = preliminaryPrice?.toDouble(),
+                                        averageDailyTurnoverRial20 = null,
+                                        marketAverageOneMonthReturnPercent = null,
+                                        horizon = HunterHorizon.SWING,
+                                        risk = HunterRisk.HIGH,
+                                        mode = HunterMode.ALL,
+                                        enforceMinimumTurnover = false
+                                    )
+                                ) else null
+                                if (preliminary == null) {
                                     skipped++
                                     step(true)
                                     return@candleResult

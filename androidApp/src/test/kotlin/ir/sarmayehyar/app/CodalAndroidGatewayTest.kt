@@ -40,7 +40,8 @@ class CodalAndroidGatewayTest {
     private class DeadlineFakeConnection(
         url: URL,
         private val onConnect: () -> Unit,
-        private val payload: ByteArray = "{}".toByteArray()
+        private val payload: ByteArray = "{}".toByteArray(),
+        private val responseStatusCode: Int = 200
     ) : HttpURLConnection(url) {
         val responseReadTimeoutValues = mutableListOf<Int>()
         override fun connect() { onConnect() }
@@ -48,11 +49,37 @@ class CodalAndroidGatewayTest {
         override fun usingProxy() = false
         override fun getResponseCode(): Int {
             responseReadTimeoutValues += readTimeout
-            return 200
+            return responseStatusCode
         }
         override fun getInputStream() = ByteArrayInputStream(payload)
         override fun getHeaderField(name: String): String? =
             if (name.equals("Content-Type", true)) "application/json" else null
+    }
+
+    @Test
+    fun retriesForbiddenCodalResponseOnceWithBrowserProfile() {
+        var requests = 0
+        val gateway = CodalAndroidGateway(
+            worker = QueuedExecutorService(),
+            callbackDispatcher = { command -> command.run() },
+            connectionFactory = { url ->
+                requests++
+                DeadlineFakeConnection(
+                    url = url,
+                    onConnect = {},
+                    responseStatusCode = if (requests == 1) 403 else 200
+                )
+            }
+        )
+
+        val response = gateway.transport.get(
+            "https://search.codal.ir/api/search/v2/q",
+            mapOf("Accept" to "application/json")
+        )
+
+        assertEquals(2, requests)
+        assertEquals(200, response.statusCode)
+        gateway.close()
     }
 
     @Test

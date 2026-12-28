@@ -92,6 +92,11 @@ class CodalAndroidGateway(
                     if (redirects >= 3) throw IllegalArgumentException("Too many Codal redirects")
                     current = current.resolve(location)
                     redirects++
+                } else if (status == 403 && !browserProfile) {
+                    // Codal sometimes rejects the lightweight client profile while
+                    // serving the same public endpoint to a normal browser session.
+                    // Retry once with the existing browser headers, under the same deadline.
+                    browserProfile = true
                 } else {
                     val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                     val body = stream?.use { input ->
@@ -118,8 +123,7 @@ class CodalAndroidGateway(
             } catch (error: java.io.IOException) {
                 if (browserProfile) throw error
                 // Retry once with the same browser-style profile used by the
-                // Accuracy Native bridge. HTTP responses are returned above,
-                // so 4xx/5xx and invalid payloads never activate this fallback.
+                // Accuracy Native bridge when the transport itself fails.
                 browserProfile = true
             }
         }
