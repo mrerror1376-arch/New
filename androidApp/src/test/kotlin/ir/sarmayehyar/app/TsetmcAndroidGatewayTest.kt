@@ -81,7 +81,6 @@ class TsetmcAndroidGatewayTest {
         assertEquals("TSETMC request was cancelled", failure.error.message)
         assertEquals(false, failure.error.retryable)
 
-        // Simulate a task that was already dequeued by an executor during shutdown.
         worker.runDiscardedTasks()
         assertEquals("A late worker completion must not invoke the callback twice", 1, results.size)
     }
@@ -95,13 +94,12 @@ class TsetmcAndroidGatewayTest {
             TsetmcRawClient(
                 TsetmcHttpTransport {
                     enteredTransport.countDown()
-                    // Simulate a blocking transport that does not stop immediately on interruption.
                     while (true) {
                         try {
                             releaseTransport.await()
                             break
                         } catch (_: InterruptedException) {
-                            // Keep waiting so the provider can finish after close has already cancelled it.
+                            // Keep waiting so the provider can finish after close has cancelled it.
                         }
                     }
                     TsetmcHttpResponse(200, "{}", Instant.now(), "application/json")
@@ -170,6 +168,27 @@ class TsetmcAndroidGatewayTest {
             tsetmc.shutdownNow()
             codal.shutdownNow()
         }
+    }
+
+    @Test
+    fun rejectedSubmissionReturnsOneExplicitSchedulingFailure() {
+        val worker = Executors.newSingleThreadExecutor().apply { shutdown() }
+        val results = mutableListOf<ProviderResult<List<InstrumentSearchResult>>>()
+        val gateway =
+            TsetmcAndroidGateway(
+                worker = worker,
+                callbackDispatcher = { command -> command.run() },
+            )
+
+        gateway.search("فولاد", results::add)
+
+        assertEquals(1, results.size)
+        val failure = results.single() as ProviderResult.Failure
+        assertEquals("TSETMC request could not be scheduled", failure.error.message)
+        assertEquals(false, failure.error.retryable)
+
+        gateway.close()
+        assertEquals("Rejected work must produce exactly one callback", 1, results.size)
     }
 
     private class QueuedExecutorService : AbstractExecutorService() {

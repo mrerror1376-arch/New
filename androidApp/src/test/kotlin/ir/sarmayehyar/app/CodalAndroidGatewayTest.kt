@@ -163,6 +163,27 @@ class CodalAndroidGatewayTest {
         assertEquals(0, worker.queuedCount)
     }
 
+    @Test
+    fun rejectedSubmissionReturnsOneExplicitSchedulingFailure() {
+        val worker = java.util.concurrent.Executors.newSingleThreadExecutor().apply { shutdown() }
+        val results = mutableListOf<ProviderResult<ir.sarmayehyar.data.codal.CodalDisclosureSearchPage>>()
+        val gateway =
+            CodalAndroidGateway(
+                worker = worker,
+                callbackDispatcher = { command -> command.run() },
+            )
+
+        gateway.searchPage(CodalDisclosureSearchQuery("فولاد"), results::add)
+
+        assertEquals(1, results.size)
+        val failure = results.single() as ProviderResult.Failure
+        assertEquals("درخواست کدال در صف اجرا قرار نگرفت", failure.error.message)
+        assertEquals(false, failure.error.retryable)
+
+        gateway.close()
+        assertEquals("Rejected work must produce exactly one callback", 1, results.size)
+    }
+
     private class QueuedExecutorService : AbstractExecutorService() {
         private val queued = ArrayDeque<Runnable>()
         private val discarded = mutableListOf<Runnable>()
