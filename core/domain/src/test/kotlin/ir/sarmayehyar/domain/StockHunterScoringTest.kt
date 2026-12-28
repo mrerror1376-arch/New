@@ -215,15 +215,22 @@ class StockHunterScoringTest {
     }
 
     @Test
-    fun oneHundredTwentySessionsAreRejectedBecauseSixMonthReturnCannotBeCalculated() {
-        assertNull(StockHunterScoring.evaluate(input().copy(candles = input().candles.take(120))))
+    fun oneHundredTwentySessionsAreScoredWhileSixMonthReturnRemainsUnavailable() {
+        val result = StockHunterScoring.evaluate(input().copy(candles = input().candles.take(120)))
+        assertNotNull(result)
+        assertNull(result.returnSixMonthsPercent)
+    }
+
+    @Test
+    fun fewerThanSixtyOneSessionsAreRejected() {
+        assertNull(StockHunterScoring.evaluate(input().copy(candles = input().candles.take(60))))
     }
 
     @Test
     fun zeroVolumePlaceholderCandlesDoNotCountTowardReturnHistory() {
         val base = input()
         val candles = base.candles.mapIndexed { index, candle ->
-            if (index >= 120) candle.copy(volume = 0L) else candle
+            if (index >= 70) candle.copy(volume = 0L) else candle
         }
 
         assertNull(StockHunterScoring.evaluate(base.copy(candles = candles)))
