@@ -14,14 +14,26 @@ class CodalStatementSheetParserTest {
     private fun html(sheet: String = """
         {"sheets":[
           {"tables":[{"cells":[
-            {"rowSequence":0,"columnSequence":0,"value":"جمع کل دارایی‌ها"},
-            {"rowSequence":0,"columnSequence":1,"value":"۱٬۲۳۴٬۵۶۷"},
-            {"rowSequence":1,"columnSequence":0,"value":"سود (زیان) خالص دوره"},
-            {"rowSequence":1,"columnSequence":1,"value":"(۲۵۰٬۰۰۰)"}
+            {"rowSequence":0,
+              "columnSequence":0,
+              "value":"جمع کل دارایی‌ها"},
+            {"rowSequence":0,
+              "columnSequence":1,
+              "value":"۱٬۲۳۴٬۵۶۷"},
+            {"rowSequence":1,
+              "columnSequence":0,
+              "value":"سود (زیان) خالص دوره"},
+            {"rowSequence":1,
+              "columnSequence":1,
+              "value":"(۲۵۰٬۰۰۰)"}
           ]}]},
           {"tables":[{"cells":[
-            {"rowSequence":0,"columnSequence":0,"value":"سود خالص"},
-            {"rowSequence":0,"columnSequence":1,"value":"۹۹۹"}
+            {"rowSequence":0,
+              "columnSequence":0,
+              "value":"سود خالص"},
+            {"rowSequence":0,
+              "columnSequence":1,
+              "value":"۹۹۹"}
           ]}]}
         ]}
     """.trimIndent()) = "<html><script>var datasource = $sheet;</script></html>"
@@ -42,15 +54,24 @@ class CodalStatementSheetParserTest {
     }
 
     @Test fun handlesBracesInsideQuotedJavascriptStrings() {
-        val source = """{"sheets":[{"tables":[{"cells":[{"rowSequence":0,"columnSequence":0,"value":"label } { value"},{"rowSequence":0,"columnSequence":1,"value":"42"}]}]}]}"""
+        val source = """{"sheets":[{"tables":[{"cells":[{"rowSequence":0,
+              "columnSequence":0,
+              "value":"label } { value"},
+              {"rowSequence":0,
+              "columnSequence":1,
+              "value":"42"}]}]}]}"""
         val result = assertIs<ProviderResult.Success<CodalStatementSheet>>(parser.parse(html(source), 0))
         assertEquals(BigDecimal("42"), result.value.findNumericValue(Regex("label")))
     }
 
     @Test fun cellsFromDifferentTablesAreNotJoinedAcrossRows() {
         val source = """{"sheets":[{"tables":[
-          {"cells":[{"rowSequence":0,"columnSequence":0,"value":"سود خالص"}]},
-          {"cells":[{"rowSequence":0,"columnSequence":1,"value":"777"}]}
+          {"cells":[{"rowSequence":0,
+              "columnSequence":0,
+              "value":"سود خالص"}]},
+          {"cells":[{"rowSequence":0,
+              "columnSequence":1,
+              "value":"777"}]}
         ]}]}"""
         val result = assertIs<ProviderResult.Success<CodalStatementSheet>>(parser.parse(html(source), 0))
         assertNull(result.value.findNumericValue(Regex("^سود خالص$")))
@@ -59,11 +80,21 @@ class CodalStatementSheetParserTest {
 
     @Test fun extractsAllComparativeNumericColumnsInSourceOrder() {
         val source = """{"sheets":[{"tables":[{"cells":[
-          {"rowSequence":0,"columnSequence":0,"value":"سود خالص"},
-          {"rowSequence":0,"columnSequence":1,"value":"۱٬۲۰۰"},
-          {"rowSequence":0,"columnSequence":2,"value":"۹۵۰"},
-          {"rowSequence":0,"columnSequence":3,"value":"—"},
-          {"rowSequence":0,"columnSequence":4,"value":"(۳۰۰)"}
+          {"rowSequence":0,
+              "columnSequence":0,
+              "value":"سود خالص"},
+          {"rowSequence":0,
+              "columnSequence":1,
+              "value":"۱٬۲۰۰"},
+          {"rowSequence":0,
+              "columnSequence":2,
+              "value":"۹۵۰"},
+          {"rowSequence":0,
+              "columnSequence":3,
+              "value":"—"},
+          {"rowSequence":0,
+              "columnSequence":4,
+              "value":"(۳۰۰)"}
         ]}]}]}"""
         val result = assertIs<ProviderResult.Success<CodalStatementSheet>>(parser.parse(html(source), 0))
         assertEquals(
@@ -89,8 +120,12 @@ class CodalStatementSheetParserTest {
 
     @Test fun duplicateCellCoordinatesAreRejectedAsAmbiguous() {
         val source = """{"sheets":[{"tables":[{"cells":[
-          {"rowSequence":0,"columnSequence":0,"value":"سود خالص"},
-          {"rowSequence":0,"columnSequence":0,"value":"۹۹۹"}
+          {"rowSequence":0,
+              "columnSequence":0,
+              "value":"سود خالص"},
+          {"rowSequence":0,
+              "columnSequence":0,
+              "value":"۹۹۹"}
         ]}]}]}"""
         assertIs<ProviderResult.Failure>(parser.parse(html(source), 0))
     }
