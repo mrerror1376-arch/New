@@ -250,7 +250,10 @@ class HunterScanController(
                                     val quotePrice = if (closedMarket) null
                                         else item.quote.lastTradePrice ?: item.quote.closingPrice
                                     val currentMarketPrice = quotePrice?.let { price ->
-                                        if (price.signum() <= 0) return@mapNotNull null
+                                        val outsideSessionRange =
+                                            item.quote.minimumPrice?.let { price < it } == true ||
+                                                item.quote.maximumPrice?.let { price > it } == true
+                                        if (price.signum() <= 0 || outsideSessionRange) return@mapNotNull null
                                         price.toDouble().takeIf { it.isFinite() && it > 0.0 }
                                             ?: return@mapNotNull null
                                     }
@@ -361,7 +364,9 @@ class HunterScanController(
                                 val preliminaryPrice = if (closedMarket) null
                                     else quote.lastTradePrice ?: quote.closingPrice
                                 val invalidLivePrice = preliminaryPrice?.let { price ->
-                                    price.signum() <= 0
+                                    price.signum() <= 0 ||
+                                        quote.minimumPrice?.let { price < it } == true ||
+                                        quote.maximumPrice?.let { price > it } == true
                                 } ?: false
                                 if (!preliminaryTurnover.isFinite() ||
                                     preliminaryTurnover <= 0.0 || invalidLivePrice
