@@ -4,7 +4,7 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class TsetmcLargeResponseTest {
     @Test
@@ -23,7 +23,8 @@ class TsetmcLargeResponseTest {
 
         val result = client.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
 
-        val success = assertIs<ProviderResult.Success<String>>(result)
-        assertEquals(payload.length, success.value.length)
+        assertTrue(result is ProviderResult.Success<*>)
+        val success = result as ProviderResult.Success<String>
+        assertEquals(payload, success.value)
     }
 }
