@@ -7,6 +7,7 @@ import ir.sarmayehyar.data.provider.ClientTypeHistoryQuery
 import ir.sarmayehyar.data.provider.ClientTypeHistoryProvider
 import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
 import ir.sarmayehyar.data.provider.CandleHistoryProvider
+import ir.sarmayehyar.data.provider.InstrumentDetails
 import ir.sarmayehyar.data.provider.InstrumentSearchQuery
 import ir.sarmayehyar.data.provider.InstrumentSearchResult
 import ir.sarmayehyar.data.provider.MarketSnapshotProvider
@@ -19,6 +20,7 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.data.tsetmc.TsetmcCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcClientTypeHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcCurrentClientTypeProvider
+import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentDetailsProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentSearchProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcIntradayCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcMarketSnapshotProvider
@@ -54,6 +56,7 @@ class TsetmcAndroidGateway(
     }
 ) : AutoCloseable, HunterScanGateway {
     private val searchProvider = TsetmcInstrumentSearchProvider(client)
+    private val instrumentDetailsProvider = TsetmcInstrumentDetailsProvider(client)
     private val candleHistoryProvider: CandleHistoryProvider = TsetmcCandleHistoryProvider(client)
     private val intradayCandleHistoryProvider = TsetmcIntradayCandleHistoryProvider(client)
     private val clientTypeHistoryProvider: ClientTypeHistoryProvider = TsetmcClientTypeHistoryProvider(client)
@@ -67,6 +70,9 @@ class TsetmcAndroidGateway(
 
     fun search(text: String, callback: (ProviderResult<List<InstrumentSearchResult>>) -> Unit) =
         submit(callback) { searchProvider.search(InstrumentSearchQuery(text)) }
+
+    fun fetchInstrumentDetails(instrumentId: InstrumentId, callback: (ProviderResult<InstrumentDetails>) -> Unit) =
+        submit(callback) { instrumentDetailsProvider.fetchDetails(instrumentId) }
 
     override fun fetchDailyCandles(
         instrumentId: InstrumentId,
