@@ -510,8 +510,9 @@ class HunterScanController(
     }
 
     private companion object {
-        // 120 prior sessions plus the current session are required for a six-month return.
-        const val MIN_RETURN_HISTORY_SESSIONS = 121
+        // 61 completed sessions cover three-month returns and the 50-session peak.
+        // Six-month return remains unavailable until 121 sessions exist.
+        const val MIN_RETURN_HISTORY_SESSIONS = 61
         const val REQUEST_TIMEOUT_MILLIS = 25_000L
         // The provider's multi-day intraday batch has a 90-second total budget.
         const val INTRADAY_REQUEST_TIMEOUT_MILLIS = 95_000L
