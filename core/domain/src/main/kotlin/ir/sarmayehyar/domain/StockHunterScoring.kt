@@ -132,7 +132,7 @@ data class HunterInput(
 
 object StockHunterScoring {
     private const val EPSILON = 1e-9
-    private const val MINIMUM_RETURN_HISTORY_SESSIONS = 121
+    private const val MINIMUM_RETURN_HISTORY_SESSIONS = 61
 
     fun evaluate(input: HunterInput): StockHunterCandidate? {
         // Never score malformed numeric inputs. BigDecimal.toDouble() can
