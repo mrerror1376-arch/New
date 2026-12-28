@@ -1,6 +1,5 @@
 package ir.sarmayehyar.domain
 
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.max
@@ -9,7 +8,7 @@ import kotlin.math.min
 enum class AperLookback(val sessions: Int) {
     ONE_YEAR(250),
     TWO_YEARS(500),
-    FULL_HISTORY(0)
+    FULL_HISTORY(0),
 }
 
 data class AperPeakMatch(
@@ -34,7 +33,7 @@ object AperPeakScanner {
     fun evaluate(
         candles: List<MarketCandle>,
         currentPrice: Double? = null,
-        lookback: AperLookback = AperLookback.TWO_YEARS
+        lookback: AperLookback = AperLookback.TWO_YEARS,
     ): AperPeakMatch? {
         val history = candles.asSequence()
             .filter { it.volume > 0L }
@@ -43,10 +42,14 @@ object AperPeakScanner {
         if (history.size < MINIMUM_HISTORY) return null
 
         val instrumentId = history.first().instrumentId
-        if (history.any { it.instrumentId != instrumentId || it.interval != CandleInterval.ONE_DAY }) return null
-        if (history.zipWithNext().any { (a, b) ->
+        if (
+            history.any { it.instrumentId != instrumentId || it.interval != CandleInterval.ONE_DAY }
+        ) return null
+        if (
+            history.zipWithNext().any { (a, b) ->
                 !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
-            }) return null
+            }
+        ) return null
 
         val selected = if (lookback.sessions > 0) history.takeLast(lookback.sessions) else history
         if (selected.size < MINIMUM_HISTORY) return null
@@ -65,10 +68,15 @@ object AperPeakScanner {
                 high < low || high < max(open, close) || low > min(open, close)
             ) return null
             adjustedHigh[index] = high * factor
-            if (index > 0 && previousClose != null && previousClose > 0.0 && rawClose[index - 1] > 0.0) {
+            if (
+                index > 0 && previousClose != null && previousClose > 0.0 &&
+                rawClose[index - 1] > 0.0
+            ) {
                 factor *= previousClose / rawClose[index - 1]
             }
-            if (!factor.isFinite() || factor <= 0.0 || !adjustedHigh[index].isFinite()) return null
+            if (!factor.isFinite() || factor <= 0.0 || !adjustedHigh[index].isFinite()) {
+                return null
+            }
         }
 
         val lastClose = rawClose.last() * (adjustedHigh.last() / selected.last().high.toDouble())
@@ -103,7 +111,7 @@ object AperPeakScanner {
             price = price,
             peakPrice = peakPrice,
             peakDate = selected[peakIndex].openTime.atZone(marketZone).toLocalDate(),
-            gapPercent = gap
+            gapPercent = gap,
         )
     }
 }
