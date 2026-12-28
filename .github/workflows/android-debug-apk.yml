@@ -1,32 +1,25 @@
 name: Android Debug APK
 
+# APK packaging is intentionally manual-only. Normal pushes and CI test passes
+# must never start an APK build.
 on:
-  workflow_run:
-    workflows:
-      - CI
-    types:
-      - completed
-    branches:
-      - rebuild/bourse-only
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-debug-apk-${{ github.ref }}
+  group: android-debug-apk-manual
   cancel-in-progress: true
 
 jobs:
   build:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'rebuild/bourse-only' && github.event.workflow_run.event == 'push' }}
     name: Build installable debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Checkout tested commit
+      - name: Checkout selected commit
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Java
         uses: actions/setup-java@v6
