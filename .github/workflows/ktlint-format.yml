@@ -83,6 +83,28 @@ jobs:
             echo "Android formatter outcome: ${{ steps.format_android.outcome }}"
           } > ktlint-format-summary.txt
 
+      - name: Collect KtLint diagnostic reports
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ktlint-diagnostics
+          report_count=0
+          while IFS= read -r -d '' report; do
+            mkdir -p "ktlint-diagnostics/$(dirname "$report")"
+            cp "$report" "ktlint-diagnostics/$report"
+            report_count=$((report_count + 1))
+          done < <(find core androidApp -type f -path '*/build/reports/ktlint/*' -print0 2>/dev/null || true)
+          {
+            echo "KtLint report files collected: ${report_count}"
+            echo "Domain formatter outcome: ${{ steps.format_domain.outcome }}"
+            echo "Data formatter outcome: ${{ steps.format_data.outcome }}"
+            echo "Android formatter outcome: ${{ steps.format_android.outcome }}"
+          } > ktlint-diagnostics/diagnostics-summary.txt
+          if [[ "$report_count" -eq 0 ]]; then
+            echo "No KtLint report files were generated." > ktlint-diagnostics/NO_REPORTS.txt
+          fi
+
       - name: Upload formatted source patch
         if: always()
         uses: actions/upload-artifact@v4
@@ -91,6 +113,7 @@ jobs:
           path: |
             ktlint-format.patch
             ktlint-format-summary.txt
+            ktlint-diagnostics/**
           if-no-files-found: error
           retention-days: 7
 
@@ -101,6 +124,6 @@ jobs:
           if [[ "${{ steps.format_domain.outcome }}" != "success" ||
                 "${{ steps.format_data.outcome }}" != "success" ||
                 "${{ steps.format_android.outcome }}" != "success" ]]; then
-            echo "::error::One or more ktlint format tasks did not succeed; inspect the uploaded patch and module reports."
+            echo "::error::One or more ktlint format tasks did not succeed; inspect ktlint-diagnostics in the uploaded artifact for exact file and line details."
             exit 1
           fi
