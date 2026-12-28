@@ -34,6 +34,7 @@ class CodalRawClient(
     private val rateLimitCooldownMillis: Long = 600_000,
     private val maxResponseBytes: Int = 2_000_000,
     private val clockMillis: () -> Long = System::currentTimeMillis,
+    private val clockInstant: () -> Instant = Instant::now,
     private val sleeper: (Long) -> Unit = { Thread.sleep(it) }
 ) {
     private var lastRequestAt: Long? = null
@@ -49,11 +50,11 @@ class CodalRawClient(
     fun get(url: String): ProviderResult<String> {
         val now = clockMillis()
         if (!isAllowedUrl(url)) return failure(
-            ProviderFailureKind.INVALID_PAYLOAD, "Rejected Codal URL", Instant.now(), false
+            ProviderFailureKind.INVALID_PAYLOAD, "Rejected Codal URL", clockInstant(), false
         )
         val blocked = blockedUntil
         if (blocked != null && now < blocked) return failure(
-            ProviderFailureKind.RATE_LIMITED, "Codal cooldown is active", Instant.now(), false
+            ProviderFailureKind.RATE_LIMITED, "Codal cooldown is active", clockInstant(), false
         )
         if (blocked != null) blockedUntil = null
 
@@ -65,7 +66,7 @@ class CodalRawClient(
                     sleeper(wait)
                 } catch (error: InterruptedException) {
                     Thread.currentThread().interrupt()
-                    return failure(ProviderFailureKind.UNKNOWN, "Codal request was interrupted", Instant.now(), false)
+                    return failure(ProviderFailureKind.UNKNOWN, "Codal request was interrupted", clockInstant(), false)
                 }
             }
         }
@@ -103,16 +104,16 @@ class CodalRawClient(
                 else -> failure(ProviderFailureKind.INVALID_PAYLOAD, "Unexpected Codal HTTP status: ${response.statusCode}", response.receivedAt, false)
             }
         } catch (error: SocketTimeoutException) {
-            failure(ProviderFailureKind.TIMEOUT, "Codal transport timed out", Instant.now(), true)
+            failure(ProviderFailureKind.TIMEOUT, "Codal transport timed out", clockInstant(), true)
         } catch (error: TimeoutException) {
-            failure(ProviderFailureKind.TIMEOUT, "Codal transport timed out", Instant.now(), true)
+            failure(ProviderFailureKind.TIMEOUT, "Codal transport timed out", clockInstant(), true)
         } catch (error: IOException) {
-            failure(ProviderFailureKind.NETWORK, "Codal network request failed", Instant.now(), true)
+            failure(ProviderFailureKind.NETWORK, "Codal network request failed", clockInstant(), true)
         } catch (error: InterruptedException) {
             Thread.currentThread().interrupt()
-            failure(ProviderFailureKind.UNKNOWN, "Codal request was interrupted", Instant.now(), false)
+            failure(ProviderFailureKind.UNKNOWN, "Codal request was interrupted", clockInstant(), false)
         } catch (error: Exception) {
-            failure(ProviderFailureKind.UNKNOWN, "Unexpected Codal transport failure", Instant.now(), false)
+            failure(ProviderFailureKind.UNKNOWN, "Unexpected Codal transport failure", clockInstant(), false)
         }
     }
 

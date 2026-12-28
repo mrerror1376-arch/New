@@ -116,4 +116,35 @@ class CodalRawClientTest {
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
         assertEquals(0, calls)
     }
+
+    @Test fun invalidRequestFailureUsesInjectedClock() {
+        val expected = Instant.parse("2026-12-28T08:30:00Z")
+        val client = CodalRawClient(
+            CodalHttpTransport { _, _ -> error("Transport must not be called") },
+            minRequestIntervalMillis = 0,
+            clockInstant = { expected }
+        )
+
+        val result = assertIs<ProviderResult.Failure>(
+            client.get("https://example.com/not-codal")
+        )
+
+        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
+        assertEquals(expected, result.error.occurredAt)
+    }
+
+    @Test fun networkFailureUsesInjectedClock() {
+        val expected = Instant.parse("2026-12-28T08:31:00Z")
+        val client = CodalRawClient(
+            CodalHttpTransport { _, _ -> throw java.io.IOException("fixture failure") },
+            minRequestIntervalMillis = 0,
+            clockInstant = { expected }
+        )
+
+        val result = assertIs<ProviderResult.Failure>(client.get(url))
+
+        assertEquals(ProviderFailureKind.NETWORK, result.error.kind)
+        assertEquals(expected, result.error.occurredAt)
+    }
+
 }
