@@ -30,13 +30,14 @@ class CodalContractsTest {
 
     @Test
     fun `trims symbol without changing original query value`() {
-        val query = CodalDisclosureSearchQuery(
-            symbol = "  فولاد  ",
-            page = 2,
-            letterTypeCode = 6,
-            fromDate = CodalJalaliDate("1405/01/01"),
-            throughDate = CodalJalaliDate("1405/06/31")
-        )
+        val query =
+            CodalDisclosureSearchQuery(
+                symbol = "  فولاد  ",
+                page = 2,
+                letterTypeCode = 6,
+                fromDate = CodalJalaliDate("1405/01/01"),
+                throughDate = CodalJalaliDate("1405/06/31"),
+            )
         assertEquals("فولاد", query.normalizedSymbol)
         assertEquals("  فولاد  ", query.symbol)
     }
@@ -56,7 +57,7 @@ class CodalContractsTest {
             CodalDisclosureSearchQuery(
                 symbol = "فولاد",
                 fromDate = CodalJalaliDate("1405/06/31"),
-                throughDate = CodalJalaliDate("1405/01/01")
+                throughDate = CodalJalaliDate("1405/01/01"),
             )
         }
     }
@@ -69,7 +70,7 @@ class CodalContractsTest {
                 symbol = "فولاد",
                 title = "صورت‌های مالی",
                 publishedDate = CodalJalaliDate("1405/07/01"),
-                letterTypeCode = 6
+                letterTypeCode = 6,
             )
         }
         assertFailsWith<IllegalArgumentException> {
@@ -78,7 +79,7 @@ class CodalContractsTest {
                 symbol = "فولاد",
                 title = " ",
                 publishedDate = CodalJalaliDate("1405/07/01"),
-                letterTypeCode = 6
+                letterTypeCode = 6,
             )
         }
     }
@@ -86,14 +87,15 @@ class CodalContractsTest {
     @Test
     fun `provider result preserves explicit failures rather than empty success`() {
         val at = Instant.parse("2026-12-22T10:00:00Z")
-        val result: ProviderResult<List<CodalDisclosureSummary>> = ProviderResult.Failure(
-            ProviderFailure(
-                kind = ProviderFailureKind.PROVIDER_UNAVAILABLE,
-                message = "Codal is not reachable from this network",
-                occurredAt = at,
-                retryable = true
+        val result: ProviderResult<List<CodalDisclosureSummary>> =
+            ProviderResult.Failure(
+                ProviderFailure(
+                    kind = ProviderFailureKind.PROVIDER_UNAVAILABLE,
+                    message = "Codal is not reachable from this network",
+                    occurredAt = at,
+                    retryable = true,
+                ),
             )
-        )
         val failure = assertIs<ProviderResult.Failure>(result)
         assertEquals(ProviderFailureKind.PROVIDER_UNAVAILABLE, failure.error.kind)
     }
@@ -104,7 +106,7 @@ class CodalContractsTest {
             CodalProviderCapabilities(
                 searchAvailable = false,
                 filingReadAvailable = false,
-                lastSuccessfulCheck = null
+                lastSuccessfulCheck = null,
             )
         }
     }

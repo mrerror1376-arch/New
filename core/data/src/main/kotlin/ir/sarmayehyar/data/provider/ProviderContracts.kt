@@ -1,27 +1,32 @@
 package ir.sarmayehyar.data.provider
 
+import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.InstrumentTradingAssessment
 import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.MarketSnapshot
-import ir.sarmayehyar.domain.CandleInterval
 import java.math.BigDecimal
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
-import java.time.DateTimeException
 
 enum class ProviderFailureKind { NETWORK, TIMEOUT, RATE_LIMITED, UNAUTHORIZED, NOT_FOUND, INVALID_PAYLOAD, PROVIDER_UNAVAILABLE, UNKNOWN }
 
 data class ProviderFailure(val kind: ProviderFailureKind, val message: String, val occurredAt: Instant, val retryable: Boolean) {
-    init { require(message.isNotBlank()) { "Provider failure message must not be blank" } }
+    init {
+        require(message.isNotBlank()) { "Provider failure message must not be blank" }
+    }
 }
 
 sealed interface ProviderResult<out T> {
     data class Success<T>(val value: T, val receivedAt: Instant) : ProviderResult<T>
+
     data class Failure(val error: ProviderFailure) : ProviderResult<Nothing>
 }
 
-fun interface MarketSnapshotProvider { fun fetchSnapshot(instrumentId: InstrumentId): ProviderResult<MarketSnapshot> }
+fun interface MarketSnapshotProvider {
+    fun fetchSnapshot(instrumentId: InstrumentId): ProviderResult<MarketSnapshot>
+}
 
 /** Provider-neutral trading-state assessment, separate from price snapshots. */
 fun interface InstrumentTradingStatusProvider {
@@ -29,26 +34,47 @@ fun interface InstrumentTradingStatusProvider {
 }
 
 data class CandleQuery(val instrumentId: InstrumentId, val interval: CandleInterval, val from: Instant, val until: Instant) {
-    init { require(until.isAfter(from)) { "Candle query until must be after from" } }
+    init {
+        require(until.isAfter(from)) { "Candle query until must be after from" }
+    }
 }
 
-fun interface CandleHistoryProvider { fun fetchCandles(query: CandleQuery): ProviderResult<List<MarketCandle>> }
+fun interface CandleHistoryProvider {
+    fun fetchCandles(query: CandleQuery): ProviderResult<List<MarketCandle>>
+}
 
 /** Normalized daily natural/legal client activity; raw provider payloads stay outside this contract. */
 data class ClientTypeDailyActivity(
     val tradingDate: LocalDate,
-    val naturalBuyVolume: BigDecimal, val legalBuyVolume: BigDecimal,
-    val naturalSellVolume: BigDecimal, val legalSellVolume: BigDecimal,
-    val naturalBuyValue: BigDecimal, val legalBuyValue: BigDecimal,
-    val naturalSellValue: BigDecimal, val legalSellValue: BigDecimal,
-    val naturalBuyCount: Long, val legalBuyCount: Long,
-    val naturalSellCount: Long, val legalSellCount: Long
+    val naturalBuyVolume: BigDecimal,
+    val legalBuyVolume: BigDecimal,
+    val naturalSellVolume: BigDecimal,
+    val legalSellVolume: BigDecimal,
+    val naturalBuyValue: BigDecimal,
+    val legalBuyValue: BigDecimal,
+    val naturalSellValue: BigDecimal,
+    val legalSellValue: BigDecimal,
+    val naturalBuyCount: Long,
+    val legalBuyCount: Long,
+    val naturalSellCount: Long,
+    val legalSellCount: Long,
 ) {
     init {
-        require(listOf(naturalBuyVolume, legalBuyVolume, naturalSellVolume, legalSellVolume,
-            naturalBuyValue, legalBuyValue, naturalSellValue, legalSellValue).all { it.signum() >= 0 })
+        require(
+            listOf(
+                naturalBuyVolume,
+                legalBuyVolume,
+                naturalSellVolume,
+                legalSellVolume,
+                naturalBuyValue,
+                legalBuyValue,
+                naturalSellValue,
+                legalSellValue,
+            ).all { it.signum() >= 0 },
+        )
         require(listOf(naturalBuyCount, legalBuyCount, naturalSellCount, legalSellCount).all { it >= 0 })
     }
+
     val naturalNetValue: BigDecimal get() = naturalBuyValue.subtract(naturalSellValue)
     val legalNetValue: BigDecimal get() = legalBuyValue.subtract(legalSellValue)
     val naturalNetVolume: BigDecimal get() = naturalBuyVolume.subtract(naturalSellVolume)
@@ -63,14 +89,21 @@ data class ClientTypeDailyActivity(
             return averageBuy.divide(averageSell, java.math.MathContext.DECIMAL64)
         }
 
-    private fun averagePerParticipant(volume: BigDecimal, count: Long): BigDecimal? =
-        if (count > 0 && volume.signum() > 0)
+    private fun averagePerParticipant(
+        volume: BigDecimal,
+        count: Long,
+    ): BigDecimal? =
+        if (count > 0 && volume.signum() > 0) {
             volume.divide(BigDecimal.valueOf(count), java.math.MathContext.DECIMAL64)
-        else null
+        } else {
+            null
+        }
 }
 
 data class ClientTypeHistoryQuery(val instrumentId: InstrumentId, val fromDate: LocalDate, val throughDate: LocalDate) {
-    init { require(!throughDate.isBefore(fromDate)) { "Client history end date must not precede start date" } }
+    init {
+        require(!throughDate.isBefore(fromDate)) { "Client history end date must not precede start date" }
+    }
 }
 
 fun interface ClientTypeHistoryProvider {
@@ -82,7 +115,7 @@ data class InstrumentSearchResult(
     val symbol: String,
     val fullName: String,
     val isin: String?,
-    val marketTitle: String?
+    val marketTitle: String?,
 ) {
     init {
         require(symbol.isNotBlank()) { "Instrument symbol must not be blank" }
@@ -91,9 +124,10 @@ data class InstrumentSearchResult(
 }
 
 data class InstrumentSearchQuery(val text: String) {
-    init { require(text.isNotBlank()) { "Instrument search query must not be blank" } }
+    init {
+        require(text.isNotBlank()) { "Instrument search query must not be blank" }
+    }
 }
-
 
 /** One row from TSETMC's bulk market-watch snapshot. All money values are Rial. */
 data class MarketWatchQuote(
@@ -113,13 +147,23 @@ data class MarketWatchQuote(
     val baseVolume: Long?,
     val eventDate: Int?,
     val eventTime: Int?,
-    val receivedAt: Instant
+    val receivedAt: Instant,
 ) {
     init {
         require(symbol.isNotBlank() && fullName.isNotBlank())
-        require(listOf(lastTradePrice, closingPrice, previousClose, firstPrice,
-            minimumPrice, maximumPrice, tradedVolume, tradedValueRial)
-            .filterNotNull().all { it.signum() >= 0 })
+        require(
+            listOf(
+                lastTradePrice,
+                closingPrice,
+                previousClose,
+                firstPrice,
+                minimumPrice,
+                maximumPrice,
+                tradedVolume,
+                tradedValueRial,
+            )
+                .filterNotNull().all { it.signum() >= 0 },
+        )
         require(tradeCount == null || tradeCount >= 0)
         require(baseVolume == null || baseVolume >= 0)
         require(minimumPrice == null || maximumPrice == null || minimumPrice <= maximumPrice) {
@@ -161,7 +205,7 @@ data class MarketWatchQuery(
     val hEven: Int = 0,
     val refId: Int = 0,
     val withBestLimits: Boolean = false,
-    val showTraded: Boolean = false
+    val showTraded: Boolean = false,
 ) {
     init {
         require(market >= 0 && hEven >= 0 && refId >= 0)
@@ -191,7 +235,7 @@ data class InstrumentDetails(
     val sectorName: String?,
     val minimumPriceLimit: BigDecimal?,
     val maximumPriceLimit: BigDecimal?,
-    val dataDate: Int?
+    val dataDate: Int?,
 ) {
     init {
         require(symbol.isNotBlank()) { "Instrument symbol must not be blank" }
@@ -201,8 +245,10 @@ data class InstrumentDetails(
         require(baseVolume == null || baseVolume >= 0) { "Base volume must not be negative" }
         require(minimumPriceLimit == null || minimumPriceLimit.signum() >= 0)
         require(maximumPriceLimit == null || maximumPriceLimit.signum() >= 0)
-        require(minimumPriceLimit == null || maximumPriceLimit == null ||
-            minimumPriceLimit <= maximumPriceLimit) { "Minimum price limit exceeds maximum" }
+        require(
+            minimumPriceLimit == null || maximumPriceLimit == null ||
+                minimumPriceLimit <= maximumPriceLimit,
+        ) { "Minimum price limit exceeds maximum" }
     }
 }
 

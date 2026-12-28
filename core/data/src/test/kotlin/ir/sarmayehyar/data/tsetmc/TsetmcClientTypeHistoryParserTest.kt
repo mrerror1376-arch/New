@@ -14,7 +14,11 @@ class TsetmcClientTypeHistoryParserTest {
     private val receivedAt = Instant.parse("2026-12-22T10:00:00Z")
     private val parser = TsetmcClientTypeHistoryParser()
 
-    private fun row(date: Int, buyValue: String = "120000", sellValue: String = "70000") = """
+    private fun row(
+        date: Int,
+        buyValue: String = "120000",
+        sellValue: String = "70000",
+    ) = """
         {
           "recDate": $date,
           "insCode": "46348559193224090",
@@ -31,14 +35,15 @@ class TsetmcClientTypeHistoryParserTest {
           "sell_I_Count": 12,
           "sell_N_Count": 6
         }
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun `parses daily client type and derives signed net values`() {
         val payload = """{"clientType":[${row(20261221)}]}"""
-        val result = assertIs<ProviderResult.Success<List<TsetmcClientTypeDay>>>(
-            parser.parse(payload, code, receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Success<List<TsetmcClientTypeDay>>>(
+                parser.parse(payload, code, receivedAt),
+            )
         val day = result.value.single()
         assertEquals(LocalDate.parse("2026-12-21"), day.tradingDate)
         assertEquals(BigDecimal("50000"), day.naturalNetValue)
@@ -50,20 +55,22 @@ class TsetmcClientTypeHistoryParserTest {
     @Test
     fun `sorts history chronologically`() {
         val payload = """{"clientType":[${row(20261222)},${row(20261220)}]}"""
-        val result = assertIs<ProviderResult.Success<List<TsetmcClientTypeDay>>>(
-            parser.parse(payload, code, receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Success<List<TsetmcClientTypeDay>>>(
+                parser.parse(payload, code, receivedAt),
+            )
         assertEquals(
             listOf(LocalDate.parse("2026-12-20"), LocalDate.parse("2026-12-22")),
-            result.value.map { it.tradingDate }
+            result.value.map { it.tradingDate },
         )
     }
 
     @Test
     fun `accepts a valid empty history as empty not fabricated zeros`() {
-        val result = assertIs<ProviderResult.Success<List<TsetmcClientTypeDay>>>(
-            parser.parse("""{"clientType":[]}""", code, receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Success<List<TsetmcClientTypeDay>>>(
+                parser.parse("""{"clientType":[]}""", code, receivedAt),
+            )
         assertEquals(emptyList(), result.value)
     }
 
@@ -94,46 +101,50 @@ class TsetmcClientTypeHistoryParserTest {
     @Test
     fun `rejects negative natural buy volume`() {
         val invalidRow = row(20261221).replace("\"buy_I_Volume\": 1000", "\"buy_I_Volume\": -1")
-        val result = assertIs<ProviderResult.Failure>(
-            parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Failure>(
+                parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt),
+            )
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }
 
     @Test
     fun `rejects negative natural sell volume`() {
         val invalidRow = row(20261221).replace("\"sell_I_Volume\": 700", "\"sell_I_Volume\": -1")
-        val result = assertIs<ProviderResult.Failure>(
-            parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Failure>(
+                parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt),
+            )
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }
 
     @Test
     fun `rejects negative participant counts`() {
         val invalidRow = row(20261221).replace("\"buy_I_Count\": 20", "\"buy_I_Count\": -1")
-        val result = assertIs<ProviderResult.Failure>(
-            parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Failure>(
+                parser.parse("""{"clientType":[$invalidRow]}""", code, receivedAt),
+            )
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }
 
     @Test
     fun `rejects negative values and counts across natural and legal sides`() {
-        val invalidFields = listOf(
-            "\"buy_I_Volume\": 1000" to "\"buy_I_Volume\": -1",
-            "\"buy_N_Volume\": 500" to "\"buy_N_Volume\": -1",
-            "\"sell_I_Volume\": 700" to "\"sell_I_Volume\": -1",
-            "\"sell_N_Volume\": 900" to "\"sell_N_Volume\": -1",
-            "\"buy_I_Value\": 120000" to "\"buy_I_Value\": -1",
-            "\"buy_N_Value\": 80000" to "\"buy_N_Value\": -1",
-            "\"sell_I_Value\": 70000" to "\"sell_I_Value\": -1",
-            "\"sell_N_Value\": 110000" to "\"sell_N_Value\": -1",
-            "\"buy_I_Count\": 20" to "\"buy_I_Count\": -1",
-            "\"buy_N_Count\": 4" to "\"buy_N_Count\": -1",
-            "\"sell_I_Count\": 12" to "\"sell_I_Count\": -1",
-            "\"sell_N_Count\": 6" to "\"sell_N_Count\": -1"
-        )
+        val invalidFields =
+            listOf(
+                "\"buy_I_Volume\": 1000" to "\"buy_I_Volume\": -1",
+                "\"buy_N_Volume\": 500" to "\"buy_N_Volume\": -1",
+                "\"sell_I_Volume\": 700" to "\"sell_I_Volume\": -1",
+                "\"sell_N_Volume\": 900" to "\"sell_N_Volume\": -1",
+                "\"buy_I_Value\": 120000" to "\"buy_I_Value\": -1",
+                "\"buy_N_Value\": 80000" to "\"buy_N_Value\": -1",
+                "\"sell_I_Value\": 70000" to "\"sell_I_Value\": -1",
+                "\"sell_N_Value\": 110000" to "\"sell_N_Value\": -1",
+                "\"buy_I_Count\": 20" to "\"buy_I_Count\": -1",
+                "\"buy_N_Count\": 4" to "\"buy_N_Count\": -1",
+                "\"sell_I_Count\": 12" to "\"sell_I_Count\": -1",
+                "\"sell_N_Count\": 6" to "\"sell_N_Count\": -1",
+            )
 
         invalidFields.forEach { (valid, invalid) ->
             val invalidRow = row(20261221).replace(valid, invalid)

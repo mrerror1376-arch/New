@@ -8,12 +8,23 @@ import ir.sarmayehyar.domain.ProviderInstrumentStatus
  * remain UNKNOWN until their semantics are verified.
  */
 object TsetmcInstrumentStatusMapper {
-    fun map(code: String?, title: String?): ProviderInstrumentStatus =
+    fun map(
+        code: String?,
+        title: String?,
+    ): ProviderInstrumentStatus =
         when (code?.trim()?.uppercase()) {
-            "A" -> if (title?.trim() == "مجاز") ProviderInstrumentStatus.ACTIVE
-                else ProviderInstrumentStatus.UNKNOWN
-            "IS" -> if (title?.trim() == "ممنوع-متوقف") ProviderInstrumentStatus.HALTED
-                else ProviderInstrumentStatus.UNKNOWN
+            "A" ->
+                if (title?.trim() == "مجاز") {
+                    ProviderInstrumentStatus.ACTIVE
+                } else {
+                    ProviderInstrumentStatus.UNKNOWN
+                }
+            "IS" ->
+                if (title?.trim() == "ممنوع-متوقف") {
+                    ProviderInstrumentStatus.HALTED
+                } else {
+                    ProviderInstrumentStatus.UNKNOWN
+                }
             else -> ProviderInstrumentStatus.UNKNOWN
         }
 }

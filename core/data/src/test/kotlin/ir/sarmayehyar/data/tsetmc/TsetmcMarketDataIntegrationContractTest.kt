@@ -85,62 +85,74 @@ class TsetmcMarketDataIntegrationContractTest {
               "qTitMeDem":120000,
               "qTitMeOf":90000}]}"""
 
-    private fun sharedClient(): TsetmcRawClient = TsetmcRawClient(TsetmcHttpTransport { url ->
-        val body = when {
-            url.contains("GetInstrumentSearch/") -> searchPayload
-            url.contains("GetInstrumentInfo/") -> detailsPayload
-            url.contains("GetClosingPriceInfo/") -> snapshotPayload
-            url.contains("GetClosingPriceDailyList/") -> candlesPayload
-            url.contains("GetClientTypeHistory/") -> activityPayload
-            url.contains("GetClientType/") -> currentClientTypePayload
-            url.contains("/BestLimits/") -> bestLimitsPayload
-            else -> error("Unexpected endpoint in integration test: $url")
-        }
-        TsetmcHttpResponse(200, body, receivedAt, "application/json")
-    })
+    private fun sharedClient(): TsetmcRawClient =
+        TsetmcRawClient(
+            TsetmcHttpTransport { url ->
+                val body =
+                    when {
+                        url.contains("GetInstrumentSearch/") -> searchPayload
+                        url.contains("GetInstrumentInfo/") -> detailsPayload
+                        url.contains("GetClosingPriceInfo/") -> snapshotPayload
+                        url.contains("GetClosingPriceDailyList/") -> candlesPayload
+                        url.contains("GetClientTypeHistory/") -> activityPayload
+                        url.contains("GetClientType/") -> currentClientTypePayload
+                        url.contains("/BestLimits/") -> bestLimitsPayload
+                        else -> error("Unexpected endpoint in integration test: $url")
+                    }
+                TsetmcHttpResponse(200, body, receivedAt, "application/json")
+            },
+        )
 
     @Test
     fun `all market adapters preserve instrument identity and common receipt provenance`() {
         val client = sharedClient()
-        val search = assertIs<ProviderResult.Success<List<ir.sarmayehyar.data.provider.InstrumentSearchResult>>>(
-            TsetmcInstrumentSearchProvider(client).search(InstrumentSearchQuery("فولاد"))
-        )
-        val details = assertIs<ProviderResult.Success<ir.sarmayehyar.data.provider.InstrumentDetails>>(
-            TsetmcInstrumentDetailsProvider(client).fetchDetails(instrumentId)
-        )
-        val snapshot = assertIs<ProviderResult.Success<MarketSnapshot>>(
-            TsetmcMarketSnapshotProvider(client, now = { receivedAt }, maxAgeSeconds = 7200)
-                .fetchSnapshot(instrumentId)
-        )
-        val candles = assertIs<ProviderResult.Success<List<MarketCandle>>>(
-            TsetmcCandleHistoryProvider(client).fetchCandles(
-                CandleQuery(
-                    instrumentId,
-                    CandleInterval.ONE_DAY,
-                    Instant.parse("2026-12-21T00:00:00Z"),
-                    Instant.parse("2026-12-22T00:00:00Z")
-                )
+        val search =
+            assertIs<ProviderResult.Success<List<ir.sarmayehyar.data.provider.InstrumentSearchResult>>>(
+                TsetmcInstrumentSearchProvider(client).search(InstrumentSearchQuery("فولاد")),
             )
-        )
-        val currentClientType = assertIs<ProviderResult.Success<TsetmcClientTypeSnapshot>>(
-            TsetmcCurrentClientTypeProvider(client).fetchCurrentClientType(instrumentId)
-        )
-        val bestLimits = assertIs<ProviderResult.Success<TsetmcBestLimitsFeed>>(
-            TsetmcBestLimitsProvider(client).fetchBestLimits(instrumentId)
-        )
-        val tradingStatus = assertIs<ProviderResult.Success<ir.sarmayehyar.domain.InstrumentTradingAssessment>>(
-            TsetmcTradingStatusProvider(client, now = { receivedAt }, maxAgeSeconds = 7200)
-                .fetchTradingAssessment(instrumentId)
-        )
-        val activity = assertIs<ProviderResult.Success<List<ir.sarmayehyar.data.provider.ClientTypeDailyActivity>>>(
-            TsetmcClientTypeHistoryProvider(client).fetchClientTypeHistory(
-                ClientTypeHistoryQuery(
-                    instrumentId,
-                    LocalDate.parse("2026-12-22"),
-                    LocalDate.parse("2026-12-22")
-                )
+        val details =
+            assertIs<ProviderResult.Success<ir.sarmayehyar.data.provider.InstrumentDetails>>(
+                TsetmcInstrumentDetailsProvider(client).fetchDetails(instrumentId),
             )
-        )
+        val snapshot =
+            assertIs<ProviderResult.Success<MarketSnapshot>>(
+                TsetmcMarketSnapshotProvider(client, now = { receivedAt }, maxAgeSeconds = 7200)
+                    .fetchSnapshot(instrumentId),
+            )
+        val candles =
+            assertIs<ProviderResult.Success<List<MarketCandle>>>(
+                TsetmcCandleHistoryProvider(client).fetchCandles(
+                    CandleQuery(
+                        instrumentId,
+                        CandleInterval.ONE_DAY,
+                        Instant.parse("2026-12-21T00:00:00Z"),
+                        Instant.parse("2026-12-22T00:00:00Z"),
+                    ),
+                ),
+            )
+        val currentClientType =
+            assertIs<ProviderResult.Success<TsetmcClientTypeSnapshot>>(
+                TsetmcCurrentClientTypeProvider(client).fetchCurrentClientType(instrumentId),
+            )
+        val bestLimits =
+            assertIs<ProviderResult.Success<TsetmcBestLimitsFeed>>(
+                TsetmcBestLimitsProvider(client).fetchBestLimits(instrumentId),
+            )
+        val tradingStatus =
+            assertIs<ProviderResult.Success<ir.sarmayehyar.domain.InstrumentTradingAssessment>>(
+                TsetmcTradingStatusProvider(client, now = { receivedAt }, maxAgeSeconds = 7200)
+                    .fetchTradingAssessment(instrumentId),
+            )
+        val activity =
+            assertIs<ProviderResult.Success<List<ir.sarmayehyar.data.provider.ClientTypeDailyActivity>>>(
+                TsetmcClientTypeHistoryProvider(client).fetchClientTypeHistory(
+                    ClientTypeHistoryQuery(
+                        instrumentId,
+                        LocalDate.parse("2026-12-22"),
+                        LocalDate.parse("2026-12-22"),
+                    ),
+                ),
+            )
 
         assertEquals(instrumentId, search.value.single().instrumentId)
         assertEquals(instrumentId, details.value.instrumentId)
@@ -152,9 +164,16 @@ class TsetmcMarketDataIntegrationContractTest {
         assertEquals(20L, currentClientType.value.naturalBuyCount)
         assertEquals(instrumentId, tradingStatus.value.instrumentId)
 
-        listOf(search.receivedAt, details.receivedAt, snapshot.receivedAt,
-            candles.receivedAt, activity.receivedAt, currentClientType.receivedAt,
-            bestLimits.receivedAt, tradingStatus.receivedAt).forEach { assertEquals(receivedAt, it) }
+        listOf(
+            search.receivedAt,
+            details.receivedAt,
+            snapshot.receivedAt,
+            candles.receivedAt,
+            activity.receivedAt,
+            currentClientType.receivedAt,
+            bestLimits.receivedAt,
+            tradingStatus.receivedAt,
+        ).forEach { assertEquals(receivedAt, it) }
 
         assertTrue(snapshot.value.observations.all { it.instrumentId == instrumentId })
         assertTrue(snapshot.value.observations.all { it.source == snapshot.value.source })

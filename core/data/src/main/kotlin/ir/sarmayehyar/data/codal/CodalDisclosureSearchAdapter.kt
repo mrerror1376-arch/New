@@ -6,7 +6,7 @@ import java.time.Instant
 class CodalDisclosureSearchAdapter(
     private val client: CodalRawClient,
     private val parser: CodalDisclosureSearchParser = CodalDisclosureSearchParser(),
-    private val clock: () -> Instant = Instant::now
+    private val clock: () -> Instant = Instant::now,
 ) : CodalDisclosureSearchProvider, CodalDisclosureSearchPageProvider {
     override fun search(query: CodalDisclosureSearchQuery): ProviderResult<List<CodalDisclosureSummary>> =
         when (val page = searchPage(query)) {

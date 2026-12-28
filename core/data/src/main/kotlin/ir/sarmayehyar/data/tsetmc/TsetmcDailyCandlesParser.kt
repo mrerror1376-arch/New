@@ -31,58 +31,67 @@ import java.time.format.DateTimeFormatter
  * corporate-action filtering are applied.
  */
 class TsetmcDailyCandlesParser(
-    private val json: Json = Json { isLenient = false; ignoreUnknownKeys = true },
-    private val marketZone: ZoneId = ZoneId.of("Asia/Tehran")
+    private val json: Json =
+        Json {
+            isLenient = false
+            ignoreUnknownKeys = true
+        },
+    private val marketZone: ZoneId = ZoneId.of("Asia/Tehran"),
 ) {
     fun parse(
         payload: String,
         expectedInsCode: TsetmcInsCode,
-        receivedAt: Instant
+        receivedAt: Instant,
     ): ProviderResult<List<MarketCandle>> {
         return try {
-            val root = json.parseToJsonElement(payload) as? JsonObject
-                ?: return invalid(receivedAt, "TSETMC daily history root is not an object")
-            val rows = (root["closingPriceDaily"] ?: root["ClosingPriceDaily"]) as? JsonArray
-                ?: return invalid(receivedAt, "TSETMC response has no closingPriceDaily array")
+            val root =
+                json.parseToJsonElement(payload) as? JsonObject
+                    ?: return invalid(receivedAt, "TSETMC daily history root is not an object")
+            val rows =
+                (root["closingPriceDaily"] ?: root["ClosingPriceDaily"]) as? JsonArray
+                    ?: return invalid(receivedAt, "TSETMC response has no closingPriceDaily array")
 
-            val candles = rows.mapIndexed { index, element ->
-                val row = element as? JsonObject
-                    ?: throw IllegalArgumentException("Daily history row $index is not an object")
-                val code = TsetmcInsCode(row.requiredString("insCode", "InsCode"))
-                require(code == expectedInsCode) {
-                    "Daily history row belongs to another instrument"
-                }
-                val date = LocalDate.parse(
-                    row.requiredLong("dEven", "DEven", "date").toString(),
-                    DateTimeFormatter.BASIC_ISO_DATE
-                )
-                val openTime = date.atStartOfDay(marketZone).toInstant()
-                require(!openTime.isAfter(receivedAt)) {
-                    "Daily history contains a trading date after the response receipt time"
-                }
-                val open = row.requiredDecimal("priceFirst", "PriceFirst", "pFirst")
-                val high = row.requiredDecimal("priceMax", "PriceMax")
-                val low = row.requiredDecimal("priceMin", "PriceMin")
-                val close = row.requiredDecimal("pClosing", "PClosing", "pDrCotVal", "PDrCotVal")
-                val volume = row.requiredLong("qTotTran5J", "QTotTran5J")
-                require(volume >= 0) { "Daily volume must not be negative" }
+            val candles =
+                rows.mapIndexed { index, element ->
+                    val row =
+                        element as? JsonObject
+                            ?: throw IllegalArgumentException("Daily history row $index is not an object")
+                    val code = TsetmcInsCode(row.requiredString("insCode", "InsCode"))
+                    require(code == expectedInsCode) {
+                        "Daily history row belongs to another instrument"
+                    }
+                    val date =
+                        LocalDate.parse(
+                            row.requiredLong("dEven", "DEven", "date").toString(),
+                            DateTimeFormatter.BASIC_ISO_DATE,
+                        )
+                    val openTime = date.atStartOfDay(marketZone).toInstant()
+                    require(!openTime.isAfter(receivedAt)) {
+                        "Daily history contains a trading date after the response receipt time"
+                    }
+                    val open = row.requiredDecimal("priceFirst", "PriceFirst", "pFirst")
+                    val high = row.requiredDecimal("priceMax", "PriceMax")
+                    val low = row.requiredDecimal("priceMin", "PriceMin")
+                    val close = row.requiredDecimal("pClosing", "PClosing", "pDrCotVal", "PDrCotVal")
+                    val volume = row.requiredLong("qTotTran5J", "QTotTran5J")
+                    require(volume >= 0) { "Daily volume must not be negative" }
 
-                MarketCandle(
-                    instrumentId = InstrumentId(code.value),
-                    interval = CandleInterval.ONE_DAY,
-                    openTime = openTime,
-                    closeTime = date.plusDays(1).atStartOfDay(marketZone).toInstant(),
-                    open = open,
-                    high = high,
-                    low = low,
-                    close = close,
-                    volume = volume,
-                    source = "TSETMC",
-                    previousClose = row.optionalDecimal("priceYesterday", "PriceYesterday", "pYVal"),
-                    lastTradePrice = row.optionalDecimal("pDrCotVal", "PDrCotVal"),
-                    tradedValueRial = row.optionalDecimal("qTotCap", "QTotCap")
-                )
-            }
+                    MarketCandle(
+                        instrumentId = InstrumentId(code.value),
+                        interval = CandleInterval.ONE_DAY,
+                        openTime = openTime,
+                        closeTime = date.plusDays(1).atStartOfDay(marketZone).toInstant(),
+                        open = open,
+                        high = high,
+                        low = low,
+                        close = close,
+                        volume = volume,
+                        source = "TSETMC",
+                        previousClose = row.optionalDecimal("priceYesterday", "PriceYesterday", "pYVal"),
+                        lastTradePrice = row.optionalDecimal("pDrCotVal", "PDrCotVal"),
+                        tradedValueRial = row.optionalDecimal("qTotCap", "QTotCap"),
+                    )
+                }
 
             require(candles.map { it.openTime }.distinct().size == candles.size) {
                 "Daily history contains duplicate trading dates"
@@ -93,8 +102,7 @@ class TsetmcDailyCandlesParser(
         }
     }
 
-    private fun JsonObject.firstPresent(vararg keys: String) =
-        keys.firstNotNullOfOrNull { key -> this[key]?.takeUnless { it == JsonNull } }
+    private fun JsonObject.firstPresent(vararg keys: String) = keys.firstNotNullOfOrNull { key -> this[key]?.takeUnless { it == JsonNull } }
 
     private fun JsonObject.requiredString(vararg keys: String): String =
         optionalPrimitive(*keys)?.takeIf { it.isNotBlank() }
@@ -106,10 +114,12 @@ class TsetmcDailyCandlesParser(
 
     private fun JsonObject.optionalDecimal(vararg keys: String): BigDecimal? {
         val value = firstPresent(*keys) ?: return null
-        val primitive = value as? JsonPrimitive
-            ?: throw IllegalArgumentException("Invalid decimal field: ${keys.joinToString("/")}")
-        val text = primitive.contentOrNull?.trim()
-            ?: throw IllegalArgumentException("Invalid decimal field: ${keys.joinToString("/")}")
+        val primitive =
+            value as? JsonPrimitive
+                ?: throw IllegalArgumentException("Invalid decimal field: ${keys.joinToString("/")}")
+        val text =
+            primitive.contentOrNull?.trim()
+                ?: throw IllegalArgumentException("Invalid decimal field: ${keys.joinToString("/")}")
         return text.toBigDecimalOrNull()
             ?: throw IllegalArgumentException("Invalid decimal field: ${keys.joinToString("/")}")
     }
@@ -119,8 +129,9 @@ class TsetmcDailyCandlesParser(
             ?: throw IllegalArgumentException("Missing or invalid decimal field: ${keys.joinToString("/")}")
 
     private fun JsonObject.requiredNumberText(vararg keys: String): String {
-        val value = firstPresent(*keys) as? JsonPrimitive
-            ?: throw IllegalArgumentException("Missing or invalid numeric field: ${keys.joinToString("/")}")
+        val value =
+            firstPresent(*keys) as? JsonPrimitive
+                ?: throw IllegalArgumentException("Missing or invalid numeric field: ${keys.joinToString("/")}")
         require(!value.isString) { "Numeric field must be a JSON number: ${keys.joinToString("/")}" }
         return value.contentOrNull
             ?: throw IllegalArgumentException("Invalid numeric field: ${keys.joinToString("/")}")
@@ -132,13 +143,16 @@ class TsetmcDailyCandlesParser(
             ?: throw IllegalArgumentException("Invalid primitive field: ${keys.joinToString("/")}")
     }
 
-    private fun invalid(at: Instant, message: String): ProviderResult.Failure =
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ): ProviderResult.Failure =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
                 occurredAt = at,
-                retryable = false
-            )
+                retryable = false,
+            ),
         )
 }

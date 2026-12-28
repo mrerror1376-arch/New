@@ -15,41 +15,47 @@ import java.time.Instant
  */
 data class TsetmcBestLimitsFeed(
     val instrumentId: InstrumentId,
-    val updates: List<TsetmcBestLimitUpdate>
+    val updates: List<TsetmcBestLimitUpdate>,
 )
 
 class TsetmcBestLimitsProvider(
     private val client: TsetmcRawClient,
     private val parser: TsetmcBestLimitsParser = TsetmcBestLimitsParser(),
-    private val clock: () -> Instant = Instant::now
+    private val clock: () -> Instant = Instant::now,
 ) {
     fun fetchBestLimits(instrumentId: InstrumentId): ProviderResult<TsetmcBestLimitsFeed> {
         val requestedAt = clock()
-        val insCode = try {
-            TsetmcInsCode(instrumentId.value)
-        } catch (error: IllegalArgumentException) {
-            return invalid(requestedAt, "Instrument ID is not a valid TSETMC InsCode")
-        }
+        val insCode =
+            try {
+                TsetmcInsCode(instrumentId.value)
+            } catch (error: IllegalArgumentException) {
+                return invalid(requestedAt, "Instrument ID is not a valid TSETMC InsCode")
+            }
 
         return when (val response = client.get(TsetmcEndpoints.bestLimits(insCode))) {
             is ProviderResult.Failure -> response
-            is ProviderResult.Success -> when (val parsed = parser.parse(response.value, response.receivedAt)) {
-                is ProviderResult.Failure -> parsed
-                is ProviderResult.Success -> ProviderResult.Success(
-                    TsetmcBestLimitsFeed(instrumentId, parsed.value),
-                    response.receivedAt
-                )
-            }
+            is ProviderResult.Success ->
+                when (val parsed = parser.parse(response.value, response.receivedAt)) {
+                    is ProviderResult.Failure -> parsed
+                    is ProviderResult.Success ->
+                        ProviderResult.Success(
+                            TsetmcBestLimitsFeed(instrumentId, parsed.value),
+                            response.receivedAt,
+                        )
+                }
         }
     }
 
-    private fun invalid(at: Instant, message: String): ProviderResult.Failure =
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ): ProviderResult.Failure =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
                 occurredAt = at,
-                retryable = false
-            )
+                retryable = false,
+            ),
         )
 }

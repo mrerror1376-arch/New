@@ -2,11 +2,11 @@ package ir.sarmayehyar.app
 
 import android.os.Handler
 import android.os.Looper
-import ir.sarmayehyar.data.provider.CandleQuery
-import ir.sarmayehyar.data.provider.ClientTypeHistoryQuery
-import ir.sarmayehyar.data.provider.ClientTypeHistoryProvider
-import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
 import ir.sarmayehyar.data.provider.CandleHistoryProvider
+import ir.sarmayehyar.data.provider.CandleQuery
+import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
+import ir.sarmayehyar.data.provider.ClientTypeHistoryProvider
+import ir.sarmayehyar.data.provider.ClientTypeHistoryQuery
 import ir.sarmayehyar.data.provider.InstrumentDetails
 import ir.sarmayehyar.data.provider.InstrumentSearchQuery
 import ir.sarmayehyar.data.provider.InstrumentSearchResult
@@ -25,24 +25,24 @@ import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentSearchProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcIntradayCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcMarketSnapshotProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcMarketWatchProvider
-import ir.sarmayehyar.data.tsetmc.TsetmcTradingStatusProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcRawClient
+import ir.sarmayehyar.data.tsetmc.TsetmcTradingStatusProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcUrlConnectionTransport
 import ir.sarmayehyar.domain.CandleInterval
-import ir.sarmayehyar.domain.InstrumentId
-import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.HunterFlow
+import ir.sarmayehyar.domain.InstrumentId
+import ir.sarmayehyar.domain.InstrumentTradingAssessment
+import ir.sarmayehyar.domain.MarketCandle
+import ir.sarmayehyar.domain.MarketSnapshot
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
-import ir.sarmayehyar.domain.MarketSnapshot
-import ir.sarmayehyar.domain.InstrumentTradingAssessment
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -55,7 +55,7 @@ class TsetmcAndroidGateway(
     private val client: TsetmcRawClient = TsetmcRawClient(TsetmcUrlConnectionTransport()),
     private val callbackDispatcher: (Runnable) -> Unit = { command ->
         Handler(Looper.getMainLooper()).post(command)
-    }
+    },
 ) : AutoCloseable, HunterScanGateway {
     private val searchProvider = TsetmcInstrumentSearchProvider(client)
     private val instrumentDetailsProvider = TsetmcInstrumentDetailsProvider(client)
@@ -70,17 +70,21 @@ class TsetmcAndroidGateway(
     private val requestSequence = AtomicLong(0L)
     private val pendingCancellations = ConcurrentHashMap<Long, () -> Unit>()
 
-    fun search(text: String, callback: (ProviderResult<List<InstrumentSearchResult>>) -> Unit) =
-        submit(callback) { searchProvider.search(InstrumentSearchQuery(text)) }
+    fun search(
+        text: String,
+        callback: (ProviderResult<List<InstrumentSearchResult>>) -> Unit,
+    ) = submit(callback) { searchProvider.search(InstrumentSearchQuery(text)) }
 
-    fun fetchInstrumentDetails(instrumentId: InstrumentId, callback: (ProviderResult<InstrumentDetails>) -> Unit) =
-        submit(callback) { instrumentDetailsProvider.fetchDetails(instrumentId) }
+    fun fetchInstrumentDetails(
+        instrumentId: InstrumentId,
+        callback: (ProviderResult<InstrumentDetails>) -> Unit,
+    ) = submit(callback) { instrumentDetailsProvider.fetchDetails(instrumentId) }
 
     override fun fetchDailyCandles(
         instrumentId: InstrumentId,
         from: Instant,
         until: Instant,
-        callback: (ProviderResult<List<MarketCandle>>) -> Unit
+        callback: (ProviderResult<List<MarketCandle>>) -> Unit,
     ) = submit(callback) {
         candleHistoryProvider.fetchCandles(CandleQuery(instrumentId, CandleInterval.ONE_DAY, from, until))
     }
@@ -91,7 +95,7 @@ class TsetmcAndroidGateway(
         interval: CandleInterval,
         from: Instant,
         until: Instant,
-        callback: (ProviderResult<List<MarketCandle>>) -> Unit
+        callback: (ProviderResult<List<MarketCandle>>) -> Unit,
     ) = submit(callback) {
         intradayCandleHistoryProvider.fetchCandles(CandleQuery(instrumentId, interval, from, until))
     }
@@ -102,7 +106,7 @@ class TsetmcAndroidGateway(
         from: Instant,
         until: Instant,
         intervals: Set<CandleInterval>,
-        callback: (ProviderResult<Map<CandleInterval, List<MarketCandle>>>) -> Unit
+        callback: (ProviderResult<Map<CandleInterval, List<MarketCandle>>>) -> Unit,
     ) = submit(callback, maxAttempts = 1) {
         // This provider already performs a bounded multi-day batch (up to 90s).
         // Replaying the whole batch would multiply its network and time budget.
@@ -111,59 +115,62 @@ class TsetmcAndroidGateway(
 
     override fun fetchMarketWatch(
         query: MarketWatchQuery,
-        callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit
+        callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit,
     ) = submit(callback) { marketWatchProvider.fetchMarketWatch(query) }
 
-    fun fetchSnapshot(instrumentId: InstrumentId, callback: (ProviderResult<MarketSnapshot>) -> Unit) =
-        submit(callback) { snapshotProvider.fetchSnapshot(instrumentId) }
+    fun fetchSnapshot(
+        instrumentId: InstrumentId,
+        callback: (ProviderResult<MarketSnapshot>) -> Unit,
+    ) = submit(callback) { snapshotProvider.fetchSnapshot(instrumentId) }
 
     /** Fetches the validated trading-state assessment from ClosingPriceInfo. */
     fun fetchTradingAssessment(
         instrumentId: InstrumentId,
-        callback: (ProviderResult<InstrumentTradingAssessment>) -> Unit
+        callback: (ProviderResult<InstrumentTradingAssessment>) -> Unit,
     ) = submit(callback) { tradingStatusProvider.fetchTradingAssessment(instrumentId) }
 
     override fun fetchClientTypeHistory(
         instrumentId: InstrumentId,
         fromDate: LocalDate,
         throughDate: LocalDate,
-        callback: (ProviderResult<List<ClientTypeDailyActivity>>) -> Unit
+        callback: (ProviderResult<List<ClientTypeDailyActivity>>) -> Unit,
     ) = submit(callback) {
         clientTypeHistoryProvider.fetchClientTypeHistory(
-            ClientTypeHistoryQuery(instrumentId, fromDate, throughDate)
+            ClientTypeHistoryQuery(instrumentId, fromDate, throughDate),
         )
     }
 
     override fun fetchCurrentClientFlow(
         quote: MarketWatchQuote,
-        callback: (ProviderResult<HunterFlow>) -> Unit
+        callback: (ProviderResult<HunterFlow>) -> Unit,
     ) = submit(callback) {
         when (val result = currentClientTypeProvider.fetchCurrentClientType(quote.instrumentId)) {
             is ProviderResult.Failure -> result
-            is ProviderResult.Success -> try {
-                val snapshot = result.value
-                val price = quote.lastTradePrice ?: quote.closingPrice ?: BigDecimal.ZERO
-                ProviderResult.Success(
-                    HunterFlow(
-                        individualBuyVolume = snapshot.naturalBuyVolume.longValueExact(),
-                        individualSellVolume = snapshot.naturalSellVolume.longValueExact(),
-                        individualBuyCount = snapshot.naturalBuyCount.toIntExact(),
-                        individualSellCount = snapshot.naturalSellCount.toIntExact(),
-                        individualBuyValueRial = snapshot.naturalBuyVolume.multiply(price),
-                        individualSellValueRial = snapshot.naturalSellVolume.multiply(price)
-                    ),
-                    result.receivedAt
-                )
-            } catch (_: ArithmeticException) {
-                ProviderResult.Failure(
-                    ProviderFailure(
-                        ProviderFailureKind.INVALID_PAYLOAD,
-                        "TSETMC client-type snapshot exceeds supported numeric range",
+            is ProviderResult.Success ->
+                try {
+                    val snapshot = result.value
+                    val price = quote.lastTradePrice ?: quote.closingPrice ?: BigDecimal.ZERO
+                    ProviderResult.Success(
+                        HunterFlow(
+                            individualBuyVolume = snapshot.naturalBuyVolume.longValueExact(),
+                            individualSellVolume = snapshot.naturalSellVolume.longValueExact(),
+                            individualBuyCount = snapshot.naturalBuyCount.toIntExact(),
+                            individualSellCount = snapshot.naturalSellCount.toIntExact(),
+                            individualBuyValueRial = snapshot.naturalBuyVolume.multiply(price),
+                            individualSellValueRial = snapshot.naturalSellVolume.multiply(price),
+                        ),
                         result.receivedAt,
-                        false
                     )
-                )
-            }
+                } catch (_: ArithmeticException) {
+                    ProviderResult.Failure(
+                        ProviderFailure(
+                            ProviderFailureKind.INVALID_PAYLOAD,
+                            "TSETMC client-type snapshot exceeds supported numeric range",
+                            result.receivedAt,
+                            false,
+                        ),
+                    )
+                }
         }
     }
 
@@ -180,7 +187,7 @@ class TsetmcAndroidGateway(
     private fun <T> submit(
         callback: (ProviderResult<T>) -> Unit,
         maxAttempts: Int = 3,
-        request: () -> ProviderResult<T>
+        request: () -> ProviderResult<T>,
     ) {
         require(maxAttempts in 1..3)
         val requestId = requestSequence.incrementAndGet()
@@ -196,8 +203,8 @@ class TsetmcAndroidGateway(
                 failed(
                     ProviderFailureKind.UNKNOWN,
                     "TSETMC request was cancelled",
-                    retryable = false
-                )
+                    retryable = false,
+                ),
             )
         }
         pendingCancellations[requestId] = cancel
@@ -223,8 +230,8 @@ class TsetmcAndroidGateway(
                     failed(
                         ProviderFailureKind.UNKNOWN,
                         "TSETMC request could not be scheduled",
-                        retryable = false
-                    )
+                        retryable = false,
+                    ),
                 )
             }
         }
@@ -232,17 +239,18 @@ class TsetmcAndroidGateway(
 
     private fun <T> executeWithRetry(
         maxAttempts: Int,
-        request: () -> ProviderResult<T>
+        request: () -> ProviderResult<T>,
     ): ProviderResult<T> {
         for (attempt in 0 until maxAttempts) {
             if (closed.get() || Thread.currentThread().isInterrupted) {
                 return failed(ProviderFailureKind.UNKNOWN, "TSETMC request was cancelled", false)
             }
-            val result = try {
-                request()
-            } catch (_: Exception) {
-                failed<T>(ProviderFailureKind.UNKNOWN, "TSETMC provider request failed", retryable = false)
-            }
+            val result =
+                try {
+                    request()
+                } catch (_: Exception) {
+                    failed<T>(ProviderFailureKind.UNKNOWN, "TSETMC provider request failed", retryable = false)
+                }
             val failure = result as? ProviderResult.Failure ?: return result
             if (!failure.error.retryable || attempt == maxAttempts - 1) return result
             try {
@@ -258,10 +266,11 @@ class TsetmcAndroidGateway(
     private fun <T> failed(
         kind: ProviderFailureKind,
         message: String,
-        retryable: Boolean
-    ): ProviderResult<T> = ProviderResult.Failure(
-        ProviderFailure(kind, message, Instant.now(), retryable)
-    )
+        retryable: Boolean,
+    ): ProviderResult<T> =
+        ProviderResult.Failure(
+            ProviderFailure(kind, message, Instant.now(), retryable),
+        )
 
     override fun close() {
         if (closed.compareAndSet(false, true)) {
@@ -277,23 +286,25 @@ class TsetmcAndroidGateway(
  * an unbounded number of requests in memory.
  */
 internal object ProviderGatewayExecutors {
-    fun tsetmc(): ExecutorService = ThreadPoolExecutor(
-        TSETMC_THREADS,
-        TSETMC_THREADS,
-        0L,
-        TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue(TSETMC_QUEUE_CAPACITY),
-        ThreadPoolExecutor.AbortPolicy()
-    )
+    fun tsetmc(): ExecutorService =
+        ThreadPoolExecutor(
+            TSETMC_THREADS,
+            TSETMC_THREADS,
+            0L,
+            TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(TSETMC_QUEUE_CAPACITY),
+            ThreadPoolExecutor.AbortPolicy(),
+        )
 
-    fun codal(): ExecutorService = ThreadPoolExecutor(
-        1,
-        1,
-        0L,
-        TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue(CODAL_QUEUE_CAPACITY),
-        ThreadPoolExecutor.AbortPolicy()
-    )
+    fun codal(): ExecutorService =
+        ThreadPoolExecutor(
+            1,
+            1,
+            0L,
+            TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(CODAL_QUEUE_CAPACITY),
+            ThreadPoolExecutor.AbortPolicy(),
+        )
 
     const val TSETMC_THREADS = 8
     const val TSETMC_QUEUE_CAPACITY = 128

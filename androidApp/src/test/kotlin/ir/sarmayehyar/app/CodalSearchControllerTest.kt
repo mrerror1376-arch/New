@@ -7,26 +7,40 @@ import ir.sarmayehyar.data.codal.CodalJalaliDate
 import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
-import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class CodalSearchControllerTest {
     private class FakeGateway : CodalSearchGateway {
         val pending = mutableListOf<Pair<CodalDisclosureSearchQuery, (ProviderResult<CodalDisclosureSearchPage>) -> Unit>>()
-        override fun searchPage(query: CodalDisclosureSearchQuery, callback: (ProviderResult<CodalDisclosureSearchPage>) -> Unit) {
+
+        override fun searchPage(
+            query: CodalDisclosureSearchQuery,
+            callback: (ProviderResult<CodalDisclosureSearchPage>) -> Unit,
+        ) {
             pending += query to callback
         }
     }
 
-    private fun filing(id: Long, symbol: String = "فولاد") = CodalDisclosureSummary(
-        tracingNumber = id, symbol = symbol, title = "گزارش $id",
-        publishedDate = CodalJalaliDate("1405/04/22"), letterTypeCode = 6
+    private fun filing(
+        id: Long,
+        symbol: String = "فولاد",
+    ) = CodalDisclosureSummary(
+        tracingNumber = id,
+        symbol = symbol,
+        title = "گزارش $id",
+        publishedDate = CodalJalaliDate("1405/04/22"),
+        letterTypeCode = 6,
     )
-    private fun page(number: Int, total: Int, vararg rows: CodalDisclosureSummary) =
-        CodalDisclosureSearchPage(total, number, rows.toList())
+
+    private fun page(
+        number: Int,
+        total: Int,
+        vararg rows: CodalDisclosureSummary,
+    ) = CodalDisclosureSearchPage(total, number, rows.toList())
 
     @Test fun newerSearchCannotBeOverwrittenByOlderResponse() {
         val gateway = FakeGateway()
@@ -140,9 +154,11 @@ class CodalSearchControllerTest {
         controller.search("فولاد")
         gateway.pending[0].second(ProviderResult.Success(page(1, 41, filing(1)), Instant.EPOCH))
         controller.loadNextPage()
-        gateway.pending[1].second(ProviderResult.Failure(
-            ProviderFailure(ProviderFailureKind.NETWORK, "شبکه قطع شد", Instant.EPOCH, true)
-        ))
+        gateway.pending[1].second(
+            ProviderResult.Failure(
+                ProviderFailure(ProviderFailureKind.NETWORK, "شبکه قطع شد", Instant.EPOCH, true),
+            ),
+        )
         assertEquals(1, state.rows.size)
         assertEquals(1, state.page)
         assertFalse(state.loadingMore)
@@ -179,14 +195,15 @@ class CodalSearchControllerTest {
     }
 
     @Test fun synchronousGatewayFailureEndsLoadingAndCanBeRetried() {
-        val gateway = object : CodalSearchGateway {
-            override fun searchPage(
-                query: CodalDisclosureSearchQuery,
-                callback: (ProviderResult<CodalDisclosureSearchPage>) -> Unit
-            ) {
-                throw IllegalStateException("transport unavailable")
+        val gateway =
+            object : CodalSearchGateway {
+                override fun searchPage(
+                    query: CodalDisclosureSearchQuery,
+                    callback: (ProviderResult<CodalDisclosureSearchPage>) -> Unit,
+                ) {
+                    throw IllegalStateException("transport unavailable")
+                }
             }
-        }
         var state = CodalSearchUiState()
         CodalSearchController(gateway) { state = it }.search("فولاد")
         assertFalse(state.loading)
@@ -217,7 +234,7 @@ class CodalSearchControllerTest {
             controller.loadNextPage()
             assertEquals(requestedPage, gateway.pending.last().first.page)
             gateway.pending.last().second(
-                ProviderResult.Success(page(requestedPage, 1000, filing(1)), Instant.EPOCH)
+                ProviderResult.Success(page(requestedPage, 1000, filing(1)), Instant.EPOCH),
             )
         }
         assertFalse(state.hasNextPage)

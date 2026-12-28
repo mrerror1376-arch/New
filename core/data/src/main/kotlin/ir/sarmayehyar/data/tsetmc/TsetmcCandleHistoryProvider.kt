@@ -6,7 +6,6 @@ import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
-import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.MarketCandle
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -23,9 +22,8 @@ class TsetmcCandleHistoryProvider(
     private val client: TsetmcRawClient,
     private val parser: TsetmcDailyCandlesParser = TsetmcDailyCandlesParser(),
     private val historyLimit: Int = 0,
-    private val clock: () -> Instant = Instant::now
+    private val clock: () -> Instant = Instant::now,
 ) : CandleHistoryProvider {
-
     init {
         require(historyLimit >= 0) { "History limit must not be negative" }
     }
@@ -37,7 +35,7 @@ class TsetmcCandleHistoryProvider(
                 ProviderFailureKind.INVALID_PAYLOAD,
                 "Candle query end must be after its start",
                 requestedAt,
-                retryable = false
+                retryable = false,
             )
         }
         if (query.interval != CandleInterval.ONE_DAY) {
@@ -45,49 +43,53 @@ class TsetmcCandleHistoryProvider(
                 ProviderFailureKind.INVALID_PAYLOAD,
                 "TSETMC adapter currently supports daily candles only",
                 requestedAt,
-                retryable = false
+                retryable = false,
             )
         }
 
-        val insCode = try {
-            TsetmcInsCode(query.instrumentId.value)
-        } catch (error: IllegalArgumentException) {
-            return failure(
-                ProviderFailureKind.INVALID_PAYLOAD,
-                "Instrument ID is not a valid TSETMC InsCode",
-                requestedAt,
-                retryable = false
-            )
-        }
+        val insCode =
+            try {
+                TsetmcInsCode(query.instrumentId.value)
+            } catch (error: IllegalArgumentException) {
+                return failure(
+                    ProviderFailureKind.INVALID_PAYLOAD,
+                    "Instrument ID is not a valid TSETMC InsCode",
+                    requestedAt,
+                    retryable = false,
+                )
+            }
 
         // Request only enough recent daily bars to cover the caller's calendar window
         // plus boundary sessions, instead of downloading the instrument's full history.
-        val requiredCount = (ChronoUnit.DAYS.between(query.from, query.until).coerceAtLeast(1L) + 2L)
-            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val requiredCount =
+            (ChronoUnit.DAYS.between(query.from, query.until).coerceAtLeast(1L) + 2L)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (historyLimit > 0 && historyLimit < requiredCount) {
             return failure(
                 ProviderFailureKind.INVALID_PAYLOAD,
                 "Configured history limit ($historyLimit) cannot cover the requested window (requires $requiredCount rows)",
                 requestedAt,
-                retryable = false
+                retryable = false,
             )
         }
         val requestCount = if (historyLimit > 0) historyLimit else requiredCount
 
         return when (val response = client.get(TsetmcEndpoints.dailyClosingPrices(insCode, requestCount))) {
             is ProviderResult.Failure -> response
-            is ProviderResult.Success -> when (
-                val parsed = parser.parse(response.value, insCode, response.receivedAt)
-            ) {
-                is ProviderResult.Failure -> parsed
-                is ProviderResult.Success -> ProviderResult.Success(
-                    parsed.value.filter { candle ->
-                        candle.openTime.isBefore(query.until) &&
-                            candle.closeTime.isAfter(query.from)
-                    },
-                    response.receivedAt
-                )
-            }
+            is ProviderResult.Success ->
+                when (
+                    val parsed = parser.parse(response.value, insCode, response.receivedAt)
+                ) {
+                    is ProviderResult.Failure -> parsed
+                    is ProviderResult.Success ->
+                        ProviderResult.Success(
+                            parsed.value.filter { candle ->
+                                candle.openTime.isBefore(query.until) &&
+                                    candle.closeTime.isAfter(query.from)
+                            },
+                            response.receivedAt,
+                        )
+                }
         }
     }
 
@@ -95,13 +97,14 @@ class TsetmcCandleHistoryProvider(
         kind: ProviderFailureKind,
         message: String,
         at: Instant,
-        retryable: Boolean
-    ): ProviderResult.Failure = ProviderResult.Failure(
-        ProviderFailure(
-            kind = kind,
-            message = message,
-            occurredAt = at,
-            retryable = retryable
+        retryable: Boolean,
+    ): ProviderResult.Failure =
+        ProviderResult.Failure(
+            ProviderFailure(
+                kind = kind,
+                message = message,
+                occurredAt = at,
+                retryable = retryable,
+            ),
         )
-    )
 }

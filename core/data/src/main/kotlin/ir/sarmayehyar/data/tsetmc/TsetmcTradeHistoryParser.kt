@@ -28,65 +28,75 @@ import java.time.format.DateTimeFormatter
  * malformed, because silently retaining cancelled trades would corrupt candles.
  */
 class TsetmcTradeHistoryParser(
-    private val json: Json = Json { isLenient = false; ignoreUnknownKeys = true },
-    private val marketZone: ZoneId = ZoneId.of("Asia/Tehran")
+    private val json: Json =
+        Json {
+            isLenient = false
+            ignoreUnknownKeys = true
+        },
+    private val marketZone: ZoneId = ZoneId.of("Asia/Tehran"),
 ) {
     data class Trade(
         val time: Instant,
         val price: BigDecimal,
-        val volume: Long
+        val volume: Long,
     )
 
     fun parse(
         payload: String,
         expectedInsCode: TsetmcInsCode,
         tradingDate: LocalDate,
-        receivedAt: Instant
-    ): ProviderResult<List<Trade>> = try {
-        val root = json.parseToJsonElement(payload) as? JsonObject
-            ?: return invalid(receivedAt, "TSETMC trade-history root is not an object")
-        val rows = root["tradeHistory"] as? JsonArray
-            ?: return invalid(receivedAt, "TSETMC response has no tradeHistory array")
+        receivedAt: Instant,
+    ): ProviderResult<List<Trade>> =
+        try {
+            val root =
+                json.parseToJsonElement(payload) as? JsonObject
+                    ?: return invalid(receivedAt, "TSETMC trade-history root is not an object")
+            val rows =
+                root["tradeHistory"] as? JsonArray
+                    ?: return invalid(receivedAt, "TSETMC response has no tradeHistory array")
 
-        val trades = rows.mapIndexedNotNull { index, element ->
-            val row = element as? JsonObject
-                ?: throw IllegalArgumentException("Trade row $index is not an object")
-            row.optionalPrimitive("insCode")?.let { rawCode ->
-                require(parseTsetmcInsCode(rawCode) == expectedInsCode) {
-                    "Trade row belongs to another instrument"
-                }
+            val trades =
+                rows.mapIndexedNotNull { index, element ->
+                    val row =
+                        element as? JsonObject
+                            ?: throw IllegalArgumentException("Trade row $index is not an object")
+                    row.optionalPrimitive("insCode")?.let { rawCode ->
+                        require(parseTsetmcInsCode(rawCode) == expectedInsCode) {
+                            "Trade row belongs to another instrument"
+                        }
+                    }
+                    val cancelled = row.requiredBoolean("canceled")
+                    if (cancelled) return@mapIndexedNotNull null
+
+                    val time = parseTradeTime(row.requiredLong("hEven"), tradingDate)
+                    val price = row.requiredDecimal("pTran")
+                    val volume = row.requiredLong("qTitTran")
+                    require(price.signum() > 0) { "Trade price must be positive" }
+                    require(volume > 0) { "Trade volume must be positive" }
+                    Trade(time, price, volume)
+                }.sortedBy { it.time }
+
+            require(trades.all { !it.time.isAfter(receivedAt.plus(Duration.ofMinutes(5))) }) {
+                "Trade history contains a future timestamp"
             }
-            val cancelled = row.requiredBoolean("canceled")
-            if (cancelled) return@mapIndexedNotNull null
-
-            val time = parseTradeTime(row.requiredLong("hEven"), tradingDate)
-            val price = row.requiredDecimal("pTran")
-            val volume = row.requiredLong("qTitTran")
-            require(price.signum() > 0) { "Trade price must be positive" }
-            require(volume > 0) { "Trade volume must be positive" }
-            Trade(time, price, volume)
-        }.sortedBy { it.time }
-
-        require(trades.all { !it.time.isAfter(receivedAt.plus(Duration.ofMinutes(5))) }) {
-            "Trade history contains a future timestamp"
+            ProviderResult.Success(trades, receivedAt)
+        } catch (_: Exception) {
+            invalid(receivedAt, "Malformed TSETMC detailed trade-history payload")
         }
-        ProviderResult.Success(trades, receivedAt)
-    } catch (_: Exception) {
-        invalid(receivedAt, "Malformed TSETMC detailed trade-history payload")
-    }
 
     /** Aggregate real trades into fixed local-session buckets without synthetic bars. */
     fun toCandles(
         trades: List<Trade>,
         instrumentId: InstrumentId,
-        interval: CandleInterval
+        interval: CandleInterval,
     ): List<MarketCandle> {
-        val minutes = when (interval) {
-            CandleInterval.FIVE_MINUTES -> 5L
-            CandleInterval.ONE_HOUR -> 60L
-            CandleInterval.THREE_HOURS -> 180L
-            else -> throw IllegalArgumentException("Unsupported intraday candle interval: $interval")
-        }
+        val minutes =
+            when (interval) {
+                CandleInterval.FIVE_MINUTES -> 5L
+                CandleInterval.ONE_HOUR -> 60L
+                CandleInterval.THREE_HOURS -> 180L
+                else -> throw IllegalArgumentException("Unsupported intraday candle interval: $interval")
+            }
         val bucketMillis = Duration.ofMinutes(minutes).toMillis()
         return trades.groupBy { trade ->
             val local = trade.time.atZone(marketZone)
@@ -106,12 +116,15 @@ class TsetmcTradeHistoryParser(
                 low = prices.minOrNull()!!,
                 close = prices.last(),
                 volume = ordered.fold(0L) { total, trade -> Math.addExact(total, trade.volume) },
-                source = "TSETMC_TRADE_HISTORY"
+                source = "TSETMC_TRADE_HISTORY",
             )
         }
     }
 
-    private fun parseTradeTime(raw: Long, date: LocalDate): Instant {
+    private fun parseTradeTime(
+        raw: Long,
+        date: LocalDate,
+    ): Instant {
         require(raw in 0..235959) { "Invalid TSETMC trade time" }
         val text = raw.toString().padStart(6, '0')
         val time = LocalTime.parse(text, DateTimeFormatter.ofPattern("HHmmss"))
@@ -126,8 +139,9 @@ class TsetmcTradeHistoryParser(
     }
 
     private fun JsonObject.requiredBoolean(key: String): Boolean {
-        val value = this[key] as? JsonPrimitive
-            ?: throw IllegalArgumentException("Missing boolean field: $key")
+        val value =
+            this[key] as? JsonPrimitive
+                ?: throw IllegalArgumentException("Missing boolean field: $key")
         require(value.isString.not()) { "Boolean field must not be a string: $key" }
         return value.boolean
     }
@@ -141,20 +155,24 @@ class TsetmcTradeHistoryParser(
             ?: throw IllegalArgumentException("Missing or invalid decimal field: $key")
 
     private fun JsonObject.requiredNumberText(key: String): String {
-        val value = this[key] as? JsonPrimitive
-            ?: throw IllegalArgumentException("Missing or invalid numeric field: $key")
+        val value =
+            this[key] as? JsonPrimitive
+                ?: throw IllegalArgumentException("Missing or invalid numeric field: $key")
         require(!value.isString) { "Numeric field must be a JSON number: $key" }
         return value.contentOrNull
             ?: throw IllegalArgumentException("Invalid numeric field: $key")
     }
 
-    private fun invalid(at: Instant, message: String): ProviderResult.Failure =
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ): ProviderResult.Failure =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
                 occurredAt = at,
-                retryable = false
-            )
+                retryable = false,
+            ),
         )
 }

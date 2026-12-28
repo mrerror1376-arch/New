@@ -25,14 +25,23 @@ import java.time.LocalDate
  * because the upstream response uses the other field naming convention.
  */
 class TsetmcMarketWatchParser(
-    private val json: Json = Json { isLenient = false; ignoreUnknownKeys = true }
+    private val json: Json =
+        Json {
+            isLenient = false
+            ignoreUnknownKeys = true
+        },
 ) {
-    fun parse(payload: String, receivedAt: Instant): ProviderResult<List<MarketWatchQuote>> {
+    fun parse(
+        payload: String,
+        receivedAt: Instant,
+    ): ProviderResult<List<MarketWatchQuote>> {
         return try {
-            val root = json.parseToJsonElement(payload) as? JsonObject
-                ?: return invalid(receivedAt, "Market-watch response root is not an object")
-            val rows = (root["marketwatch"] ?: root["MarketWatch"] ?: root["marketWatch"]) as? JsonArray
-                ?: return invalid(receivedAt, "Market-watch response has no marketwatch array")
+            val root =
+                json.parseToJsonElement(payload) as? JsonObject
+                    ?: return invalid(receivedAt, "Market-watch response root is not an object")
+            val rows =
+                (root["marketwatch"] ?: root["MarketWatch"] ?: root["marketWatch"]) as? JsonArray
+                    ?: return invalid(receivedAt, "Market-watch response has no marketwatch array")
 
             val quotes = ArrayList<MarketWatchQuote>(rows.size)
             val seen = HashSet<String>()
@@ -50,27 +59,31 @@ class TsetmcMarketWatchParser(
             if (rows.isNotEmpty() && quotes.isEmpty()) {
                 return invalid(
                     receivedAt,
-                    "TSETMC market-watch contained no usable instrument rows (rejected=$rejectedRows)"
+                    "TSETMC market-watch contained no usable instrument rows (rejected=$rejectedRows)",
                 )
             }
             ProviderResult.Success(quotes, receivedAt)
         } catch (error: Exception) {
             invalid(
                 receivedAt,
-                "Malformed TSETMC market-watch envelope: ${error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName}"
+                "Malformed TSETMC market-watch envelope: ${error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName}",
             )
         }
     }
 
-    private fun parseRow(row: JsonObject, receivedAt: Instant): MarketWatchQuote? {
+    private fun parseRow(
+        row: JsonObject,
+        receivedAt: Instant,
+    ): MarketWatchQuote? {
         return try {
             val rawCode = row.requiredText("insCode", "InsCode")
             val instrumentId = InstrumentId(parseTsetmcInsCode(rawCode).value)
             // Accuracy accepts any available display-name field; some TSETMC
             // variants omit lva/lvc but still provide lVal30.
             val symbol = row.requiredText("lva", "lVal18AFC", "LVal18AFC", "lVal30", "LVal30").trim()
-            val fullName = row.optionalText("lvc", "lVal30", "LVal30")
-                ?.trim()?.takeIf { it.isNotBlank() } ?: symbol
+            val fullName =
+                row.optionalText("lvc", "lVal30", "LVal30")
+                    ?.trim()?.takeIf { it.isNotBlank() } ?: symbol
             if (symbol.isBlank()) return null
 
             var minimum = row.optionalNonNegativeDecimal("pmn", "priceMin", "pMin")
@@ -97,7 +110,7 @@ class TsetmcMarketWatchParser(
                 baseVolume = row.optionalLong("bv", "baseVolume")?.takeIf { it >= 0L },
                 eventDate = row.optionalEventDate("dEven", "DEven"),
                 eventTime = row.optionalEventTime("hEven", "HEven"),
-                receivedAt = receivedAt
+                receivedAt = receivedAt,
             )
         } catch (_: Exception) {
             // Invalid identity/required fields reject this row only.
@@ -105,8 +118,7 @@ class TsetmcMarketWatchParser(
         }
     }
 
-    private fun JsonObject.firstValue(vararg keys: String) =
-        keys.firstNotNullOfOrNull { key -> this[key]?.takeUnless { it == JsonNull } }
+    private fun JsonObject.firstValue(vararg keys: String) = keys.firstNotNullOfOrNull { key -> this[key]?.takeUnless { it == JsonNull } }
 
     private fun JsonObject.requiredText(vararg keys: String): String =
         optionalText(*keys)?.takeIf { it.isNotBlank() }
@@ -151,13 +163,16 @@ class TsetmcMarketWatchParser(
         return value.toInt().takeIf { hour <= 23 && minute <= 59 && second <= 59 }
     }
 
-    private fun invalid(at: Instant, message: String): ProviderResult.Failure =
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ): ProviderResult.Failure =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
                 occurredAt = at,
-                retryable = false
-            )
+                retryable = false,
+            ),
         )
 }

@@ -11,45 +11,50 @@ import kotlin.test.assertNull
 class CodalStatementSheetParserTest {
     private val parser = CodalStatementSheetParser()
 
-    private fun html(sheet: String = """
-        {"sheets":[
-          {"tables":[{"cells":[
-            {"rowSequence":0,
-              "columnSequence":0,
-              "value":"جمع کل دارایی‌ها"},
-            {"rowSequence":0,
-              "columnSequence":1,
-              "value":"۱٬۲۳۴٬۵۶۷"},
-            {"rowSequence":1,
-              "columnSequence":0,
-              "value":"سود (زیان) خالص دوره"},
-            {"rowSequence":1,
-              "columnSequence":1,
-              "value":"(۲۵۰٬۰۰۰)"}
-          ]}]},
-          {"tables":[{"cells":[
-            {"rowSequence":0,
-              "columnSequence":0,
-              "value":"سود خالص"},
-            {"rowSequence":0,
-              "columnSequence":1,
-              "value":"۹۹۹"}
-          ]}]}
-        ]}
-    """.trimIndent()) = "<html><script>var datasource = $sheet;</script></html>"
+    private fun html(
+        sheet: String =
+            """
+            {"sheets":[
+              {"tables":[{"cells":[
+                {"rowSequence":0,
+                  "columnSequence":0,
+                  "value":"جمع کل دارایی‌ها"},
+                {"rowSequence":0,
+                  "columnSequence":1,
+                  "value":"۱٬۲۳۴٬۵۶۷"},
+                {"rowSequence":1,
+                  "columnSequence":0,
+                  "value":"سود (زیان) خالص دوره"},
+                {"rowSequence":1,
+                  "columnSequence":1,
+                  "value":"(۲۵۰٬۰۰۰)"}
+              ]}]},
+              {"tables":[{"cells":[
+                {"rowSequence":0,
+                  "columnSequence":0,
+                  "value":"سود خالص"},
+                {"rowSequence":0,
+                  "columnSequence":1,
+                  "value":"۹۹۹"}
+              ]}]}
+            ]}
+            """.trimIndent(),
+    ) = "<html><script>var datasource = $sheet;</script></html>"
 
     @Test fun parsesSheetCellsAndPersianFinancialNumbers() {
-        val result = assertIs<ProviderResult.Success<CodalStatementSheet>>(
-            parser.parse(html(), 0, Instant.EPOCH)
-        )
+        val result =
+            assertIs<ProviderResult.Success<CodalStatementSheet>>(
+                parser.parse(html(), 0, Instant.EPOCH),
+            )
         assertEquals(BigDecimal("1234567"), result.value.findNumericValue(Regex("^جمع کل دارایی‌ها$")))
         assertEquals(BigDecimal("-250000"), result.value.findNumericValue(Regex("^سود \\(زیان\\) خالص دوره$")))
     }
 
     @Test fun selectsRequestedSheetIndex() {
-        val result = assertIs<ProviderResult.Success<CodalStatementSheet>>(
-            parser.parse(html(), 1, Instant.EPOCH)
-        )
+        val result =
+            assertIs<ProviderResult.Success<CodalStatementSheet>>(
+                parser.parse(html(), 1, Instant.EPOCH),
+            )
         assertEquals(BigDecimal("999"), result.value.findNumericValue(Regex("^سود خالص$")))
     }
 
@@ -77,7 +82,6 @@ class CodalStatementSheetParserTest {
         assertNull(result.value.findNumericValue(Regex("^سود خالص$")))
     }
 
-
     @Test fun extractsAllComparativeNumericColumnsInSourceOrder() {
         val source = """{"sheets":[{"tables":[{"cells":[
           {"rowSequence":0,
@@ -99,7 +103,7 @@ class CodalStatementSheetParserTest {
         val result = assertIs<ProviderResult.Success<CodalStatementSheet>>(parser.parse(html(source), 0))
         assertEquals(
             listOf(BigDecimal("1200"), BigDecimal("950"), BigDecimal("-300")),
-            result.value.findNumericValues(Regex("^سود خالص$"))
+            result.value.findNumericValues(Regex("^سود خالص$")),
         )
         assertEquals(BigDecimal("1200"), result.value.findNumericValue(Regex("^سود خالص$")))
     }
@@ -107,7 +111,7 @@ class CodalStatementSheetParserTest {
     @Test fun addsOrReplacesSheetIdOnValidatedReportUrl() {
         assertEquals(
             "https://www.codal.ir/Reports/Decision.aspx?LetterSerial=abc&sheetId=1",
-            CodalDocumentUrl.sheet("https://www.codal.ir/Reports/Decision.aspx?LetterSerial=abc&sheetId=0", 1)
+            CodalDocumentUrl.sheet("https://www.codal.ir/Reports/Decision.aspx?LetterSerial=abc&sheetId=0", 1),
         )
         assertNull(CodalDocumentUrl.sheet("https://example.com/report", 0))
         assertNull(CodalDocumentUrl.sheet("https://www.codal.ir/report", 1001))

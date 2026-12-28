@@ -4,8 +4,8 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class TradingDayTest {
     private val date = LocalDate.parse("2026-12-22")
@@ -14,29 +14,32 @@ class TradingDayTest {
 
     @Test
     fun `accepts a trading day with ordered sessions`() {
-        val day = TradingDay(
-            market = "TSE",
-            date = date,
-            isTradingDay = true,
-            sessions = listOf(
-                TradingSession(open, close),
-                TradingSession(close.plusSeconds(1800), close.plusSeconds(3600))
-            ),
-            source = "calendar-fixture"
-        )
+        val day =
+            TradingDay(
+                market = "TSE",
+                date = date,
+                isTradingDay = true,
+                sessions =
+                    listOf(
+                        TradingSession(open, close),
+                        TradingSession(close.plusSeconds(1800), close.plusSeconds(3600)),
+                    ),
+                source = "calendar-fixture",
+            )
         assertEquals(2, day.sessions.size)
     }
 
     @Test
     fun `accepts a closed day only with an explicit reason`() {
-        val day = TradingDay(
-            market = "TSE",
-            date = date,
-            isTradingDay = false,
-            sessions = emptyList(),
-            reason = "Official holiday",
-            source = "calendar-fixture"
-        )
+        val day =
+            TradingDay(
+                market = "TSE",
+                date = date,
+                isTradingDay = false,
+                sessions = emptyList(),
+                reason = "Official holiday",
+                source = "calendar-fixture",
+            )
         assertNull(day.sessionAt(open))
     }
 
@@ -58,12 +61,14 @@ class TradingDayTest {
     fun `rejects overlapping or unordered sessions`() {
         assertFailsWith<IllegalArgumentException> {
             TradingDay(
-                "TSE", date, true,
+                "TSE",
+                date,
+                true,
                 listOf(
                     TradingSession(open, close),
-                    TradingSession(close.minusSeconds(1), close.plusSeconds(100))
+                    TradingSession(close.minusSeconds(1), close.plusSeconds(100)),
                 ),
-                source = "fixture"
+                source = "fixture",
             )
         }
     }

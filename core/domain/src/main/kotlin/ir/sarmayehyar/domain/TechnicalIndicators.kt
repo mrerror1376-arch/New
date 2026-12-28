@@ -5,17 +5,24 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 data class MacdSnapshot(val line: Double, val signal: Double, val histogram: Double)
+
 data class BollingerBands(val middle: Double, val upper: Double, val lower: Double)
 
 /** Pure deterministic indicators. Inputs are ordered oldest to newest. */
 object TechnicalIndicators {
-    fun ema(values: List<Double>, period: Int): Double? {
+    fun ema(
+        values: List<Double>,
+        period: Int,
+    ): Double? {
         if (period <= 0 || values.size < period || !validPrices(values)) return null
         return emaSeries(values, period).lastOrNull()
     }
 
     /** Wilder RSI. A flat window returns 50; one-sided movement returns 0 or 100. */
-    fun rsi(closes: List<Double>, period: Int = 14): Double? {
+    fun rsi(
+        closes: List<Double>,
+        period: Int = 14,
+    ): Double? {
         if (period <= 0 || closes.size < period + 1 || !validPrices(closes)) return null
         var averageGain = 0.0
         var averageLoss = 0.0
@@ -41,23 +48,30 @@ object TechnicalIndicators {
     }
 
     /** On-balance volume, anchored at zero for the supplied history. */
-    fun onBalanceVolume(closes: List<Double>, volumes: List<Double>): Double? {
+    fun onBalanceVolume(
+        closes: List<Double>,
+        volumes: List<Double>,
+    ): Double? {
         if (closes.size < 2 || closes.size != volumes.size) return null
         if (!validPrices(closes) || volumes.any { !it.isFinite() || it < 0.0 }) return null
         var result = 0.0
         for (index in 1 until closes.size) {
-            result += when {
-                closes[index] > closes[index - 1] -> volumes[index]
-                closes[index] < closes[index - 1] -> -volumes[index]
-                else -> 0.0
-            }
+            result +=
+                when {
+                    closes[index] > closes[index - 1] -> volumes[index]
+                    closes[index] < closes[index - 1] -> -volumes[index]
+                    else -> 0.0
+                }
             if (!result.isFinite()) return null
         }
         return result
     }
 
     /** Volume-weighted typical price over the most recent candle window. */
-    fun vwap(candles: List<MarketCandle>, period: Int = 20): Double? {
+    fun vwap(
+        candles: List<MarketCandle>,
+        period: Int = 20,
+    ): Double? {
         if (period <= 0 || candles.size < period) return null
         val window = candles.takeLast(period)
         val instrument = window.first().instrumentId
@@ -65,7 +79,10 @@ object TechnicalIndicators {
         if (window.any { it.instrumentId != instrument || it.interval != interval }) return null
         if (window.zipWithNext().any { (a, b) ->
                 !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
-            }) return null
+            }
+        ) {
+            return null
+        }
         var weightedPrice = 0.0
         var totalVolume = 0.0
         for (candle in window) {
@@ -75,7 +92,10 @@ object TechnicalIndicators {
             val volume = candle.volume.toDouble()
             if (listOf(high, low, close, volume).any { !it.isFinite() } ||
                 high <= 0.0 || low <= 0.0 || close <= 0.0 || volume < 0.0 ||
-                high < low || close !in low..high) return null
+                high < low || close !in low..high
+            ) {
+                return null
+            }
             val typicalPrice = (high + low + close) / 3.0
             weightedPrice += typicalPrice * volume
             totalVolume += volume
@@ -86,16 +106,22 @@ object TechnicalIndicators {
         return result.takeIf { it.isFinite() && it > 0.0 }
     }
 
-    fun macd(closes: List<Double>, fastPeriod: Int = 12, slowPeriod: Int = 26, signalPeriod: Int = 9): MacdSnapshot? {
+    fun macd(
+        closes: List<Double>,
+        fastPeriod: Int = 12,
+        slowPeriod: Int = 26,
+        signalPeriod: Int = 9,
+    ): MacdSnapshot? {
         if (fastPeriod <= 0 || slowPeriod <= fastPeriod || signalPeriod <= 0) return null
         if (closes.size < slowPeriod + signalPeriod - 1 || !validPrices(closes)) return null
         val fast = emaSeries(closes, fastPeriod)
         val slow = emaSeries(closes, slowPeriod)
-        val line = closes.indices.mapNotNull { i ->
-            val f = fast.getOrNull(i)
-            val s = slow.getOrNull(i)
-            if (f == null || s == null) null else f - s
-        }
+        val line =
+            closes.indices.mapNotNull { i ->
+                val f = fast.getOrNull(i)
+                val s = slow.getOrNull(i)
+                if (f == null || s == null) null else f - s
+            }
         if (line.size < signalPeriod) return null
         val signal = emaSeries(line, signalPeriod).lastOrNull() ?: return null
         val macdLine = line.last()
@@ -104,7 +130,11 @@ object TechnicalIndicators {
         return MacdSnapshot(macdLine, signal, histogram)
     }
 
-    fun bollingerBands(closes: List<Double>, period: Int = 20, standardDeviations: Double = 2.0): BollingerBands? {
+    fun bollingerBands(
+        closes: List<Double>,
+        period: Int = 20,
+        standardDeviations: Double = 2.0,
+    ): BollingerBands? {
         if (period <= 0 || closes.size < period || !validPrices(closes)) return null
         if (!standardDeviations.isFinite() || standardDeviations < 0.0) return null
         val window = closes.takeLast(period)
@@ -118,13 +148,19 @@ object TechnicalIndicators {
     }
 
     /** Wilder ATR; requires period + 1 candles for the first true range. */
-    fun averageTrueRange(candles: List<MarketCandle>, period: Int = 14): Double? {
+    fun averageTrueRange(
+        candles: List<MarketCandle>,
+        period: Int = 14,
+    ): Double? {
         if (period <= 0 || candles.size < period + 1) return null
         val first = candles.first()
         if (candles.any { it.instrumentId != first.instrumentId || it.interval != first.interval }) return null
         if (candles.zipWithNext().any { (a, b) ->
                 !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
-            }) return null
+            }
+        ) {
+            return null
+        }
         val ranges = ArrayList<Double>(candles.size - 1)
         for (i in 1 until candles.size) {
             val current = candles[i]
@@ -148,7 +184,10 @@ object TechnicalIndicators {
         return atr
     }
 
-    private fun emaSeries(values: List<Double>, period: Int): List<Double?> {
+    private fun emaSeries(
+        values: List<Double>,
+        period: Int,
+    ): List<Double?> {
         if (period <= 0 || values.size < period) return emptyList()
         val result = MutableList<Double?>(values.size) { null }
         // Incremental mean avoids overflowing the SMA seed when finite prices are large.

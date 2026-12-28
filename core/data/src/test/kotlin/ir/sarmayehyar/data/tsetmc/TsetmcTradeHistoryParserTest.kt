@@ -9,8 +9,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class TsetmcTradeHistoryParserTest {
     private val parser = TsetmcTradeHistoryParser()
@@ -26,9 +26,10 @@ class TsetmcTradeHistoryParserTest {
             {"hEven":90100,"pTran":110,"qTitTran":20,"canceled":true},
             {"hEven":90200,"pTran":105,"qTitTran":5,"canceled":false}
         ]}"""
-        val result = assertIs<ProviderResult.Success<List<TsetmcTradeHistoryParser.Trade>>>(
-            parser.parse(payload, code, date, receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Success<List<TsetmcTradeHistoryParser.Trade>>>(
+                parser.parse(payload, code, date, receivedAt),
+            )
         assertEquals(2, result.value.size)
         assertEquals(BigDecimal("100"), result.value.first().price)
         assertEquals(BigDecimal("105"), result.value.last().price)
@@ -64,9 +65,10 @@ class TsetmcTradeHistoryParserTest {
             {"hEven":90400,"pTran":98,"qTitTran":3,"canceled":false},
             {"hEven":91000,"pTran":105,"qTitTran":4,"canceled":false}
         ]}"""
-        val trades = assertIs<ProviderResult.Success<List<TsetmcTradeHistoryParser.Trade>>>(
-            parser.parse(payload, code, date, receivedAt)
-        ).value
+        val trades =
+            assertIs<ProviderResult.Success<List<TsetmcTradeHistoryParser.Trade>>>(
+                parser.parse(payload, code, date, receivedAt),
+            ).value
         val candles = parser.toCandles(trades, instrument, CandleInterval.FIVE_MINUTES)
         assertEquals(2, candles.size)
         assertEquals(BigDecimal("100"), candles[0].open)
@@ -79,11 +81,12 @@ class TsetmcTradeHistoryParserTest {
 
     @Test
     fun `supports independent hourly and three hour buckets`() {
-        val trades = listOf(
-            trade("2026-12-23T09:05:00+03:30", "100", 1),
-            trade("2026-12-23T10:05:00+03:30", "101", 2),
-            trade("2026-12-23T12:05:00+03:30", "102", 3)
-        )
+        val trades =
+            listOf(
+                trade("2026-12-23T09:05:00+03:30", "100", 1),
+                trade("2026-12-23T10:05:00+03:30", "101", 2),
+                trade("2026-12-23T12:05:00+03:30", "102", 3),
+            )
         val hourly = parser.toCandles(trades, instrument, CandleInterval.ONE_HOUR)
         val threeHourly = parser.toCandles(trades, instrument, CandleInterval.THREE_HOURS)
         assertEquals(3, hourly.size)
@@ -94,10 +97,11 @@ class TsetmcTradeHistoryParserTest {
 
     @Test
     fun `rejects candle volume aggregation that overflows Long`() {
-        val trades = listOf(
-            trade("2026-12-23T09:05:00+03:30", "100", Long.MAX_VALUE),
-            trade("2026-12-23T09:06:00+03:30", "101", 1)
-        )
+        val trades =
+            listOf(
+                trade("2026-12-23T09:05:00+03:30", "100", Long.MAX_VALUE),
+                trade("2026-12-23T09:06:00+03:30", "101", 1),
+            )
         assertFailsWith<ArithmeticException> {
             parser.toCandles(trades, instrument, CandleInterval.FIVE_MINUTES)
         }
@@ -110,10 +114,13 @@ class TsetmcTradeHistoryParserTest {
         }
     }
 
-    private fun trade(time: String, price: String, volume: Long) =
-        TsetmcTradeHistoryParser.Trade(
-            Instant.parse(time).atZone(ZoneId.of("Asia/Tehran")).toInstant(),
-            BigDecimal(price),
-            volume
-        )
+    private fun trade(
+        time: String,
+        price: String,
+        volume: Long,
+    ) = TsetmcTradeHistoryParser.Trade(
+        Instant.parse(time).atZone(ZoneId.of("Asia/Tehran")).toInstant(),
+        BigDecimal(price),
+        volume,
+    )
 }

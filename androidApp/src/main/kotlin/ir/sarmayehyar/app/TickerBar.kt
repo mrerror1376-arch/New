@@ -34,48 +34,58 @@ private data class Tick(val title: String, val value: Double? = null, val percen
 
 private val emptyTicks = listOf("دلار", "طلای ۱۸ عیار", "سکه امامی", "انس جهانی", "شاخص کل").map { Tick(it) }
 
-private fun getJson(address: String): JSONObject? = runCatching {
-    val connection = URL(address).openConnection() as HttpURLConnection
-    try {
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 10_000
-        connection.setRequestProperty("User-Agent", "Mozilla/5.0")
-        JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-    } finally {
-        connection.disconnect()
-    }
-}.getOrNull()
+private fun getJson(address: String): JSONObject? =
+    runCatching {
+        val connection = URL(address).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0")
+            JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrNull()
 
 private fun loadTicks(): List<Tick> {
-    val current = getJson("https://call1.tgju.org/ajax.json?t=${System.currentTimeMillis()}")
-        ?.optJSONObject("current")
+    val current =
+        getJson("https://call1.tgju.org/ajax.json?t=${System.currentTimeMillis()}")
+            ?.optJSONObject("current")
 
     // قیمت‌های tgju به ریال است؛ divisor آن را به تومان تبدیل می‌کند
-    fun tgju(title: String, key: String, divisor: Double): Tick {
+    fun tgju(
+        title: String,
+        key: String,
+        divisor: Double,
+    ): Tick {
         val item = current?.optJSONObject(key) ?: return Tick(title)
         val price = item.optString("p").replace(",", "").toDoubleOrNull() ?: return Tick(title)
-        val percent = item.optString("dp").replace(",", "").toDoubleOrNull()
-            ?.let { if (item.optString("dt") == "low") -abs(it) else abs(it) }
+        val percent =
+            item.optString("dp").replace(",", "").toDoubleOrNull()
+                ?.let { if (item.optString("dt") == "low") -abs(it) else abs(it) }
         return Tick(title, price / divisor, percent)
     }
 
     // شاخص کل: آخرین مقدار پایانی TSETMC (زنده نیست)
-    val index = runCatching {
-        val rows = getJson("https://cdn.tsetmc.com/api/Index/GetIndexB2History/32097828799138957")!!
-            .getJSONArray("indexB2")
-        val sorted = (0 until rows.length()).map { rows.getJSONObject(it) }
-            .sortedByDescending { it.getInt("dEven") }
-        val last = sorted[0].getDouble("xNivInuClMresIbs")
-        val previous = sorted[1].getDouble("xNivInuClMresIbs")
-        Tick("شاخص (پایانی)", last, (last / previous - 1) * 100)
-    }.getOrDefault(Tick("شاخص کل"))
+    val index =
+        runCatching {
+            val rows =
+                getJson("https://cdn.tsetmc.com/api/Index/GetIndexB2History/32097828799138957")!!
+                    .getJSONArray("indexB2")
+            val sorted =
+                (0 until rows.length()).map { rows.getJSONObject(it) }
+                    .sortedByDescending { it.getInt("dEven") }
+            val last = sorted[0].getDouble("xNivInuClMresIbs")
+            val previous = sorted[1].getDouble("xNivInuClMresIbs")
+            Tick("شاخص (پایانی)", last, (last / previous - 1) * 100)
+        }.getOrDefault(Tick("شاخص کل"))
 
     return listOf(
         tgju("دلار", "price_dollar_rl", 10.0),
         tgju("طلای ۱۸ عیار", "geram18", 10.0),
         tgju("سکه امامی", "sekee", 10.0),
         tgju("انس جهانی", "ons", 1.0),
-        index
+        index,
     )
 }
 
@@ -95,7 +105,7 @@ fun TickerBar() {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         color = Color(0xFF101010),
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Color(0xFF262626))
+        border = BorderStroke(1.dp, Color(0xFF262626)),
     ) {
         Row(Modifier.padding(vertical = 8.dp)) {
             ticks.forEach { tick ->
@@ -103,14 +113,18 @@ fun TickerBar() {
                     Text(tick.title, color = Color(0xFFF4F4F4), fontSize = 9.sp, maxLines = 1)
                     Text(
                         tick.value?.let { format.format(it) } ?: "—",
-                        color = Color(0xFFF4F4F4), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                        color = Color(0xFFF4F4F4),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
                     )
                     Text(
                         tick.percent?.let {
                             (if (it < 0) "▼ " else "▲ ") + String.format(Locale.US, "%.2f%%", abs(it))
                         } ?: "",
                         color = if ((tick.percent ?: 0.0) < 0) Color(0xFFF04452) else Color(0xFF00C878),
-                        fontSize = 9.sp, maxLines = 1
+                        fontSize = 9.sp,
+                        maxLines = 1,
                     )
                 }
             }

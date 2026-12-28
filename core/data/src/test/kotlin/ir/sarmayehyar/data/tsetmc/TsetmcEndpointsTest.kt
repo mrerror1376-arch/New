@@ -4,8 +4,8 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class TsetmcEndpointsTest {
     private val code = TsetmcInsCode("12345678901234567")
@@ -15,7 +15,7 @@ class TsetmcEndpointsTest {
     fun `search encodes Persian query as a path segment`() {
         assertEquals(
             base + "Instrument/GetInstrumentSearch/%D8%AE%D9%88%D8%AF%D8%B1%D9%88",
-            TsetmcEndpoints.instrumentSearch("خودرو")
+            TsetmcEndpoints.instrumentSearch("خودرو"),
         )
     }
 
@@ -40,7 +40,7 @@ class TsetmcEndpointsTest {
     fun `builds instrument info endpoint`() {
         assertEquals(
             base + "Instrument/GetInstrumentInfo/12345678901234567",
-            TsetmcEndpoints.instrumentInfo(code)
+            TsetmcEndpoints.instrumentInfo(code),
         )
     }
 
@@ -48,7 +48,7 @@ class TsetmcEndpointsTest {
     fun `builds instrument identity endpoint`() {
         assertEquals(
             base + "Instrument/GetInstrumentIdentity/12345678901234567",
-            TsetmcEndpoints.instrumentIdentity(code)
+            TsetmcEndpoints.instrumentIdentity(code),
         )
     }
 
@@ -56,7 +56,7 @@ class TsetmcEndpointsTest {
     fun `builds daily chart endpoint`() {
         assertEquals(
             base + "ClosingPrice/GetChartData/12345678901234567/D",
-            TsetmcEndpoints.dailyChart(code)
+            TsetmcEndpoints.dailyChart(code),
         )
     }
 
@@ -64,7 +64,7 @@ class TsetmcEndpointsTest {
     fun `builds daily closing price list endpoint`() {
         assertEquals(
             base + "ClosingPrice/GetClosingPriceDailyList/12345678901234567/0",
-            TsetmcEndpoints.dailyClosingPrices(code)
+            TsetmcEndpoints.dailyClosingPrices(code),
         )
     }
 
@@ -89,7 +89,7 @@ class TsetmcEndpointsTest {
     fun `builds client type endpoint`() {
         assertEquals(
             base + "ClientType/GetClientType/12345678901234567/1/0",
-            TsetmcEndpoints.clientType(code)
+            TsetmcEndpoints.clientType(code),
         )
     }
 
@@ -97,7 +97,7 @@ class TsetmcEndpointsTest {
     fun `builds client type history endpoint`() {
         assertEquals(
             base + "ClientType/GetClientTypeHistory/12345678901234567",
-            TsetmcEndpoints.clientTypeHistory(code)
+            TsetmcEndpoints.clientTypeHistory(code),
         )
     }
 
@@ -105,7 +105,7 @@ class TsetmcEndpointsTest {
     fun `builds best limits endpoint`() {
         assertEquals(
             base + "BestLimits/12345678901234567",
-            TsetmcEndpoints.bestLimits(code)
+            TsetmcEndpoints.bestLimits(code),
         )
     }
 
@@ -113,7 +113,7 @@ class TsetmcEndpointsTest {
     fun `builds instrument state endpoint with Gregorian date`() {
         assertEquals(
             base + "MarketData/GetInstrumentState/12345678901234567/20261222",
-            TsetmcEndpoints.instrumentState(code, LocalDate.parse("2026-12-22"))
+            TsetmcEndpoints.instrumentState(code, LocalDate.parse("2026-12-22")),
         )
     }
 
@@ -121,7 +121,7 @@ class TsetmcEndpointsTest {
     fun `builds detailed dated trade history endpoint by default`() {
         assertEquals(
             base + "Trade/GetTradeHistory/12345678901234567/20261223/false",
-            TsetmcEndpoints.tradeHistory(code, LocalDate.parse("2026-12-23"))
+            TsetmcEndpoints.tradeHistory(code, LocalDate.parse("2026-12-23")),
         )
     }
 
@@ -129,7 +129,7 @@ class TsetmcEndpointsTest {
     fun `supports explicitly summarized trade history endpoint`() {
         assertEquals(
             base + "Trade/GetTradeHistory/12345678901234567/20261223/true",
-            TsetmcEndpoints.tradeHistory(code, LocalDate.parse("2026-12-23"), summarize = true)
+            TsetmcEndpoints.tradeHistory(code, LocalDate.parse("2026-12-23"), summarize = true),
         )
     }
 }

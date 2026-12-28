@@ -23,7 +23,7 @@ class TechnicalIndicatorsTest {
                 low = BigDecimal("98"),
                 close = BigDecimal("100"),
                 volume = 1_000,
-                source = "fixture"
+                source = "fixture",
             )
         }
     }
@@ -59,9 +59,14 @@ class TechnicalIndicatorsTest {
     }
 
     @Test fun onBalanceVolumeTracksDirectionAndIgnoresUnchangedCloses() {
-        assertEquals(50.0, TechnicalIndicators.onBalanceVolume(
-            listOf(10.0, 11.0, 11.0, 9.0), listOf(10.0, 100.0, 50.0, 50.0)
-        )!!, 1e-9)
+        assertEquals(
+            50.0,
+            TechnicalIndicators.onBalanceVolume(
+                listOf(10.0, 11.0, 11.0, 9.0),
+                listOf(10.0, 100.0, 50.0, 50.0),
+            )!!,
+            1e-9,
+        )
     }
 
     @Test fun onBalanceVolumeRejectsMismatchedOrInvalidInputs() {
@@ -71,21 +76,35 @@ class TechnicalIndicatorsTest {
     }
 
     @Test fun vwapUsesTypicalPriceWeightedByVolume() {
-        val sample = candles(2).mapIndexed { index, candle ->
-            if (index == 0) candle.copy(
-                high = BigDecimal("12"), low = BigDecimal("6"), open = BigDecimal("9"), close = BigDecimal("9"), volume = 100
-            ) else candle.copy(
-                high = BigDecimal("24"), low = BigDecimal("18"), open = BigDecimal("21"), close = BigDecimal("21"), volume = 300
-            )
-        }
+        val sample =
+            candles(2).mapIndexed { index, candle ->
+                if (index == 0) {
+                    candle.copy(
+                        high = BigDecimal("12"),
+                        low = BigDecimal("6"),
+                        open = BigDecimal("9"),
+                        close = BigDecimal("9"),
+                        volume = 100,
+                    )
+                } else {
+                    candle.copy(
+                        high = BigDecimal("24"),
+                        low = BigDecimal("18"),
+                        open = BigDecimal("21"),
+                        close = BigDecimal("21"),
+                        volume = 300,
+                    )
+                }
+            }
         assertEquals(18.0, TechnicalIndicators.vwap(sample, 2)!!, 1e-9)
     }
 
     @Test fun vwapRejectsZeroVolumeMixedSymbolsAndInsufficientHistory() {
         assertNull(TechnicalIndicators.vwap(candles(2).map { it.copy(volume = 0) }, 2))
-        val mixed = candles(2).mapIndexed { index, candle ->
-            if (index == 1) candle.copy(instrumentId = InstrumentId("98765432109876543")) else candle
-        }
+        val mixed =
+            candles(2).mapIndexed { index, candle ->
+                if (index == 1) candle.copy(instrumentId = InstrumentId("98765432109876543")) else candle
+            }
         assertNull(TechnicalIndicators.vwap(mixed, 2))
         assertNull(TechnicalIndicators.vwap(candles(1), 2))
     }

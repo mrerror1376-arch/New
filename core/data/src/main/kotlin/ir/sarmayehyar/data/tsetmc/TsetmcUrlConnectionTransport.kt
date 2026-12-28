@@ -26,9 +26,8 @@ class TsetmcUrlConnectionTransport(
     private val monotonicTimeNanos: () -> Long = System::nanoTime,
     private val connectionFactory: (URL) -> HttpURLConnection = {
         it.openConnection() as HttpURLConnection
-    }
+    },
 ) : TsetmcHttpTransport {
-
     init {
         require(connectTimeoutMillis > 0) { "Connect timeout must be positive" }
         require(readTimeoutMillis > 0) { "Read timeout must be positive" }
@@ -53,7 +52,7 @@ class TsetmcUrlConnectionTransport(
     private fun execute(
         initialUrl: URL,
         deadlineNanos: Long,
-        browserProfile: Boolean
+        browserProfile: Boolean,
     ): TsetmcHttpResponse {
         var current = initialUrl
         var redirects = 0
@@ -70,7 +69,7 @@ class TsetmcUrlConnectionTransport(
                 // Accept: application/json can trigger a different CDN response.
                 connection.setRequestProperty(
                     "Accept",
-                    "application/json, text/plain, text/html, */*"
+                    "application/json, text/plain, text/html, */*",
                 )
                 connection.setRequestProperty("Accept-Language", "fa,en;q=0.8")
                 connection.setRequestProperty("Accept-Encoding", "identity")
@@ -86,8 +85,9 @@ class TsetmcUrlConnectionTransport(
                 connection.readTimeout = minOf(readTimeoutMillis, remainingTimeoutMillis(deadlineNanos))
                 val status = connection.responseCode
                 if (browserProfile && status in 300..399) {
-                    val location = connection.getHeaderField("Location")
-                        ?: throw IOException("TSETMC redirect has no Location header")
+                    val location =
+                        connection.getHeaderField("Location")
+                            ?: throw IOException("TSETMC redirect has no Location header")
                     if (redirects >= MAX_REDIRECTS) throw IOException("Too many TSETMC redirects")
                     val next = URI(current.toString()).resolve(location)
                     if (!isAllowedRedirectTarget(next)) {
@@ -99,13 +99,14 @@ class TsetmcUrlConnectionTransport(
                 }
 
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                val body = stream?.use { readAtMostLimitPlusOne(it, connection, deadlineNanos) }
-                    ?: ByteArray(0)
+                val body =
+                    stream?.use { readAtMostLimitPlusOne(it, connection, deadlineNanos) }
+                        ?: ByteArray(0)
                 return TsetmcHttpResponse(
                     statusCode = status,
                     body = body.toString(Charsets.UTF_8),
                     receivedAt = clock(),
-                    contentType = connection.getHeaderField("Content-Type")
+                    contentType = connection.getHeaderField("Content-Type"),
                 )
             } finally {
                 connection.disconnect()
@@ -127,7 +128,7 @@ class TsetmcUrlConnectionTransport(
     private fun readAtMostLimitPlusOne(
         input: InputStream,
         connection: HttpURLConnection,
-        deadlineNanos: Long
+        deadlineNanos: Long,
     ): ByteArray {
         val output = ByteArrayOutputStream(minOf(maxResponseBytes.toLong() + 1L, 8192L).toInt())
         val buffer = ByteArray(8192)

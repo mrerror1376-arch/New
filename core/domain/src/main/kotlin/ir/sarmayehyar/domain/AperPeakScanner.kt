@@ -37,9 +37,9 @@ object AperPeakScanner {
     ): AperPeakMatch? {
         val history =
             candles.asSequence()
-            .filter { it.volume > 0L }
-            .sortedBy { it.closeTime }
-            .toList()
+                .filter { it.volume > 0L }
+                .sortedBy { it.closeTime }
+                .toList()
         if (history.size < MINIMUM_HISTORY) return null
 
         val instrumentId = history.first().instrumentId
@@ -89,30 +89,31 @@ object AperPeakScanner {
 
         val lastClose =
             rawClose.last() * (adjustedHigh.last() / selected.last().high.toDouble())
-        val price = if (currentPrice == null) {
-            lastClose
-        } else {
-            currentPrice.takeIf { it.isFinite() && it > 0.0 } ?: return null
-        }
+        val price =
+            if (currentPrice == null) {
+                lastClose
+            } else {
+                currentPrice.takeIf { it.isFinite() && it > 0.0 } ?: return null
+            }
         if (!price.isFinite() || price <= 0.0) return null
 
         val peaks =
             (PEAK_SIDE_SESSIONS until selected.size - PEAK_SIDE_SESSIONS)
-            .asSequence()
-            .filter { index ->
-                val candidate = adjustedHigh[index]
-                candidate > 0.0 &&
-                    (index - PEAK_SIDE_SESSIONS..index + PEAK_SIDE_SESSIONS)
-                        .all { adjustedHigh[it] <= candidate }
-            }
-            .map { index -> index to adjustedHigh[index] }
-            .filter { (_, peak) ->
-                peak >= price && price >= peak * (1.0 - MAXIMUM_GAP_PERCENT / 100.0)
-            }
-            // Accuracy selects the lowest qualifying peak when several qualify.
-            .sortedBy { it.second }
-            .firstOrNull()
-            ?: return null
+                .asSequence()
+                .filter { index ->
+                    val candidate = adjustedHigh[index]
+                    candidate > 0.0 &&
+                        (index - PEAK_SIDE_SESSIONS..index + PEAK_SIDE_SESSIONS)
+                            .all { adjustedHigh[it] <= candidate }
+                }
+                .map { index -> index to adjustedHigh[index] }
+                .filter { (_, peak) ->
+                    peak >= price && price >= peak * (1.0 - MAXIMUM_GAP_PERCENT / 100.0)
+                }
+                // Accuracy selects the lowest qualifying peak when several qualify.
+                .sortedBy { it.second }
+                .firstOrNull()
+                ?: return null
 
         val (peakIndex, peakPrice) = peaks
         val gap = (1.0 - price / peakPrice) * 100.0

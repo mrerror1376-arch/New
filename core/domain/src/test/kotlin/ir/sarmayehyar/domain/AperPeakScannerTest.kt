@@ -4,14 +4,18 @@ import java.math.BigDecimal
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class AperPeakScannerTest {
     private val id = InstrumentId("12345678901234567")
     private val start = Instant.parse("2025-01-01T00:00:00Z")
 
-    private fun history(count: Int, peakIndex: Int = 30, peakHigh: String = "110"): List<MarketCandle> =
+    private fun history(
+        count: Int,
+        peakIndex: Int = 30,
+        peakHigh: String = "110",
+    ): List<MarketCandle> =
         (0 until count).map { index ->
             val high = if (index == peakIndex) peakHigh else "101"
             val base = if (high.toBigDecimal() < BigDecimal("100")) "50" else "100"
@@ -26,7 +30,7 @@ class AperPeakScannerTest {
                 low = BigDecimal(low),
                 close = BigDecimal(base),
                 volume = 1_000,
-                source = "fixture"
+                source = "fixture",
             )
         }
 
@@ -40,14 +44,19 @@ class AperPeakScannerTest {
 
     @Test
     fun rejectsInvalidExplicitLivePriceInsteadOfFallingBackToHistoricalClose() {
-        val candles = history(60).mapIndexed { index, candle ->
-            if (index == 59) candle.copy(
-                open = BigDecimal("105"),
-                high = BigDecimal("110"),
-                low = BigDecimal("104"),
-                close = BigDecimal("105")
-            ) else candle
-        }
+        val candles =
+            history(60).mapIndexed { index, candle ->
+                if (index == 59) {
+                    candle.copy(
+                        open = BigDecimal("105"),
+                        high = BigDecimal("110"),
+                        low = BigDecimal("104"),
+                        close = BigDecimal("105"),
+                    )
+                } else {
+                    candle
+                }
+            }
 
         assertNotNull(AperPeakScanner.evaluate(candles, currentPrice = null))
         assertNull(AperPeakScanner.evaluate(candles, currentPrice = Double.NaN))
@@ -74,33 +83,40 @@ class AperPeakScannerTest {
     }
 
     @Test fun adjustsHistoricalPeakUsingPreviousCloseRatio() {
-        val candles = history(60, peakIndex = 30, peakHigh = "55").mapIndexed { index, candle ->
-            if (index >= 40) candle.copy(
-                open = BigDecimal("50"),
-                high = BigDecimal("51"),
-                low = BigDecimal("49"),
-                close = BigDecimal("50"),
-                previousClose = if (index == 40) BigDecimal("100") else null
-            ) else candle.copy(
-                open = BigDecimal("50"),
-                high = if (index == 30) BigDecimal("55") else BigDecimal("51"),
-                low = BigDecimal("49"),
-                close = BigDecimal("50")
-            )
-        }
+        val candles =
+            history(60, peakIndex = 30, peakHigh = "55").mapIndexed { index, candle ->
+                if (index >= 40) {
+                    candle.copy(
+                        open = BigDecimal("50"),
+                        high = BigDecimal("51"),
+                        low = BigDecimal("49"),
+                        close = BigDecimal("50"),
+                        previousClose = if (index == 40) BigDecimal("100") else null,
+                    )
+                } else {
+                    candle.copy(
+                        open = BigDecimal("50"),
+                        high = if (index == 30) BigDecimal("55") else BigDecimal("51"),
+                        low = BigDecimal("49"),
+                        close = BigDecimal("50"),
+                    )
+                }
+            }
         val result = AperPeakScanner.evaluate(candles, currentPrice = 103.0)
         assertNotNull(result)
         assertEquals(110.0, result.peakPrice, 1e-9)
     }
 
     @Test fun rejectsMixedSymbolsAndIntervals() {
-        val mixed = history(60).mapIndexed { index, candle ->
-            if (index == 59) candle.copy(instrumentId = InstrumentId("98765432109876543")) else candle
-        }
+        val mixed =
+            history(60).mapIndexed { index, candle ->
+                if (index == 59) candle.copy(instrumentId = InstrumentId("98765432109876543")) else candle
+            }
         assertNull(AperPeakScanner.evaluate(mixed, currentPrice = 105.0))
-        val intraday = history(60).mapIndexed { index, candle ->
-            if (index == 59) candle.copy(interval = CandleInterval.ONE_HOUR) else candle
-        }
+        val intraday =
+            history(60).mapIndexed { index, candle ->
+                if (index == 59) candle.copy(interval = CandleInterval.ONE_HOUR) else candle
+            }
         assertNull(AperPeakScanner.evaluate(intraday, currentPrice = 105.0))
     }
 }

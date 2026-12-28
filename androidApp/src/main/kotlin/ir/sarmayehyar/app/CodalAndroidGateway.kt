@@ -3,20 +3,20 @@ package ir.sarmayehyar.app
 import android.os.Handler
 import android.os.Looper
 import ir.sarmayehyar.data.codal.CodalDisclosureSearchAdapter
-import ir.sarmayehyar.data.codal.CodalDocumentClient
 import ir.sarmayehyar.data.codal.CodalDisclosureSearchPage
 import ir.sarmayehyar.data.codal.CodalDisclosureSearchQuery
+import ir.sarmayehyar.data.codal.CodalDocumentClient
 import ir.sarmayehyar.data.codal.CodalHttpResponse
 import ir.sarmayehyar.data.codal.CodalHttpTransport
+import ir.sarmayehyar.data.codal.CodalJalaliDate
+import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
+import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialsClient
 import ir.sarmayehyar.data.codal.CodalRawClient
 import ir.sarmayehyar.data.codal.CodalReferenceDataClient
+import ir.sarmayehyar.data.codal.CodalReferenceEntry
 import ir.sarmayehyar.data.codal.CodalStatementSheet
 import ir.sarmayehyar.data.codal.CodalStatementSheetClient
-import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialsClient
-import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.codal.CodalStatementSheetLoader
-import ir.sarmayehyar.data.codal.CodalReferenceEntry
-import ir.sarmayehyar.data.codal.CodalJalaliDate
 import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
@@ -27,9 +27,6 @@ import java.net.URL
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -42,96 +39,105 @@ class CodalAndroidGateway(
     private val connectionFactory: (URL) -> HttpURLConnection = {
         it.openConnection() as HttpURLConnection
     },
-    private val monotonicTimeNanos: () -> Long = System::nanoTime
+    private val monotonicTimeNanos: () -> Long = System::nanoTime,
 ) : AutoCloseable, CodalSearchGateway {
-    internal val transport = CodalHttpTransport { address, headers ->
-        val deadlineNanos = monotonicTimeNanos() + 90_000_000_000L
-        var browserProfile = false
-        while (true) {
-            var current = URI(address)
-            var redirects = 0
-            try {
-                while (true) {
-            val host = current.host?.lowercase() ?: throw IllegalArgumentException("Invalid Codal host")
-            require(current.scheme.equals("https", true) && current.userInfo == null &&
-                current.fragment == null && (current.port == -1 || current.port == 443) &&
-                (host == "search.codal.ir" ||
-                    host == "www.codal.ir" ||
-                    host == "codal.ir" ||
-                    host == "excel.codal.ir")) {
-                    "Blocked Codal redirect destination"
-                }
-            val connection = connectionFactory(current.toURL()).apply {
-                requestMethod = "GET"
-                useCaches = false
-                instanceFollowRedirects = false
-                connectTimeout = minOf(30000, remainingTimeoutMillis(deadlineNanos))
-                readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
-                setRequestProperty("Accept", headers["Accept"] ?: "application/json")
-                setRequestProperty(
-                    "User-Agent",
-                    if (browserProfile) {
-                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
-                    } else {
-                        headers["User-Agent"] ?: "Mozilla/5.0 (compatible; Sarmayehyar/1.0)"
-                    }
-                )
-                setRequestProperty("Accept-Encoding", "identity")
-                if (browserProfile) {
-                    setRequestProperty("Cache-Control", "no-cache")
-                    setRequestProperty("Referer", "https://codal.ir/")
-                }
-            }
-            try {
-                // Recompute the shared deadline after connect; otherwise the
-                // connect and response-header waits can each consume a full timeout.
-                connection.connect()
-                connection.readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
-                val status = connection.responseCode
-                if (status in 300..399) {
-                    val location = connection.getHeaderField("Location")
-                        ?: throw IllegalArgumentException("Codal redirect has no Location header")
-                    if (redirects >= 3) throw IllegalArgumentException("Too many Codal redirects")
-                    current = current.resolve(location)
-                    redirects++
-                } else if (status == 403 && !browserProfile) {
-                    // Codal sometimes rejects the lightweight client profile while
-                    // serving the same public endpoint to a normal browser session.
-                    // Retry once with the existing browser headers, under the same deadline.
-                    browserProfile = true
-                } else {
-                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                    val body = stream?.use { input ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (total <= 2_000_000) {
-                            connection.readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
-                            val allowedRead = minOf(buffer.size, 2_000_001 - total)
-                            val count = input.read(buffer, 0, allowedRead)
-                            if (count < 0) break
-                            total += count
-                            if (total > 2_000_000) throw IllegalArgumentException("Codal response exceeds 2 MB")
-                            output.write(buffer, 0, count)
+    internal val transport =
+        CodalHttpTransport { address, headers ->
+            val deadlineNanos = monotonicTimeNanos() + 90_000_000_000L
+            var browserProfile = false
+            while (true) {
+                var current = URI(address)
+                var redirects = 0
+                try {
+                    while (true) {
+                        val host = current.host?.lowercase() ?: throw IllegalArgumentException("Invalid Codal host")
+                        require(
+                            current.scheme.equals("https", true) && current.userInfo == null &&
+                                current.fragment == null && (current.port == -1 || current.port == 443) &&
+                                (
+                                    host == "search.codal.ir" ||
+                                        host == "www.codal.ir" ||
+                                        host == "codal.ir" ||
+                                        host == "excel.codal.ir"
+                                ),
+                        ) {
+                            "Blocked Codal redirect destination"
                         }
-                        output.toString(Charsets.UTF_8.name())
-                    } ?: ""
-                    return@CodalHttpTransport CodalHttpResponse(status, body, Instant.now(), connection.contentType)
+                        val connection =
+                            connectionFactory(current.toURL()).apply {
+                                requestMethod = "GET"
+                                useCaches = false
+                                instanceFollowRedirects = false
+                                connectTimeout = minOf(30000, remainingTimeoutMillis(deadlineNanos))
+                                readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
+                                setRequestProperty("Accept", headers["Accept"] ?: "application/json")
+                                setRequestProperty(
+                                    "User-Agent",
+                                    if (browserProfile) {
+                                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
+                                    } else {
+                                        headers["User-Agent"] ?: "Mozilla/5.0 (compatible; Sarmayehyar/1.0)"
+                                    },
+                                )
+                                setRequestProperty("Accept-Encoding", "identity")
+                                if (browserProfile) {
+                                    setRequestProperty("Cache-Control", "no-cache")
+                                    setRequestProperty("Referer", "https://codal.ir/")
+                                }
+                            }
+                        try {
+                            // Recompute the shared deadline after connect; otherwise the
+                            // connect and response-header waits can each consume a full timeout.
+                            connection.connect()
+                            connection.readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
+                            val status = connection.responseCode
+                            if (status in 300..399) {
+                                val location =
+                                    connection.getHeaderField("Location")
+                                        ?: throw IllegalArgumentException("Codal redirect has no Location header")
+                                if (redirects >= 3) throw IllegalArgumentException("Too many Codal redirects")
+                                current = current.resolve(location)
+                                redirects++
+                            } else if (status == 403 && !browserProfile) {
+                                // Codal sometimes rejects the lightweight client profile while
+                                // serving the same public endpoint to a normal browser session.
+                                // Retry once with the existing browser headers, under the same deadline.
+                                browserProfile = true
+                            } else {
+                                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                                val body =
+                                    stream?.use { input ->
+                                        val output = ByteArrayOutputStream()
+                                        val buffer = ByteArray(8192)
+                                        var total = 0
+                                        while (total <= 2_000_000) {
+                                            connection.readTimeout = minOf(45000, remainingTimeoutMillis(deadlineNanos))
+                                            val allowedRead = minOf(buffer.size, 2_000_001 - total)
+                                            val count = input.read(buffer, 0, allowedRead)
+                                            if (count < 0) break
+                                            total += count
+                                            if (total > 2_000_000) throw IllegalArgumentException("Codal response exceeds 2 MB")
+                                            output.write(buffer, 0, count)
+                                        }
+                                        output.toString(Charsets.UTF_8.name())
+                                    } ?: ""
+                                return@CodalHttpTransport CodalHttpResponse(status, body, Instant.now(), connection.contentType)
+                            }
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+                } catch (error: java.io.IOException) {
+                    if (browserProfile) throw error
+                    // Retry once with the same browser-style profile used by the
+                    // Accuracy Native bridge when the transport itself fails.
+                    browserProfile = true
                 }
-                } finally {
-                    connection.disconnect()
-                }
-                }
-            } catch (error: java.io.IOException) {
-                if (browserProfile) throw error
-                // Retry once with the same browser-style profile used by the
-                // Accuracy Native bridge when the transport itself fails.
-                browserProfile = true
             }
+            @Suppress("UNREACHABLE_CODE")
+            throw java.io.IOException("Codal request did not complete")
         }
-        @Suppress("UNREACHABLE_CODE")
-        throw java.io.IOException("Codal request did not complete")
-    }
+
     private fun remainingTimeoutMillis(deadlineNanos: Long): Int {
         val remainingNanos = deadlineNanos - monotonicTimeNanos()
         if (remainingNanos <= 0L) throw java.net.SocketTimeoutException("Codal request exceeded its time budget")
@@ -142,17 +148,18 @@ class CodalAndroidGateway(
     private val search = CodalDisclosureSearchAdapter(client)
     private val referenceData = CodalReferenceDataClient(client)
     private val statementSheets = CodalStatementSheetClient(CodalDocumentClient(transport))
-    private val quarterlyFinancials = CodalQuarterlyFinancialsClient(
-        search = search,
-        sheets = CodalStatementSheetLoader { url, sheetId -> statementSheets.loadSheet(url, sheetId) }
-    )
+    private val quarterlyFinancials =
+        CodalQuarterlyFinancialsClient(
+            search = search,
+            sheets = CodalStatementSheetLoader { url, sheetId -> statementSheets.loadSheet(url, sheetId) },
+        )
     private val closed = AtomicBoolean(false)
     private val requestSequence = AtomicLong(0L)
     private val pendingCancellations = ConcurrentHashMap<Long, () -> Unit>()
 
     override fun searchPage(
         query: CodalDisclosureSearchQuery,
-        callback: (ProviderResult<CodalDisclosureSearchPage>) -> Unit
+        callback: (ProviderResult<CodalDisclosureSearchPage>) -> Unit,
     ) {
         if (query.symbol.isBlank()) {
             callbackDispatcher(Runnable { callback(failure("نماد معتبر نیست")) })
@@ -163,31 +170,35 @@ class CodalAndroidGateway(
         }
     }
 
-    fun loadReportPage(url: String, callback: (ProviderResult<String>) -> Unit) =
-        submit(callback) { CodalDocumentClient(transport).get(url) }
+    fun loadReportPage(
+        url: String,
+        callback: (ProviderResult<String>) -> Unit,
+    ) = submit(callback) { CodalDocumentClient(transport).get(url) }
 
-    fun loadStatementSheet(url: String, sheetId: Int, callback: (ProviderResult<CodalStatementSheet>) -> Unit) =
-        submit(callback) { statementSheets.loadSheet(url, sheetId) }
+    fun loadStatementSheet(
+        url: String,
+        sheetId: Int,
+        callback: (ProviderResult<CodalStatementSheet>) -> Unit,
+    ) = submit(callback) { statementSheets.loadSheet(url, sheetId) }
 
     fun loadQuarterlyFinancials(
         symbol: String,
-        callback: (ProviderResult<CodalQuarterlyFinancialHistory>) -> Unit
+        callback: (ProviderResult<CodalQuarterlyFinancialHistory>) -> Unit,
     ) = submit(callback) { quarterlyFinancials.loadEightQuarters(symbol) }
 
-    fun loadCompanies(callback: (ProviderResult<List<CodalReferenceEntry>>) -> Unit) =
-        submit(callback) { referenceData.companies() }
+    fun loadCompanies(callback: (ProviderResult<List<CodalReferenceEntry>>) -> Unit) = submit(callback) { referenceData.companies() }
 
-    fun loadCategories(callback: (ProviderResult<List<CodalReferenceEntry>>) -> Unit) =
-        submit(callback) { referenceData.categories() }
+    fun loadCategories(callback: (ProviderResult<List<CodalReferenceEntry>>) -> Unit) = submit(callback) { referenceData.categories() }
 
     fun loadIndustryGroups(callback: (ProviderResult<List<CodalReferenceEntry>>) -> Unit) =
         submit(callback) { referenceData.industryGroups() }
 
-    fun loadAuditors(callback: (ProviderResult<List<CodalReferenceEntry>>) -> Unit) =
-        submit(callback) { referenceData.auditors() }
+    fun loadAuditors(callback: (ProviderResult<List<CodalReferenceEntry>>) -> Unit) = submit(callback) { referenceData.auditors() }
 
-    fun loadFinancialYears(symbol: String, callback: (ProviderResult<List<CodalJalaliDate>>) -> Unit) =
-        submit(callback) { referenceData.financialYears(symbol) }
+    fun loadFinancialYears(
+        symbol: String,
+        callback: (ProviderResult<List<CodalJalaliDate>>) -> Unit,
+    ) = submit(callback) { referenceData.financialYears(symbol) }
 
     /**
      * All Codal operations share one bounded executor path. Only explicitly
@@ -197,7 +208,7 @@ class CodalAndroidGateway(
     private fun <T> submit(
         callback: (ProviderResult<T>) -> Unit,
         maxAttempts: Int = 1,
-        request: () -> ProviderResult<T>
+        request: () -> ProviderResult<T>,
     ) {
         require(maxAttempts in 1..3)
         val requestId = requestSequence.incrementAndGet()
@@ -238,16 +249,17 @@ class CodalAndroidGateway(
 
     private fun <T> executeWithRetry(
         maxAttempts: Int,
-        request: () -> ProviderResult<T>
+        request: () -> ProviderResult<T>,
     ): ProviderResult<T>? {
         for (attempt in 0 until maxAttempts) {
             if (closed.get()) return null
             if (Thread.currentThread().isInterrupted) return failure("درخواست کدال لغو شد")
-            val result = try {
-                request()
-            } catch (_: Exception) {
-                failure("دریافت اطلاعات کدال ناموفق بود")
-            }
+            val result =
+                try {
+                    request()
+                } catch (_: Exception) {
+                    failure("دریافت اطلاعات کدال ناموفق بود")
+                }
             val providerFailure = result as? ProviderResult.Failure ?: return result
             if (!providerFailure.error.retryable || attempt == maxAttempts - 1) return result
             try {
@@ -262,7 +274,7 @@ class CodalAndroidGateway(
 
     private fun <T> failure(message: String): ProviderResult<T> =
         ProviderResult.Failure(
-            ProviderFailure(ProviderFailureKind.UNKNOWN, message, Instant.now(), retryable = false)
+            ProviderFailure(ProviderFailureKind.UNKNOWN, message, Instant.now(), retryable = false),
         )
 
     override fun close() {

@@ -20,7 +20,7 @@ class TsetmcClientTypeSnapshotParserTest {
         naturalBuyCount: Int = 24,
         legalBuyCount: Int = 5,
         naturalSellCount: Int = 18,
-        legalSellCount: Int = 7
+        legalSellCount: Int = 7,
     ) = """
         {"clientType":{
           "buy_I_Volume":$naturalBuyVolume,
@@ -34,13 +34,14 @@ class TsetmcClientTypeSnapshotParserTest {
           "buy_DDD_Volume":0,
           "buy_CountDDD":0
         }}
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun `parses snapshot using current endpoint field names`() {
-        val result = assertIs<ProviderResult.Success<TsetmcClientTypeSnapshot>>(
-            parser.parse(payload(), receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Success<TsetmcClientTypeSnapshot>>(
+                parser.parse(payload(), receivedAt),
+            )
         assertEquals(BigDecimal("1200"), result.value.naturalBuyVolume)
         assertEquals(BigDecimal("1100"), result.value.legalSellVolume)
         assertEquals(24L, result.value.naturalBuyCount)
@@ -50,40 +51,44 @@ class TsetmcClientTypeSnapshotParserTest {
 
     @Test
     fun `preserves zero values without assigning no-trade semantics`() {
-        val result = assertIs<ProviderResult.Success<TsetmcClientTypeSnapshot>>(
-            parser.parse(payload("0", "0", "0", "0", 0, 0, 0, 0), receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Success<TsetmcClientTypeSnapshot>>(
+                parser.parse(payload("0", "0", "0", "0", 0, 0, 0, 0), receivedAt),
+            )
         assertEquals(BigDecimal.ZERO, result.value.naturalBuyVolume)
         assertEquals(0L, result.value.naturalBuyCount)
     }
 
     @Test
     fun `rejects history count field names instead of silently accepting a different schema`() {
-        val historyShape = """
+        val historyShape =
+            """
             {"clientType":{
               "buy_I_Volume":100,"buy_N_Volume":50,
               "sell_I_Volume":40,"sell_N_Volume":60,
               "buy_I_Count":10,"buy_N_Count":2,
               "sell_I_Count":8,"sell_N_Count":3
             }}
-        """.trimIndent()
+            """.trimIndent()
         val result = assertIs<ProviderResult.Failure>(parser.parse(historyShape, receivedAt))
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }
 
     @Test
     fun `rejects missing required field rather than defaulting to zero`() {
-        val result = assertIs<ProviderResult.Failure>(
-            parser.parse(payload().replace("\"sell_CountN\":7,", ""), receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Failure>(
+                parser.parse(payload().replace("\"sell_CountN\":7,", ""), receivedAt),
+            )
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }
 
     @Test
     fun `rejects negative volumes`() {
-        val result = assertIs<ProviderResult.Failure>(
-            parser.parse(payload(naturalBuyVolume = "-1"), receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Failure>(
+                parser.parse(payload(naturalBuyVolume = "-1"), receivedAt),
+            )
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }
 
@@ -91,8 +96,14 @@ class TsetmcClientTypeSnapshotParserTest {
     fun `rejects quoted numeric volume and count fields`() {
         val quotedVolume = payload().replace("\"buy_I_Volume\":1200", "\"buy_I_Volume\":\"1200\"")
         val quotedCount = payload().replace("\"buy_CountI\":24", "\"buy_CountI\":\"24\"")
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(parser.parse(quotedVolume, receivedAt)).error.kind)
-        assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(parser.parse(quotedCount, receivedAt)).error.kind)
+        assertEquals(
+            ProviderFailureKind.INVALID_PAYLOAD,
+            assertIs<ProviderResult.Failure>(parser.parse(quotedVolume, receivedAt)).error.kind,
+        )
+        assertEquals(
+            ProviderFailureKind.INVALID_PAYLOAD,
+            assertIs<ProviderResult.Failure>(parser.parse(quotedCount, receivedAt)).error.kind,
+        )
     }
 
     @Test

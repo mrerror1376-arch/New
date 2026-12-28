@@ -17,7 +17,7 @@ class InstrumentTradingClassifierTest {
         volume: String? = null,
         time: Instant? = now,
         activityTime: Instant? = null,
-        statusTime: Instant? = if (status == ProviderInstrumentStatus.HALTED) now else null
+        statusTime: Instant? = if (status == ProviderInstrumentStatus.HALTED) now else null,
     ) = InstrumentActivityEvidence(
         instrumentId = id,
         providerStatus = status,
@@ -26,11 +26,13 @@ class InstrumentTradingClassifierTest {
         eventTime = time,
         source = "fixture",
         activityObservedAt = activityTime,
-        statusObservedAt = statusTime
+        statusObservedAt = statusTime,
     )
 
-    private fun assess(value: InstrumentActivityEvidence, age: Long = 60) =
-        classifier.assess(value, now, age).condition
+    private fun assess(
+        value: InstrumentActivityEvidence,
+        age: Long = 60,
+    ) = classifier.assess(value, now, age).condition
 
     @Test
     fun `fresh explicit halt does not require a recent trade event`() {
@@ -41,21 +43,32 @@ class InstrumentTradingClassifierTest {
     fun `stale halt status cannot override fresh zero activity`() {
         assertEquals(
             InstrumentTradingCondition.NO_TRADES,
-            assess(evidence(status = ProviderInstrumentStatus.HALTED, count = "0", volume = "0",
-                activityTime = now, statusTime = now.minusSeconds(61)))
+            assess(
+                evidence(
+                    status = ProviderInstrumentStatus.HALTED,
+                    count = "0",
+                    volume = "0",
+                    activityTime = now,
+                    statusTime = now.minusSeconds(61),
+                ),
+            ),
         )
     }
 
     @Test
     fun `halt status without observation time is not trusted`() {
-        assertEquals(InstrumentTradingCondition.INSUFFICIENT_DATA,
-            assess(evidence(status = ProviderInstrumentStatus.HALTED, time = now, statusTime = null)))
+        assertEquals(
+            InstrumentTradingCondition.INSUFFICIENT_DATA,
+            assess(evidence(status = ProviderInstrumentStatus.HALTED, time = now, statusTime = null)),
+        )
     }
 
     @Test
     fun `future status observation is inconsistent`() {
-        assertEquals(InstrumentTradingCondition.INCONSISTENT,
-            assess(evidence(status = ProviderInstrumentStatus.HALTED, statusTime = now.plusSeconds(1))))
+        assertEquals(
+            InstrumentTradingCondition.INCONSISTENT,
+            assess(evidence(status = ProviderInstrumentStatus.HALTED, statusTime = now.plusSeconds(1))),
+        )
     }
 
     @Test
@@ -65,8 +78,10 @@ class InstrumentTradingClassifierTest {
 
     @Test
     fun `zero trade count means no trades not halted`() {
-        assertEquals(InstrumentTradingCondition.NO_TRADES,
-            assess(evidence(status = ProviderInstrumentStatus.ACTIVE, count = "0", volume = "0")))
+        assertEquals(
+            InstrumentTradingCondition.NO_TRADES,
+            assess(evidence(status = ProviderInstrumentStatus.ACTIVE, count = "0", volume = "0")),
+        )
     }
 
     @Test
@@ -96,20 +111,26 @@ class InstrumentTradingClassifierTest {
 
     @Test
     fun `freshly observed zero count needs no fabricated exchange event time`() {
-        assertEquals(InstrumentTradingCondition.NO_TRADES,
-            assess(evidence(count = "0", time = null, activityTime = now)))
+        assertEquals(
+            InstrumentTradingCondition.NO_TRADES,
+            assess(evidence(count = "0", time = null, activityTime = now)),
+        )
     }
 
     @Test
     fun `future activity observation is inconsistent`() {
-        assertEquals(InstrumentTradingCondition.INCONSISTENT,
-            assess(evidence(count = "1", time = null, activityTime = now.plusSeconds(1))))
+        assertEquals(
+            InstrumentTradingCondition.INCONSISTENT,
+            assess(evidence(count = "1", time = null, activityTime = now.plusSeconds(1))),
+        )
     }
 
     @Test
     fun `future activity event time is inconsistent`() {
-        assertEquals(InstrumentTradingCondition.INCONSISTENT,
-            assess(evidence(count = "1", time = now.plusSeconds(1))))
+        assertEquals(
+            InstrumentTradingCondition.INCONSISTENT,
+            assess(evidence(count = "1", time = now.plusSeconds(1))),
+        )
     }
 
     @Test

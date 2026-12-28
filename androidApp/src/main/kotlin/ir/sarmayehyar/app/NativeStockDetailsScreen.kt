@@ -51,7 +51,7 @@ fun NativeStockDetailsScreen(
     candidate: StockHunterCandidate,
     gateway: TsetmcAndroidGateway,
     codalGateway: CodalAndroidGateway,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
     var instrument by remember(candidate.instrumentId) { mutableStateOf<InstrumentDetails?>(null) }
     var candles by remember(candidate.instrumentId) { mutableStateOf<List<MarketCandle>?>(null) }
@@ -100,6 +100,7 @@ fun NativeStockDetailsScreen(
     val price = latest?.lastTradePrice ?: latest?.close
     val peak50 = history.takeLast(51).dropLast(1).maxOfOrNull { it.high }
     val peakYear = history.takeLast(240).maxOfOrNull { it.high }
+
     fun returnAt(period: Int): Double? {
         if (closes.size <= period) return null
         val base = closes[closes.lastIndex - period]
@@ -122,7 +123,7 @@ fun NativeStockDetailsScreen(
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Button(onClick = onBack, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF262626))) {
             Text("بازگشت به شکار سهم", color = Color.White)
@@ -142,8 +143,14 @@ fun NativeStockDetailsScreen(
             Detail("EPS", instrument?.eps?.let(::stockNumber) ?: "ناموجود")
             Detail("P/E صنعت", instrument?.sectorPe?.let(::stockNumber) ?: "ناموجود")
             Detail("P/S", instrument?.priceToSales?.let(::stockNumber) ?: "ناموجود")
-            Detail("دامنه مجاز", if (instrument?.minimumPriceLimit != null && instrument?.maximumPriceLimit != null)
-                "${stockNumber(instrument!!.minimumPriceLimit!!)} تا ${stockNumber(instrument!!.maximumPriceLimit!!)}" else "ناموجود")
+            Detail(
+                "دامنه مجاز",
+                if (instrument?.minimumPriceLimit != null && instrument?.maximumPriceLimit != null) {
+                    "${stockNumber(instrument!!.minimumPriceLimit!!)} تا ${stockNumber(instrument!!.maximumPriceLimit!!)}"
+                } else {
+                    "ناموجود"
+                },
+            )
             Detail("شناسه ISIN", instrument?.isin ?: "ناموجود")
         }
         StockDetailCard("بازده و ریسک قیمت") {
@@ -157,10 +164,16 @@ fun NativeStockDetailsScreen(
             Detail("RSI (۱۴)", rsi?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
         }
         StockDetailCard("نمودار قیمت · ۱۲۰ جلسه") {
-            if (closes.size >= 2) StockPriceChart(history.takeLast(120).map { it.close.toFloat() })
-            else Text("برای رسم نمودار، تاریخچه معتبر کافی دریافت نشد.", color = StockDetailMuted, fontSize = 11.sp)
-            Text("نمودار بر پایه قیمت‌های دریافتی TSETMC است؛ میانگین‌ها و تعدیل شرکتی در این نما ادعا نشده‌اند.",
-                color = StockDetailMuted, fontSize = 9.sp)
+            if (closes.size >= 2) {
+                StockPriceChart(history.takeLast(120).map { it.close.toFloat() })
+            } else {
+                Text("برای رسم نمودار، تاریخچه معتبر کافی دریافت نشد.", color = StockDetailMuted, fontSize = 11.sp)
+            }
+            Text(
+                "نمودار بر پایه قیمت‌های دریافتی TSETMC است؛ میانگین‌ها و تعدیل شرکتی در این نما ادعا نشده‌اند.",
+                color = StockDetailMuted,
+                fontSize = 9.sp,
+            )
         }
         StockDetailCard("حجم معاملات") {
             Detail("حجم آخرین جلسه", latest?.volume?.toString() ?: "ناموجود")
@@ -179,33 +192,44 @@ fun NativeStockDetailsScreen(
             }
         }
         StockDetailCard("بنیادی · کدال") {
-            if (codalLoading) Text("در حال دریافت گزارش‌های کدال...", color = StockDetailMuted, fontSize = 11.sp)
-            else if (quarterly == null) Text("گزارش‌های بنیادی دریافت نشدند.", color = StockDetailMuted, fontSize = 11.sp)
-            else {
+            if (codalLoading) {
+                Text("در حال دریافت گزارش‌های کدال...", color = StockDetailMuted, fontSize = 11.sp)
+            } else if (quarterly == null) {
+                Text("گزارش‌های بنیادی دریافت نشدند.", color = StockDetailMuted, fontSize = 11.sp)
+            } else {
                 Detail("وضعیت پوشش", if (quarterly!!.isComplete) "۸ فصل کامل" else "ناقص · ${quarterly!!.reports.size} گزارش")
                 Detail(
-                "رشد EPS سال‌به‌سال",
-                quarterly!!.analysis.latestEpsYearOverYearGrowthPercent
-                    ?.let { stockPercent(it.toDouble()) } ?: "نامشخص"
-            )
+                    "رشد EPS سال‌به‌سال",
+                    quarterly!!.analysis.latestEpsYearOverYearGrowthPercent
+                        ?.let { stockPercent(it.toDouble()) } ?: "نامشخص",
+                )
                 Detail("تعداد فصل‌های متوالی", quarterly!!.analysis.consecutiveQuarterCount.toString())
                 quarterly!!.searchError?.let { Text("خطای تکمیل جست‌وجو: $it", color = Color(0xFFF04452), fontSize = 10.sp) }
             }
         }
         StockDetailCard("داده‌های تکمیلی") {
-            Text("سهامداران عمده و ترکیب صندوق‌ها در این مرحله هنوز از منبع زنده به صفحه متصل نشده‌اند؛ عدد ساختگی نمایش داده نمی‌شود.",
-                color = StockDetailMuted, fontSize = 10.sp)
+            Text(
+                "سهامداران عمده و ترکیب صندوق‌ها در این مرحله هنوز از منبع زنده به صفحه متصل نشده‌اند؛ عدد ساختگی نمایش داده نمی‌شود.",
+                color = StockDetailMuted,
+                fontSize = 10.sp,
+            )
         }
         errors.forEach { (section, message) ->
             Text("خطای دریافت $section: $message", color = Color(0xFFF04452), fontSize = 9.sp)
         }
-        Text("منبع داده: TSETMC و Codal · آخرین داده‌ها ممکن است با تأخیر بازار منتشر شوند.",
-            color = StockDetailMuted, fontSize = 9.sp)
+        Text(
+            "منبع داده: TSETMC و Codal · آخرین داده‌ها ممکن است با تأخیر بازار منتشر شوند.",
+            color = StockDetailMuted,
+            fontSize = 9.sp,
+        )
     }
 }
 
 @Composable
-private fun StockDetailCard(title: String, content: @Composable () -> Unit) {
+private fun StockDetailCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
     Card(colors = CardDefaults.cardColors(containerColor = StockDetailPanel), shape = RoundedCornerShape(13.dp)) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, color = Color.White, fontSize = 13.sp)
@@ -215,7 +239,10 @@ private fun StockDetailCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Detail(label: String, value: String) {
+private fun Detail(
+    label: String,
+    value: String,
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = StockDetailMuted, fontSize = 10.sp)
         Text(value, color = Color.White, fontSize = 10.sp)
@@ -239,7 +266,10 @@ private fun StockPriceChart(values: List<Float>) {
     }
 }
 
-private fun stockRsi(values: List<Double>, period: Int = 14): Double? {
+private fun stockRsi(
+    values: List<Double>,
+    period: Int = 14,
+): Double? {
     if (values.size <= period) return null
     var gains = 0.0
     var losses = 0.0
@@ -252,11 +282,9 @@ private fun stockRsi(values: List<Double>, period: Int = 14): Double? {
     return 100.0 - 100.0 / (1.0 + rs)
 }
 
-private fun stockNumber(value: BigDecimal): String =
-    java.text.DecimalFormat("#,##0.##").format(value)
+private fun stockNumber(value: BigDecimal): String = java.text.DecimalFormat("#,##0.##").format(value)
 
-private fun stockPercent(value: Double): String =
-    (if (value > 0.0) "+" else "") + String.format(java.util.Locale.US, "%.2f%%", value)
+private fun stockPercent(value: Double): String = (if (value > 0.0) "+" else "") + String.format(java.util.Locale.US, "%.2f%%", value)
 
 private fun stockMoney(value: BigDecimal): String {
     val toman = value.divide(BigDecimal.TEN, 0, java.math.RoundingMode.HALF_UP)

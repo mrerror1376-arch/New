@@ -19,7 +19,7 @@ data class BacktestBar(
     val canBuy: Boolean = true,
     val canSell: Boolean = true,
     val lowerPriceLimit: BigDecimal? = null,
-    val upperPriceLimit: BigDecimal? = null
+    val upperPriceLimit: BigDecimal? = null,
 ) {
     init {
         require(lowerPriceLimit == null || lowerPriceLimit.signum() > 0)
@@ -32,7 +32,7 @@ data class BacktestCostModel(
     val buyFeeRate: BigDecimal,
     val sellFeeRate: BigDecimal,
     val slippageBasisPoints: BigDecimal = BigDecimal.ZERO,
-    val maxExposureFraction: BigDecimal = BigDecimal.ONE
+    val maxExposureFraction: BigDecimal = BigDecimal.ONE,
 ) {
     init {
         require(buyFeeRate.signum() >= 0 && buyFeeRate < BigDecimal.ONE)
@@ -55,21 +55,21 @@ data class BacktestTrade(
     val entryFee: BigDecimal,
     val exitFee: BigDecimal,
     val grossProfit: BigDecimal,
-    val netProfit: BigDecimal
+    val netProfit: BigDecimal,
 )
 
 data class BacktestEquityPoint(
     val time: Instant,
     val cash: BigDecimal,
     val marketValue: BigDecimal,
-    val equity: BigDecimal
+    val equity: BigDecimal,
 )
 
 data class BacktestOpenPosition(
     val entryTime: Instant,
     val quantity: Long,
     val entryPrice: BigDecimal,
-    val entryFee: BigDecimal
+    val entryFee: BigDecimal,
 )
 
 data class BacktestResult(
@@ -80,7 +80,7 @@ data class BacktestResult(
     val trades: List<BacktestTrade>,
     val equityCurve: List<BacktestEquityPoint>,
     val skippedOrders: Int,
-    val openPosition: BacktestOpenPosition?
+    val openPosition: BacktestOpenPosition?,
 )
 
 /**
@@ -90,26 +90,33 @@ data class BacktestResult(
  */
 class BacktestEngine(
     private val initialCapital: BigDecimal,
-    private val costs: BacktestCostModel
+    private val costs: BacktestCostModel,
 ) {
     init {
         require(initialCapital.signum() > 0)
     }
 
-    fun run(bars: List<BacktestBar>, strategy: BacktestStrategy): BacktestResult {
+    fun run(
+        bars: List<BacktestBar>,
+        strategy: BacktestStrategy,
+    ): BacktestResult {
         require(bars.size >= 2) { "At least two bars are required for next-open execution" }
         val first = bars.first().candle
         require(bars.all { it.candle.instrumentId == first.instrumentId && it.candle.interval == first.interval }) {
             "Backtest bars must belong to one instrument and interval"
         }
-        require(bars.all { bar ->
-            listOf(bar.candle.open, bar.candle.high, bar.candle.low, bar.candle.close)
-                .all { it.signum() > 0 }
-        }) { "Backtest execution requires strictly positive OHLC prices" }
-        require(bars.zipWithNext().all { (a, b) ->
-            b.candle.openTime.isAfter(a.candle.openTime) &&
-                !b.candle.openTime.isBefore(a.candle.closeTime)
-        }) { "Backtest bars must be chronological and non-overlapping" }
+        require(
+            bars.all { bar ->
+                listOf(bar.candle.open, bar.candle.high, bar.candle.low, bar.candle.close)
+                    .all { it.signum() > 0 }
+            },
+        ) { "Backtest execution requires strictly positive OHLC prices" }
+        require(
+            bars.zipWithNext().all { (a, b) ->
+                b.candle.openTime.isAfter(a.candle.openTime) &&
+                    !b.candle.openTime.isBefore(a.candle.closeTime)
+            },
+        ) { "Backtest bars must be chronological and non-overlapping" }
 
         var cash = initialCapital
         var position: BacktestOpenPosition? = null
@@ -129,8 +136,9 @@ class BacktestEngine(
                             skippedOrders++
                         } else {
                             val execution = applySlippage(candle.open, buy = true)
-                            val withinLimits = bar.lowerPriceLimit?.let { execution >= it } != false &&
-                                bar.upperPriceLimit?.let { execution <= it } != false
+                            val withinLimits =
+                                bar.lowerPriceLimit?.let { execution >= it } != false &&
+                                    bar.upperPriceLimit?.let { execution <= it } != false
                             if (!withinLimits) {
                                 skippedOrders++
                             } else {
@@ -154,8 +162,9 @@ class BacktestEngine(
                             skippedOrders++
                         } else {
                             val execution = applySlippage(candle.open, buy = false)
-                            val withinLimits = bar.lowerPriceLimit?.let { execution >= it } != false &&
-                                bar.upperPriceLimit?.let { execution <= it } != false
+                            val withinLimits =
+                                bar.lowerPriceLimit?.let { execution >= it } != false &&
+                                    bar.upperPriceLimit?.let { execution <= it } != false
                             if (!withinLimits) {
                                 skippedOrders++
                             } else {
@@ -163,15 +172,18 @@ class BacktestEngine(
                                 val exitFee = grossProceeds.multiply(costs.sellFeeRate)
                                 cash = cash.add(grossProceeds).subtract(exitFee)
                                 val entryPrincipal = open.entryPrice.multiply(BigDecimal.valueOf(open.quantity))
-                                val grossProfit = execution.subtract(open.entryPrice)
-                                    .multiply(BigDecimal.valueOf(open.quantity))
-                                val netProfit = grossProceeds.subtract(exitFee)
-                                    .subtract(entryPrincipal).subtract(open.entryFee)
-                                trades += BacktestTrade(
-                                    open.entryTime, candle.openTime, open.quantity,
-                                    open.entryPrice, execution, open.entryFee, exitFee,
-                                    grossProfit, netProfit
-                                )
+                                val grossProfit =
+                                    execution.subtract(open.entryPrice)
+                                        .multiply(BigDecimal.valueOf(open.quantity))
+                                val netProfit =
+                                    grossProceeds.subtract(exitFee)
+                                        .subtract(entryPrincipal).subtract(open.entryFee)
+                                trades +=
+                                    BacktestTrade(
+                                        open.entryTime, candle.openTime, open.quantity,
+                                        open.entryPrice, execution, open.entryFee, exitFee,
+                                        grossProfit, netProfit,
+                                    )
                                 position = null
                             }
                         }
@@ -181,16 +193,18 @@ class BacktestEngine(
             }
             pendingSignal = BacktestSignal.HOLD
 
-            val marketValue = position?.let {
-                candle.close.multiply(BigDecimal.valueOf(it.quantity))
-            } ?: BigDecimal.ZERO
+            val marketValue =
+                position?.let {
+                    candle.close.multiply(BigDecimal.valueOf(it.quantity))
+                } ?: BigDecimal.ZERO
             val equity = cash.add(marketValue)
             curve += BacktestEquityPoint(candle.closeTime, cash, marketValue, equity)
             if (equity > peakEquity) peakEquity = equity
             if (peakEquity.signum() > 0) {
-                val drawdown = peakEquity.subtract(equity)
-                    .divide(peakEquity, 12, RoundingMode.HALF_UP)
-                    .multiply(HUNDRED)
+                val drawdown =
+                    peakEquity.subtract(equity)
+                        .divide(peakEquity, 12, RoundingMode.HALF_UP)
+                        .multiply(HUNDRED)
                 if (drawdown > maximumDrawdown) maximumDrawdown = drawdown
             }
 
@@ -200,16 +214,26 @@ class BacktestEngine(
         }
 
         val finalEquity = curve.last().equity
-        val totalReturn = finalEquity.subtract(initialCapital)
-            .divide(initialCapital, 12, RoundingMode.HALF_UP)
-            .multiply(HUNDRED)
+        val totalReturn =
+            finalEquity.subtract(initialCapital)
+                .divide(initialCapital, 12, RoundingMode.HALF_UP)
+                .multiply(HUNDRED)
         return BacktestResult(
-            initialCapital, finalEquity, totalReturn, maximumDrawdown,
-            trades.toList(), curve.toList(), skippedOrders, position
+            initialCapital,
+            finalEquity,
+            totalReturn,
+            maximumDrawdown,
+            trades.toList(),
+            curve.toList(),
+            skippedOrders,
+            position,
         )
     }
 
-    private fun applySlippage(price: BigDecimal, buy: Boolean): BigDecimal {
+    private fun applySlippage(
+        price: BigDecimal,
+        buy: Boolean,
+    ): BigDecimal {
         // Preserve the exact input value and scale when no slippage is configured.
         if (costs.slippageBasisPoints.signum() == 0) return price
         val rate = costs.slippageBasisPoints.divide(BASIS_POINT_SCALE, 12, RoundingMode.HALF_UP)

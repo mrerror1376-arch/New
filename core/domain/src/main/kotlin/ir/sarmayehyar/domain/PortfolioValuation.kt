@@ -13,7 +13,7 @@ enum class PortfolioAssetType {
     FUND,
     GOLD,
     CURRENCY,
-    CASH
+    CASH,
 }
 
 /**
@@ -26,7 +26,7 @@ data class PortfolioAsset(
     val type: PortfolioAssetType,
     val quantity: BigDecimal,
     val averageBuyPriceRial: BigDecimal? = null,
-    val currentUnitPriceRial: BigDecimal? = null
+    val currentUnitPriceRial: BigDecimal? = null,
 ) {
     init {
         require(id.isNotBlank()) { "Asset id must not be blank" }
@@ -45,7 +45,7 @@ data class PortfolioAssetValuation(
     val assetId: String,
     val marketValueRial: BigDecimal?,
     val costBasisRial: BigDecimal?,
-    val unrealizedProfitLossRial: BigDecimal?
+    val unrealizedProfitLossRial: BigDecimal?,
 )
 
 data class PortfolioValuation(
@@ -56,7 +56,7 @@ data class PortfolioValuation(
     val totalCostBasisRial: BigDecimal,
     val costedAssetCount: Int,
     val unrealizedProfitLossRial: BigDecimal,
-    val profitLossAssetCount: Int
+    val profitLossAssetCount: Int,
 )
 
 /**
@@ -69,34 +69,39 @@ object PortfolioValuator {
             "Portfolio asset ids must be unique"
         }
 
-        val rows = assets.map { asset ->
-            val marketValue = asset.currentUnitPriceRial?.multiply(asset.quantity)
-            val costBasis = asset.averageBuyPriceRial?.multiply(asset.quantity)
-            val profitLoss = if (marketValue != null && costBasis != null) {
-                marketValue.subtract(costBasis)
-            } else {
-                null
+        val rows =
+            assets.map { asset ->
+                val marketValue = asset.currentUnitPriceRial?.multiply(asset.quantity)
+                val costBasis = asset.averageBuyPriceRial?.multiply(asset.quantity)
+                val profitLoss =
+                    if (marketValue != null && costBasis != null) {
+                        marketValue.subtract(costBasis)
+                    } else {
+                        null
+                    }
+                PortfolioAssetValuation(
+                    assetId = asset.id,
+                    marketValueRial = marketValue,
+                    costBasisRial = costBasis,
+                    unrealizedProfitLossRial = profitLoss,
+                )
             }
-            PortfolioAssetValuation(
-                assetId = asset.id,
-                marketValueRial = marketValue,
-                costBasisRial = costBasis,
-                unrealizedProfitLossRial = profitLoss
-            )
-        }
 
         return PortfolioValuation(
             assets = rows,
-            totalMarketValueRial = rows.mapNotNull { it.marketValueRial }
-                .fold(BigDecimal.ZERO, BigDecimal::add),
+            totalMarketValueRial =
+                rows.mapNotNull { it.marketValueRial }
+                    .fold(BigDecimal.ZERO, BigDecimal::add),
             valuedAssetCount = rows.count { it.marketValueRial != null },
             unpricedAssetCount = rows.count { it.marketValueRial == null },
-            totalCostBasisRial = rows.mapNotNull { it.costBasisRial }
-                .fold(BigDecimal.ZERO, BigDecimal::add),
+            totalCostBasisRial =
+                rows.mapNotNull { it.costBasisRial }
+                    .fold(BigDecimal.ZERO, BigDecimal::add),
             costedAssetCount = rows.count { it.costBasisRial != null },
-            unrealizedProfitLossRial = rows.mapNotNull { it.unrealizedProfitLossRial }
-                .fold(BigDecimal.ZERO, BigDecimal::add),
-            profitLossAssetCount = rows.count { it.unrealizedProfitLossRial != null }
+            unrealizedProfitLossRial =
+                rows.mapNotNull { it.unrealizedProfitLossRial }
+                    .fold(BigDecimal.ZERO, BigDecimal::add),
+            profitLossAssetCount = rows.count { it.unrealizedProfitLossRial != null },
         )
     }
 }

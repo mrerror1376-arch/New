@@ -14,7 +14,8 @@ class TsetmcBestLimitsParserTest {
 
     @Test
     fun `parses order-book updates without pretending they are a snapshot`() {
-        val payload = """
+        val payload =
+            """
             {"bestLimits":[{
               "number":1,
               "zOrdMeDem":12,
@@ -24,10 +25,11 @@ class TsetmcBestLimitsParserTest {
               "qTitMeDem":250000,
               "qTitMeOf":180000
             }]}
-        """.trimIndent()
-        val result = assertIs<ProviderResult.Success<List<TsetmcBestLimitUpdate>>>(
-            parser.parse(payload, receivedAt)
-        )
+            """.trimIndent()
+        val result =
+            assertIs<ProviderResult.Success<List<TsetmcBestLimitUpdate>>>(
+                parser.parse(payload, receivedAt),
+            )
         val update = result.value.single()
         assertEquals(1, update.levelNumber)
         assertEquals(12L, update.buyOrderCount)
@@ -40,41 +42,50 @@ class TsetmcBestLimitsParserTest {
 
     @Test
     fun `keeps unprovided order volumes null`() {
-        val payload = """
+        val payload =
+            """
             {"bestLimits":[{"number":1,"zOrdMeDem":2,"zOrdMeOf":3,"pMeDem":100,"pMeOf":101}]}
-        """.trimIndent()
-        val result = assertIs<ProviderResult.Success<List<TsetmcBestLimitUpdate>>>(
-            parser.parse(payload, receivedAt)
-        )
+            """.trimIndent()
+        val result =
+            assertIs<ProviderResult.Success<List<TsetmcBestLimitUpdate>>>(
+                parser.parse(payload, receivedAt),
+            )
         assertEquals(null, result.value.single().buyVolume)
         assertEquals(null, result.value.single().sellVolume)
     }
 
     @Test
     fun `accepts valid empty feed as empty updates`() {
-        val result = assertIs<ProviderResult.Success<List<TsetmcBestLimitUpdate>>>(
-            parser.parse("""{"bestLimits":[]}""", receivedAt)
-        )
+        val result =
+            assertIs<ProviderResult.Success<List<TsetmcBestLimitUpdate>>>(
+                parser.parse("""{"bestLimits":[]}""", receivedAt),
+            )
         assertEquals(emptyList(), result.value)
     }
 
     @Test
     fun `rejects missing level and negative counts`() {
-        val missingLevel = parser.parse(
-            """{"bestLimits":[{"pMeDem":100}]}""", receivedAt
-        )
-        val negativeCount = parser.parse(
-            """{"bestLimits":[{"number":1,"zOrdMeDem":-2}]}""", receivedAt
-        )
+        val missingLevel =
+            parser.parse(
+                """{"bestLimits":[{"pMeDem":100}]}""",
+                receivedAt,
+            )
+        val negativeCount =
+            parser.parse(
+                """{"bestLimits":[{"number":1,"zOrdMeDem":-2}]}""",
+                receivedAt,
+            )
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(missingLevel).error.kind)
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(negativeCount).error.kind)
     }
 
     @Test
     fun `rejects negative prices and malformed payload`() {
-        val negativePrice = parser.parse(
-            """{"bestLimits":[{"number":1,"pMeDem":-100}]}""", receivedAt
-        )
+        val negativePrice =
+            parser.parse(
+                """{"bestLimits":[{"number":1,"pMeDem":-100}]}""",
+                receivedAt,
+            )
         val malformed = parser.parse("""{"bestLimits":[ """, receivedAt)
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(negativePrice).error.kind)
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, assertIs<ProviderResult.Failure>(malformed).error.kind)
@@ -82,12 +93,13 @@ class TsetmcBestLimitsParserTest {
 
     @Test
     fun `rejects duplicate level numbers instead of merging ambiguous rows`() {
-        val payload = """
+        val payload =
+            """
             {"bestLimits":[
               {"number":1,"pMeDem":3150,"qTitMeDem":100},
               {"number":1,"pMeDem":3140,"qTitMeDem":200}
             ]}
-        """.trimIndent()
+            """.trimIndent()
         val result = assertIs<ProviderResult.Failure>(parser.parse(payload, receivedAt))
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }

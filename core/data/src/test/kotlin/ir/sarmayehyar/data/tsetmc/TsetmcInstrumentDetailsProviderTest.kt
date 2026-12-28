@@ -31,12 +31,15 @@ class TsetmcInstrumentDetailsProviderTest {
     private fun provider(
         body: String = payload,
         status: Int = 200,
-        onRequest: (String) -> Unit = {}
+        onRequest: (String) -> Unit = {},
     ): TsetmcInstrumentDetailsProvider {
-        val client = TsetmcRawClient(TsetmcHttpTransport { url ->
-            onRequest(url)
-            TsetmcHttpResponse(status, body, receivedAt, "application/json")
-        })
+        val client =
+            TsetmcRawClient(
+                TsetmcHttpTransport { url ->
+                    onRequest(url)
+                    TsetmcHttpResponse(status, body, receivedAt, "application/json")
+                },
+            )
         return TsetmcInstrumentDetailsProvider(client)
     }
 

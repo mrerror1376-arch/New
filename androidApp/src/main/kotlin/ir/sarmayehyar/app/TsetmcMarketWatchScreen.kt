@@ -32,15 +32,16 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 
-private val MarketWatchSymbols = setOf(
-    "فولاد", "فملی", "شپنا", "شتران", "خودرو",
-    "خساپا", "وبملت", "وتجارت", "شستا", "فارس"
-)
+private val MarketWatchSymbols =
+    setOf(
+        "فولاد", "فملی", "شپنا", "شتران", "خودرو",
+        "خساپا", "وبملت", "وتجارت", "شستا", "فارس",
+    )
 
 @Composable
 fun TsetmcMarketWatchScreen(
     gateway: TsetmcAndroidGateway,
-    watchlistOnly: Boolean
+    watchlistOnly: Boolean,
 ) {
     var quotes by remember { mutableStateOf<List<MarketWatchQuote>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -66,33 +67,34 @@ fun TsetmcMarketWatchScreen(
 
     LaunchedEffect(gateway) { refresh() }
 
-    val visibleQuotes = remember(quotes, watchlistOnly) {
-        val selected = if (watchlistOnly) quotes.filter { it.symbol in MarketWatchSymbols } else quotes
-        selected.sortedWith(
-            compareByDescending<MarketWatchQuote> { it.tradedValueRial ?: BigDecimal.ZERO }
-                .thenBy { it.symbol }
-        )
-    }
+    val visibleQuotes =
+        remember(quotes, watchlistOnly) {
+            val selected = if (watchlistOnly) quotes.filter { it.symbol in MarketWatchSymbols } else quotes
+            selected.sortedWith(
+                compareByDescending<MarketWatchQuote> { it.tradedValueRial ?: BigDecimal.ZERO }
+                    .thenBy { it.symbol },
+            )
+        }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
                 Text(
                     if (watchlistOnly) "دیده‌بان نمادها" else "نقشه بازار",
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
+                    fontSize = 17.sp,
                 )
                 Text(
                     if (watchlistOnly) "۱۰ نماد منتخب · منبع TSETMC" else "نمادهای دارای معامله · منبع TSETMC",
                     color = Color.Gray,
-                    fontSize = 11.sp
+                    fontSize = 11.sp,
                 )
             }
             Button(onClick = ::refresh, enabled = !loading) { Text("به‌روزرسانی") }
@@ -108,21 +110,24 @@ fun TsetmcMarketWatchScreen(
         }
 
         if (visibleQuotes.isNotEmpty()) {
-            val gainers = visibleQuotes.count { quote ->
-                val close = quote.closingPrice
-                val previous = quote.previousClose
-                close != null && previous != null && close > previous
-            }
-            val losers = visibleQuotes.count { quote ->
-                val close = quote.closingPrice
-                val previous = quote.previousClose
-                close != null && previous != null && close < previous
-            }
-            val totalValue = visibleQuotes.mapNotNull { it.tradedValueRial }
-                .fold(BigDecimal.ZERO, BigDecimal::add)
+            val gainers =
+                visibleQuotes.count { quote ->
+                    val close = quote.closingPrice
+                    val previous = quote.previousClose
+                    close != null && previous != null && close > previous
+                }
+            val losers =
+                visibleQuotes.count { quote ->
+                    val close = quote.closingPrice
+                    val previous = quote.previousClose
+                    close != null && previous != null && close < previous
+                }
+            val totalValue =
+                visibleQuotes.mapNotNull { it.tradedValueRial }
+                    .fold(BigDecimal.ZERO, BigDecimal::add)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 MarketSummaryCell("نماد", visibleQuotes.size.toString(), Modifier.weight(1f))
                 MarketSummaryCell("مثبت", gainers.toString(), Modifier.weight(1f))
@@ -133,7 +138,7 @@ fun TsetmcMarketWatchScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             items(visibleQuotes, key = { it.instrumentId.value }) { quote ->
                 MarketWatchQuoteRow(quote)
@@ -143,15 +148,19 @@ fun TsetmcMarketWatchScreen(
 }
 
 @Composable
-private fun MarketSummaryCell(label: String, value: String, modifier: Modifier = Modifier) {
+private fun MarketSummaryCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         modifier = modifier,
         color = Color(0xFF101010),
-        shape = MaterialTheme.shapes.small
+        shape = MaterialTheme.shapes.small,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(label, color = Color.Gray, fontSize = 9.sp, maxLines = 1)
             Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -161,28 +170,33 @@ private fun MarketSummaryCell(label: String, value: String, modifier: Modifier =
 
 @Composable
 private fun MarketWatchQuoteRow(quote: MarketWatchQuote) {
-    val changePercent = remember(quote.closingPrice, quote.previousClose) {
-        val close = quote.closingPrice
-        val previous = quote.previousClose
-        if (close == null || previous == null || previous.signum() <= 0) null
-        else close.subtract(previous)
-            .multiply(BigDecimal("100"))
-            .divide(previous, 2, RoundingMode.HALF_UP)
-    }
-    val changeColor = when {
-        changePercent == null || changePercent.signum() == 0 -> Color.Gray
-        changePercent.signum() > 0 -> Color(0xFF00C878)
-        else -> Color(0xFFF04452)
-    }
+    val changePercent =
+        remember(quote.closingPrice, quote.previousClose) {
+            val close = quote.closingPrice
+            val previous = quote.previousClose
+            if (close == null || previous == null || previous.signum() <= 0) {
+                null
+            } else {
+                close.subtract(previous)
+                    .multiply(BigDecimal("100"))
+                    .divide(previous, 2, RoundingMode.HALF_UP)
+            }
+        }
+    val changeColor =
+        when {
+            changePercent == null || changePercent.signum() == 0 -> Color.Gray
+            changePercent.signum() > 0 -> Color(0xFF00C878)
+            else -> Color(0xFFF04452)
+        }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color(0xFF101010),
-        shape = MaterialTheme.shapes.medium
+        shape = MaterialTheme.shapes.medium,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
@@ -194,7 +208,7 @@ private fun MarketWatchQuoteRow(quote: MarketWatchQuote) {
                     Text(
                         changePercent?.let { "%${it.toPlainString()}" } ?: "درصد نامشخص",
                         color = changeColor,
-                        fontSize = 11.sp
+                        fontSize = 11.sp,
                     )
                 }
             }

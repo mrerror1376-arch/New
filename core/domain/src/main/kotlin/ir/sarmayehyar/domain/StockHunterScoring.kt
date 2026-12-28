@@ -15,7 +15,9 @@ import kotlin.math.roundToInt
  * metrics: those are separate analytics and must never affect hunter ranking.
  */
 enum class HunterHorizon(val resistanceLookback: Int, val minimumHistory: Int) {
-    SHORT(10, 15), SWING(20, 25), POSITIONAL(60, 65)
+    SHORT(10, 15),
+    SWING(20, 25),
+    POSITIONAL(60, 65),
 }
 
 enum class HunterMode { ALL, BELOW_PEAK_ZONE, ABOVE_PEAK }
@@ -23,7 +25,7 @@ enum class HunterMode { ALL, BELOW_PEAK_ZONE, ABOVE_PEAK }
 enum class HunterRisk(val minimumTurnoverRial: Double, val stopLossPercent: Double) {
     LOW(500_000_000_000.0, 3.0),
     MEDIUM(200_000_000_000.0, 5.0),
-    HIGH(50_000_000_000.0, 8.0)
+    HIGH(50_000_000_000.0, 8.0),
 }
 
 data class HunterFlow(
@@ -32,7 +34,7 @@ data class HunterFlow(
     val individualBuyCount: Int,
     val individualSellCount: Int,
     val individualBuyValueRial: BigDecimal = BigDecimal.ZERO,
-    val individualSellValueRial: BigDecimal = BigDecimal.ZERO
+    val individualSellValueRial: BigDecimal = BigDecimal.ZERO,
 ) {
     init {
         require(individualBuyVolume >= 0 && individualSellVolume >= 0)
@@ -65,17 +67,18 @@ data class HunterScoreBreakdown(
     val rsiMacd: Double,
     val ichimoku: Double,
     val turnover: Double,
-    val fundamentalNeutral: Double = 50.0
+    val fundamentalNeutral: Double = 50.0,
 ) {
-    fun weightedTotal(): Int = (
-        flow * 0.25 +
-            volume * 0.12 +
-            relativeStrength * 0.12 +
-            breakout * 0.12 +
-            rsiMacd * 0.12 +
-            ichimoku * 0.10 +
-            turnover * 0.10 +
-            fundamentalNeutral * 0.07
+    fun weightedTotal(): Int =
+        (
+            flow * 0.25 +
+                volume * 0.12 +
+                relativeStrength * 0.12 +
+                breakout * 0.12 +
+                rsiMacd * 0.12 +
+                ichimoku * 0.10 +
+                turnover * 0.10 +
+                fundamentalNeutral * 0.07
         ).roundToInt().coerceIn(0, 100)
 }
 
@@ -85,7 +88,7 @@ data class HunterDataProvenance(
     val marketWatchEventTime: Int?,
     val candlesReceivedAt: Instant,
     val clientFlowReceivedAt: Instant,
-    val clientFlowTradingDate: LocalDate?
+    val clientFlowTradingDate: LocalDate?,
 )
 
 data class StockHunterCandidate(
@@ -111,7 +114,7 @@ data class StockHunterCandidate(
     val breakdown: HunterScoreBreakdown,
     val suggestedStopPrice: Double,
     val validSignal: Boolean,
-    val provenance: HunterDataProvenance? = null
+    val provenance: HunterDataProvenance? = null,
 )
 
 data class HunterInput(
@@ -127,7 +130,7 @@ data class HunterInput(
     val horizon: HunterHorizon,
     val risk: HunterRisk,
     val mode: HunterMode = HunterMode.ALL,
-    val enforceMinimumTurnover: Boolean = true
+    val enforceMinimumTurnover: Boolean = true,
 )
 
 object StockHunterScoring {
@@ -152,7 +155,10 @@ object StockHunterScoring {
         if (candles.any { it.instrumentId != input.instrumentId || it.interval != CandleInterval.ONE_DAY }) return null
         if (candles.zipWithNext().any { (a, b) ->
                 !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
-            }) return null
+            }
+        ) {
+            return null
+        }
         if (candles.any { candle ->
                 val open = candle.open.toDouble()
                 val high = candle.high.toDouble()
@@ -163,7 +169,10 @@ object StockHunterScoring {
                     !close.isFinite() || !volume.isFinite() ||
                     open <= 0.0 || high <= 0.0 || low <= 0.0 || close <= 0.0 ||
                     high < low || high < max(open, close) || low > min(open, close)
-            }) return null
+            }
+        ) {
+            return null
+        }
 
         val rawClose = candles.map { it.close.toDouble() }
         val rawHigh = candles.map { it.high.toDouble() }
@@ -190,7 +199,9 @@ object StockHunterScoring {
             close.any { !it.isFinite() || it <= 0.0 } ||
             high.any { !it.isFinite() || it <= 0.0 } ||
             low.any { !it.isFinite() || it <= 0.0 }
-        ) return null
+        ) {
+            return null
+        }
 
         val volume = candles.map { it.volume.toDouble() }
         if (volume.any { !it.isFinite() || it <= 0.0 }) return null
@@ -222,11 +233,12 @@ object StockHunterScoring {
         val rsi = rsi(close, 14)
         if (input.enforceMinimumTurnover && input.turnoverRial < input.risk.minimumTurnoverRial) return null
         if (input.risk == HunterRisk.LOW && rsi > 70.0) return null
-        val selected = when (input.mode) {
-            HunterMode.BELOW_PEAK_ZONE -> inZone
-            HunterMode.ABOVE_PEAK -> abovePeak
-            HunterMode.ALL -> nearResistance || inZone || reversal(last, close, high, rsi)
-        }
+        val selected =
+            when (input.mode) {
+                HunterMode.BELOW_PEAK_ZONE -> inZone
+                HunterMode.ABOVE_PEAK -> abovePeak
+                HunterMode.ALL -> nearResistance || inZone || reversal(last, close, high, rsi)
+            }
         if (!selected) return null
 
         val buy = if (usableFlow) input.flow.individualBuyVolume.toDouble() else 0.0
@@ -234,14 +246,20 @@ object StockHunterScoring {
         val buyValue = if (usableFlow) input.flow.individualBuyValueRial.toDouble() else 0.0
         val sellValue = if (usableFlow) input.flow.individualSellValueRial.toDouble() else 0.0
         val totalValue = buyValue + sellValue
-        val buyerPower = averagePerBuyer(buy, input.flow.individualBuyCount)
-            ?.let { buyAverage -> averagePerBuyer(sell, input.flow.individualSellCount)?.let { sellAverage ->
-                if (sellAverage > 0) buyAverage / sellAverage else null
-            } }
+        val buyerPower =
+            averagePerBuyer(buy, input.flow.individualBuyCount)
+                ?.let { buyAverage ->
+                    averagePerBuyer(sell, input.flow.individualSellCount)?.let { sellAverage ->
+                        if (sellAverage > 0) buyAverage / sellAverage else null
+                    }
+                }
         // Score real natural-person traded value; participant power remains volume per buyer.
-        var flowScore = if (usableFlow && totalValue > 0.0)
-            clamp(50.0 + (buyValue - sellValue) / totalValue * 50.0)
-        else 50.0
+        var flowScore =
+            if (usableFlow && totalValue > 0.0) {
+                clamp(50.0 + (buyValue - sellValue) / totalValue * 50.0)
+            } else {
+                50.0
+            }
         if (buyerPower != null) flowScore = clamp(flowScore + clamp((buyerPower - 1.0) * 12.0, -20.0, 20.0))
 
         val volumeAverage = average(volume.subList(lastIndex - 20, lastIndex))
@@ -262,8 +280,9 @@ object StockHunterScoring {
         val cloudTop = max(spanA, spanB)
         // Accuracy uses current traded value divided by the previous 20-session
         // average traded value. If that history is unavailable, use neutral 50.
-        val historicalTurnoverAverage = input.averageDailyTurnoverRial20?.takeIf { it > 0.0 }
-            ?: averagePreviousTurnoverRial20(candles)
+        val historicalTurnoverAverage =
+            input.averageDailyTurnoverRial20?.takeIf { it > 0.0 }
+                ?: averagePreviousTurnoverRial20(candles)
         val turnoverRatio = historicalTurnoverAverage?.let { input.turnoverRial / it }
         val turnoverScore = turnoverRatio?.let { clamp(50.0 + (it - 1.0) * 25.0) } ?: 50.0
         val breakoutRatio = last / resistance
@@ -276,42 +295,52 @@ object StockHunterScoring {
         // Finite source values do not guarantee finite derived values: division,
         // averaging, and subtraction can still overflow Double. Reject
         // such candidates rather than ranking or formatting fabricated infinities.
-        val derivedMetrics = listOfNotNull(
-            last, resistance, peak50, gap, rsi, volumeRatio,
-            returns1w, returns1m, returns3m, returns6m,
-            buyValue, sellValue, totalValue, buyerPower, flowScore, ema12, ema26, macdScore, momentumScore,
-            tenkan, kijun, spanA, spanB, cloudTop, turnoverRatio,
-            breakoutRatio, cloudRatio, netMoney, suggestedStopPrice
-        )
+        val derivedMetrics =
+            listOfNotNull(
+                last, resistance, peak50, gap, rsi, volumeRatio,
+                returns1w, returns1m, returns3m, returns6m,
+                buyValue, sellValue, totalValue, buyerPower, flowScore, ema12, ema26, macdScore, momentumScore,
+                tenkan, kijun, spanA, spanB, cloudTop, turnoverRatio,
+                breakoutRatio, cloudRatio, netMoney, suggestedStopPrice,
+            )
         if (derivedMetrics.any { !it.isFinite() }) return null
 
         // Validate raw score expressions before clamping. coerceIn() can turn
         // positive/negative infinity into an apparently valid 100/0 score.
-        val relativeStrengthRaw = input.marketAverageOneMonthReturnPercent?.let { benchmark ->
-            50.0 + ((returns1m ?: 0.0) - benchmark) * 5.0
-        } ?: 50.0
+        val relativeStrengthRaw =
+            input.marketAverageOneMonthReturnPercent?.let { benchmark ->
+                50.0 + ((returns1m ?: 0.0) - benchmark) * 5.0
+            } ?: 50.0
         val volumeRaw = 50.0 + ln(max(volumeRatio, 0.05)) * 28.0
         val breakoutRaw = 50.0 + (breakoutRatio - 1.0) * 500.0
         val ichimokuRaw = if (cloudTop > 0) 50.0 + (cloudRatio - 1.0) * 350.0 else 50.0
-        val rawScores = listOf(
-            flowScore, volumeRaw, relativeStrengthRaw, breakoutRaw,
-            momentumScore, ichimokuRaw, turnoverScore
-        )
+        val rawScores =
+            listOf(
+                flowScore,
+                volumeRaw,
+                relativeStrengthRaw,
+                breakoutRaw,
+                momentumScore,
+                ichimokuRaw,
+                turnoverScore,
+            )
         if (rawScores.any { !it.isFinite() }) return null
 
-        val breakdown = HunterScoreBreakdown(
-            flow = flowScore,
-            volume = clamp(volumeRaw),
-            // Without a verified market-index series, keep relative strength neutral.
-            relativeStrength = clamp(relativeStrengthRaw),
-            breakout = clamp(breakoutRaw),
-            rsiMacd = momentumScore,
-            ichimoku = clamp(ichimokuRaw),
-            turnover = turnoverScore
-        )
+        val breakdown =
+            HunterScoreBreakdown(
+                flow = flowScore,
+                volume = clamp(volumeRaw),
+                // Without a verified market-index series, keep relative strength neutral.
+                relativeStrength = clamp(relativeStrengthRaw),
+                breakout = clamp(breakoutRaw),
+                rsiMacd = momentumScore,
+                ichimoku = clamp(ichimokuRaw),
+                turnover = turnoverScore,
+            )
         val score = breakdown.weightedTotal()
-        val validSignal = breakout && compression && volumeRatio >= 1.5 &&
-            netMoney > 0.0 && (buyerPower ?: 0.0) > 1.0
+        val validSignal =
+            breakout && compression && volumeRatio >= 1.5 &&
+                netMoney > 0.0 && (buyerPower ?: 0.0) > 1.0
 
         return StockHunterCandidate(
             instrumentId = input.instrumentId,
@@ -335,29 +364,40 @@ object StockHunterScoring {
             score = score,
             breakdown = breakdown,
             suggestedStopPrice = suggestedStopPrice,
-            validSignal = validSignal
+            validSignal = validSignal,
         )
     }
 
-    private fun reversal(currentPrice: Double, close: List<Double>, high: List<Double>, currentRsi: Double): Boolean {
+    private fun reversal(
+        currentPrice: Double,
+        close: List<Double>,
+        high: List<Double>,
+        currentRsi: Double,
+    ): Boolean {
         val peak = high.takeLast(60).maxOrNull() ?: return false
-        val pastRsi = (0..9).mapNotNull { offset ->
-            if (close.size - offset >= 15) rsi(close.dropLast(offset), 14) else null
-        }.minOrNull() ?: return false
+        val pastRsi =
+            (0..9).mapNotNull { offset ->
+                if (close.size - offset >= 15) rsi(close.dropLast(offset), 14) else null
+            }.minOrNull() ?: return false
         return currentPrice <= peak * 0.9 && pastRsi < 40.0 &&
             currentRsi > pastRsi && close.last() > average(close.takeLast(5))
     }
 
-    private fun averagePerBuyer(volume: Double, count: Int): Double? =
-        if (count > 0 && volume > 0) volume / count else null
+    private fun averagePerBuyer(
+        volume: Double,
+        count: Int,
+    ): Double? = if (count > 0 && volume > 0) volume / count else null
 
-    private fun returnPercent(values: List<Double>, periods: Int, currentPrice: Double): Double? {
+    private fun returnPercent(
+        values: List<Double>,
+        periods: Int,
+        currentPrice: Double,
+    ): Double? {
         if (values.size <= periods || values[values.lastIndex - periods] <= 0) return null
         return (currentPrice / values[values.lastIndex - periods] - 1.0) * 100.0
     }
 
-    private fun average(values: List<Double>): Double =
-        if (values.isEmpty()) 0.0 else values.average()
+    private fun average(values: List<Double>): Double = if (values.isEmpty()) 0.0 else values.average()
 
     /** Uses exactly the previous 20 completed daily candles; partial baselines stay unavailable. */
     private fun averagePreviousTurnoverRial20(candles: List<MarketCandle>): Double? {
@@ -370,7 +410,10 @@ object StockHunterScoring {
         return average.takeIf { it.isFinite() && it > 0.0 }
     }
 
-    private fun rsi(values: List<Double>, period: Int): Double {
+    private fun rsi(
+        values: List<Double>,
+        period: Int,
+    ): Double {
         var gains = 0.0
         var losses = 0.0
         for (index in 1 until values.size) {
@@ -382,6 +425,9 @@ object StockHunterScoring {
         return if (gains + losses <= EPSILON) 50.0 else 100.0 * gains / (gains + losses)
     }
 
-    private fun clamp(value: Double, lower: Double = 0.0, upper: Double = 100.0): Double =
-        value.coerceIn(lower, upper)
+    private fun clamp(
+        value: Double,
+        lower: Double = 0.0,
+        upper: Double = 100.0,
+    ): Double = value.coerceIn(lower, upper)
 }

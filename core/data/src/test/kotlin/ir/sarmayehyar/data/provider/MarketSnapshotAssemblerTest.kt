@@ -22,7 +22,7 @@ class MarketSnapshotAssemblerTest {
         quality: DataQuality = DataQuality.VALID,
         reason: String? = null,
         instrumentId: InstrumentId = id,
-        receivedTime: Instant = received
+        receivedTime: Instant = received,
     ) = MarketObservation(
         instrumentId = instrumentId,
         metric = metric,
@@ -32,7 +32,7 @@ class MarketSnapshotAssemblerTest {
         receivedTime = receivedTime,
         source = "TSETMC",
         quality = quality,
-        qualityReason = reason
+        qualityReason = reason,
     )
 
     private fun assemble(vararg observations: MarketObservation) =
@@ -43,7 +43,7 @@ class MarketSnapshotAssemblerTest {
             source = "market-aggregate",
             observations = observations.toList(),
             now = now,
-            maxAgeSeconds = 60
+            maxAgeSeconds = 60,
         )
 
     @Test
@@ -58,9 +58,10 @@ class MarketSnapshotAssemblerTest {
     @Test
     fun `marks old valid observations stale without dropping their value`() {
         val old = observation(eventTime = now.minusSeconds(61))
-        val result = assertIs<ProviderResult.Success<*>>(
-            assembler.assemble(id, now, received, "aggregate", listOf(old), now, 60)
-        )
+        val result =
+            assertIs<ProviderResult.Success<*>>(
+                assembler.assemble(id, now, received, "aggregate", listOf(old), now, 60),
+            )
         val snapshot = result.value as ir.sarmayehyar.domain.MarketSnapshot
         val metric = snapshot.observation("last_price")!!
         assertEquals(DataQuality.STALE, metric.quality)
@@ -73,9 +74,10 @@ class MarketSnapshotAssemblerTest {
         val missing = observation("missing", null, null, DataQuality.MISSING, "not supplied")
         val invalid = observation("invalid", null, null, DataQuality.INVALID, "bad payload")
         val stale = observation("stale", BigDecimal("7"), now.minusSeconds(5), DataQuality.STALE, "provider stale")
-        val result = assertIs<ProviderResult.Success<*>>(
-            assembler.assemble(id, now, received, "aggregate", listOf(missing, invalid, stale), now, 60)
-        )
+        val result =
+            assertIs<ProviderResult.Success<*>>(
+                assembler.assemble(id, now, received, "aggregate", listOf(missing, invalid, stale), now, 60),
+            )
         val snapshot = result.value as ir.sarmayehyar.domain.MarketSnapshot
         assertEquals(DataQuality.MISSING, snapshot.observation("missing")?.quality)
         assertEquals(DataQuality.INVALID, snapshot.observation("invalid")?.quality)
@@ -86,13 +88,13 @@ class MarketSnapshotAssemblerTest {
     fun `rejects duplicate metrics and mixed instruments`() {
         assertEquals(
             ProviderFailureKind.INVALID_PAYLOAD,
-            assertIs<ProviderResult.Failure>(assemble(observation(), observation())).error.kind
+            assertIs<ProviderResult.Failure>(assemble(observation(), observation())).error.kind,
         )
         assertEquals(
             ProviderFailureKind.INVALID_PAYLOAD,
             assertIs<ProviderResult.Failure>(
-                assemble(observation(instrumentId = InstrumentId("other")))
-            ).error.kind
+                assemble(observation(instrumentId = InstrumentId("other"))),
+            ).error.kind,
         )
     }
 
@@ -101,20 +103,20 @@ class MarketSnapshotAssemblerTest {
         assertEquals(
             ProviderFailureKind.INVALID_PAYLOAD,
             assertIs<ProviderResult.Failure>(
-                assembler.assemble(id, now, received, "aggregate", emptyList(), now, 60)
-            ).error.kind
+                assembler.assemble(id, now, received, "aggregate", emptyList(), now, 60),
+            ).error.kind,
         )
         assertEquals(
             ProviderFailureKind.INVALID_PAYLOAD,
             assertIs<ProviderResult.Failure>(
-                assemble(observation(eventTime = now.plusSeconds(1)))
-            ).error.kind
+                assemble(observation(eventTime = now.plusSeconds(1))),
+            ).error.kind,
         )
         assertEquals(
             ProviderFailureKind.INVALID_PAYLOAD,
             assertIs<ProviderResult.Failure>(
-                assemble(observation(receivedTime = now.plusSeconds(1)))
-            ).error.kind
+                assemble(observation(receivedTime = now.plusSeconds(1))),
+            ).error.kind,
         )
     }
 
@@ -122,18 +124,19 @@ class MarketSnapshotAssemblerTest {
     fun `rejects observation events later than the snapshot timestamp`() {
         val snapshotTime = now.minusSeconds(20)
         val laterObservation = observation(eventTime = now.minusSeconds(10))
-        val result = assembler.assemble(
-            instrumentId = id,
-            snapshotTime = snapshotTime,
-            receivedAt = received,
-            source = "market-aggregate",
-            observations = listOf(laterObservation),
-            now = now,
-            maxAgeSeconds = 60
-        )
+        val result =
+            assembler.assemble(
+                instrumentId = id,
+                snapshotTime = snapshotTime,
+                receivedAt = received,
+                source = "market-aggregate",
+                observations = listOf(laterObservation),
+                now = now,
+                maxAgeSeconds = 60,
+            )
         assertEquals(
             ProviderFailureKind.INVALID_PAYLOAD,
-            assertIs<ProviderResult.Failure>(result).error.kind
+            assertIs<ProviderResult.Failure>(result).error.kind,
         )
     }
 }

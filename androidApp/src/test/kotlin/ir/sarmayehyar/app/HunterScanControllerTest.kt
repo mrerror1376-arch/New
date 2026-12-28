@@ -9,16 +9,16 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.MarketCandle
-import java.math.BigDecimal
-import java.time.Instant
-import java.time.LocalDate
-import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
 
 class HunterScanControllerTest {
     private val now = Instant.parse("2026-12-23T09:00:00Z")
@@ -57,8 +57,8 @@ class HunterScanControllerTest {
         gateway.marketWatchCallback!!(
             ProviderResult.Success(
                 listOf(quote(1, 60_000_000_000L), duplicate, quote(2, 60_000_000_000L)),
-                now
-            )
+                now,
+            ),
         )
 
         assertEquals(listOf("INS1", "INS2"), gateway.candleRequests.map { it.value })
@@ -73,10 +73,19 @@ class HunterScanControllerTest {
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
-        gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L).copy(
-            lastTradePrice = BigDecimal("110"), closingPrice = BigDecimal("109"),
-            minimumPrice = BigDecimal("108"), maximumPrice = BigDecimal("111")
-        )), now))
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(
+                    quote(1, 60_000_000_000L).copy(
+                        lastTradePrice = BigDecimal("110"),
+                        closingPrice = BigDecimal("109"),
+                        minimumPrice = BigDecimal("108"),
+                        maximumPrice = BigDecimal("111"),
+                    ),
+                ),
+                now,
+            ),
+        )
         assertEquals(1, gateway.candleRequests.size)
         assertTrue(states.last().candidates.isNotEmpty())
         assertEquals(110.0, states.last().candidates.first().lastPrice, 0.0001)
@@ -88,15 +97,18 @@ class HunterScanControllerTest {
         gateway.candleOverride = { id ->
             ProviderResult.Success(
                 candles(id).map { it.copy(tradedValueRial = BigDecimal("1000000000")) },
-                now
+                now,
             )
         }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
-        gateway.marketWatchCallback!!(ProviderResult.Success(
-            listOf(quote(1, 0).copy(tradedValueRial = null)), now
-        ))
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(quote(1, 0).copy(tradedValueRial = null)),
+                now,
+            ),
+        )
 
         assertEquals(1, states.last().evaluatedCount)
         assertEquals(0, states.last().skippedCount)
@@ -109,10 +121,19 @@ class HunterScanControllerTest {
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
-        gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L).copy(
-            lastTradePrice = BigDecimal("112"), closingPrice = BigDecimal("109"),
-            minimumPrice = BigDecimal("108"), maximumPrice = BigDecimal("111")
-        )), now))
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(
+                    quote(1, 60_000_000_000L).copy(
+                        lastTradePrice = BigDecimal("112"),
+                        closingPrice = BigDecimal("109"),
+                        minimumPrice = BigDecimal("108"),
+                        maximumPrice = BigDecimal("111"),
+                    ),
+                ),
+                now,
+            ),
+        )
 
         assertTrue(states.last().candidates.isEmpty())
         assertEquals(1, states.last().skippedCount)
@@ -124,10 +145,19 @@ class HunterScanControllerTest {
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
-        gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L).copy(
-            lastTradePrice = BigDecimal.ZERO, closingPrice = BigDecimal("109"),
-            minimumPrice = BigDecimal("108"), maximumPrice = BigDecimal("111")
-        )), now))
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(
+                    quote(1, 60_000_000_000L).copy(
+                        lastTradePrice = BigDecimal.ZERO,
+                        closingPrice = BigDecimal("109"),
+                        minimumPrice = BigDecimal("108"),
+                        maximumPrice = BigDecimal("111"),
+                    ),
+                ),
+                now,
+            ),
+        )
 
         assertTrue(states.last().candidates.isEmpty())
         assertEquals(1, states.last().skippedCount)
@@ -174,9 +204,11 @@ class HunterScanControllerTest {
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
-        gateway.marketWatchCallback!!(ProviderResult.Failure(
-            ProviderFailure(ProviderFailureKind.NETWORK, "offline", now, retryable = true)
-        ))
+        gateway.marketWatchCallback!!(
+            ProviderResult.Failure(
+                ProviderFailure(ProviderFailureKind.NETWORK, "offline", now, retryable = true),
+            ),
+        )
 
         assertEquals("offline", states.last().error)
         assertFalse(states.last().loading)
@@ -190,11 +222,16 @@ class HunterScanControllerTest {
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
-        gateway.marketWatchCallback!!(ProviderResult.Success(listOf(
-            quote(1, 100, volume = 0),
-            quote(2, 0),
-            quote(3, 60_000_000_000L)
-        ), now))
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(
+                    quote(1, 100, volume = 0),
+                    quote(2, 0),
+                    quote(3, 60_000_000_000L),
+                ),
+                now,
+            ),
+        )
 
         assertEquals(listOf("INS2", "INS3"), gateway.candleRequests.map { it.value })
         assertEquals(3, states.last().universeCount)
@@ -249,7 +286,6 @@ class HunterScanControllerTest {
         assertNull(states.last().error)
     }
 
-
     @Test
     fun fewerThanSixtyFiveValidCandlesAreSkippedWithoutFlowRequest() {
         val gateway = FakeHunterGateway()
@@ -283,10 +319,11 @@ class HunterScanControllerTest {
     fun incompleteCurrentDayCandleDoesNotCountTowardMinimumHistory() {
         val gateway = FakeHunterGateway()
         gateway.candleOverride = { id ->
-            val incomplete = candles(id).last().copy(
-                openTime = now,
-                closeTime = now.plusSeconds(86_400L)
-            )
+            val incomplete =
+                candles(id).last().copy(
+                    openTime = now,
+                    closeTime = now.plusSeconds(86_400L),
+                )
             ProviderResult.Success(candles(id).take(64) + incomplete, now)
         }
         val states = mutableListOf<HunterScanUiState>()
@@ -305,9 +342,13 @@ class HunterScanControllerTest {
         val gateway = FakeHunterGateway()
         gateway.candleOverride = { id ->
             val history = candles(id)
-            ProviderResult.Success(history.dropLast(1) + history.last().copy(
-                instrumentId = InstrumentId("OTHER")
-            ), now)
+            ProviderResult.Success(
+                history.dropLast(1) +
+                    history.last().copy(
+                        instrumentId = InstrumentId("OTHER"),
+                    ),
+                now,
+            )
         }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
@@ -326,11 +367,12 @@ class HunterScanControllerTest {
         gateway.candleOverride = { id ->
             val history = candles(id)
             ProviderResult.Success(
-                history.dropLast(1) + history.last().copy(
-                    openTime = history[68].openTime,
-                    closeTime = history[68].closeTime
-                ),
-                now
+                history.dropLast(1) +
+                    history.last().copy(
+                        openTime = history[68].openTime,
+                        closeTime = history[68].closeTime,
+                    ),
+                now,
             )
         }
         val states = mutableListOf<HunterScanUiState>()
@@ -350,10 +392,11 @@ class HunterScanControllerTest {
         gateway.candleOverride = { id ->
             val history = candles(id)
             ProviderResult.Success(
-                history.dropLast(1) + history.last().copy(
-                    openTime = history[68].closeTime.minusSeconds(3_600L)
-                ),
-                now
+                history.dropLast(1) +
+                    history.last().copy(
+                        openTime = history[68].closeTime.minusSeconds(3_600L),
+                    ),
+                now,
             )
         }
         val states = mutableListOf<HunterScanUiState>()
@@ -386,10 +429,16 @@ class HunterScanControllerTest {
     @Test
     fun unusableZeroClientFlowKeepsSymbolWithNeutralFlowScore() {
         val gateway = FakeHunterGateway()
-        gateway.flowOverride = ProviderResult.Success(listOf(validFlow().copy(
-            naturalBuyVolume = BigDecimal.ZERO, naturalSellVolume = BigDecimal.ZERO,
-            naturalBuyCount = 0, naturalSellCount = 0
-        )), now)
+        gateway.flowOverride =
+            ProviderResult.Success(
+                listOf(
+                    validFlow().copy(
+                        naturalBuyVolume = BigDecimal.ZERO, naturalSellVolume = BigDecimal.ZERO,
+                        naturalBuyCount = 0, naturalSellCount = 0,
+                    ),
+                ),
+                now,
+            )
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
@@ -416,27 +465,34 @@ class HunterScanControllerTest {
     @Test
     fun latestEligibleClientFlowDayPassesActualNaturalTradeValuesIntoHunter() {
         val gateway = FakeHunterGateway()
-        gateway.flowOverride = ProviderResult.Success(listOf(
-            validFlow(LocalDate.parse("2026-12-22")).copy(
-                naturalBuyValue = BigDecimal("900000"),
-                naturalSellValue = BigDecimal("100000")
-            ),
-            validFlow(LocalDate.parse("2026-12-24")).copy(
-                naturalBuyValue = BigDecimal("9000000"),
-                naturalSellValue = BigDecimal.ZERO
-            ),
-            validFlow(LocalDate.parse("2026-12-23")).copy(
-                naturalBuyValue = BigDecimal("400000"),
-                naturalSellValue = BigDecimal("150000")
+        gateway.flowOverride =
+            ProviderResult.Success(
+                listOf(
+                    validFlow(LocalDate.parse("2026-12-22")).copy(
+                        naturalBuyValue = BigDecimal("900000"),
+                        naturalSellValue = BigDecimal("100000"),
+                    ),
+                    validFlow(LocalDate.parse("2026-12-24")).copy(
+                        naturalBuyValue = BigDecimal("9000000"),
+                        naturalSellValue = BigDecimal.ZERO,
+                    ),
+                    validFlow(LocalDate.parse("2026-12-23")).copy(
+                        naturalBuyValue = BigDecimal("400000"),
+                        naturalSellValue = BigDecimal("150000"),
+                    ),
+                ),
+                now,
             )
-        ), now)
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
 
         controller.scan()
-        gateway.marketWatchCallback!!(ProviderResult.Success(
-            listOf(quote(1, 60_000_000_000L)), now
-        ))
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(quote(1, 60_000_000_000L)),
+                now,
+            ),
+        )
 
         val candidate = states.last().candidates.single()
         assertEquals(250_000.0, candidate.netIndividualMoneyRial, 0.0001)
@@ -539,7 +595,6 @@ class HunterScanControllerTest {
         assertTrue(gateway.flowRequests.isEmpty())
     }
 
-
     @Test
     fun disposePreventsLateMarketWatchResponseAndFutureScans() {
         val gateway = FakeHunterGateway()
@@ -595,9 +650,12 @@ class HunterScanControllerTest {
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, scheduler)
         controller.scan()
-        gateway.marketWatchCallback!!(ProviderResult.Success(
-            listOf(quote(1, 120_000_000_000L), quote(2, 60_000_000_000L)), now
-        ))
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(quote(1, 120_000_000_000L), quote(2, 60_000_000_000L)),
+                now,
+            ),
+        )
         assertEquals(1, gateway.candleRequests.size)
         scheduler.runNext()
         assertEquals(2, gateway.candleRequests.size)
@@ -634,14 +692,16 @@ class HunterScanControllerTest {
         controller.scan()
         val callback = gateway.marketWatchCallback!!
         val start = CountDownLatch(1)
-        val callbackThread = Thread {
-            start.await()
-            callback(ProviderResult.Success(emptyList(), now))
-        }
-        val timeoutThread = Thread {
-            start.await()
-            scheduler.runNext()
-        }
+        val callbackThread =
+            Thread {
+                start.await()
+                callback(ProviderResult.Success(emptyList(), now))
+            }
+        val timeoutThread =
+            Thread {
+                start.await()
+                scheduler.runNext()
+            }
 
         callbackThread.start()
         timeoutThread.start()
@@ -653,7 +713,7 @@ class HunterScanControllerTest {
         assertFalse(states.last().loading)
         assertTrue(
             states.last().error == "مهلت دریافت اطلاعات بازار به پایان رسید" ||
-                states.last().error == "نماد دارای معامله و ارزش معاملات معتبر پیدا نشد"
+                states.last().error == "نماد دارای معامله و ارزش معاملات معتبر پیدا نشد",
         )
         assertTrue(gateway.candleRequests.isEmpty())
     }
@@ -679,21 +739,25 @@ class HunterScanControllerTest {
     fun intradayIntervalsAreRequestedOnceAndReportedIndependently() {
         val gateway = FakeHunterGateway()
         val instrument = InstrumentId("INS1")
-        gateway.intradayOverride = ProviderResult.Success(
-            mapOf(
-                CandleInterval.FIVE_MINUTES to intradayCandles(
-                    instrument, CandleInterval.FIVE_MINUTES, listOf("2026-12-23"), 20
+        gateway.intradayOverride =
+            ProviderResult.Success(
+                mapOf(
+                    CandleInterval.FIVE_MINUTES to
+                        intradayCandles(
+                            instrument, CandleInterval.FIVE_MINUTES, listOf("2026-12-23"), 20,
+                        ),
+                    CandleInterval.ONE_HOUR to
+                        intradayCandles(
+                            instrument, CandleInterval.ONE_HOUR, listOf("2026-12-22", "2026-12-23"), 4,
+                        ),
+                    CandleInterval.THREE_HOURS to
+                        intradayCandles(
+                            instrument, CandleInterval.THREE_HOURS,
+                            listOf("2026-12-21", "2026-12-22", "2026-12-23"), 2,
+                        ),
                 ),
-                CandleInterval.ONE_HOUR to intradayCandles(
-                    instrument, CandleInterval.ONE_HOUR, listOf("2026-12-22", "2026-12-23"), 4
-                ),
-                CandleInterval.THREE_HOURS to intradayCandles(
-                    instrument, CandleInterval.THREE_HOURS,
-                    listOf("2026-12-21", "2026-12-22", "2026-12-23"), 2
-                )
-            ),
-            now
-        )
+                now,
+            )
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
@@ -738,14 +802,15 @@ class HunterScanControllerTest {
         instrumentId: InstrumentId,
         interval: CandleInterval,
         dates: List<String>,
-        barsPerSession: Int
+        barsPerSession: Int,
     ): List<MarketCandle> {
-        val minutes = when (interval) {
-            CandleInterval.FIVE_MINUTES -> 5L
-            CandleInterval.ONE_HOUR -> 60L
-            CandleInterval.THREE_HOURS -> 180L
-            else -> error("Unsupported test interval")
-        }
+        val minutes =
+            when (interval) {
+                CandleInterval.FIVE_MINUTES -> 5L
+                CandleInterval.ONE_HOUR -> 60L
+                CandleInterval.THREE_HOURS -> 180L
+                else -> error("Unsupported test interval")
+            }
         val zone = java.time.ZoneId.of("Asia/Tehran")
         return dates.flatMap { rawDate ->
             val date = LocalDate.parse(rawDate)
@@ -756,7 +821,7 @@ class HunterScanControllerTest {
                 MarketCandle(
                     instrumentId, interval, open, close,
                     price, price.add(BigDecimal.ONE), price.subtract(BigDecimal.ONE),
-                    price, 1_000L, "test"
+                    price, 1_000L, "test",
                 )
             }
         }
@@ -764,15 +829,21 @@ class HunterScanControllerTest {
 
     private class FakeTimeoutScheduler : HunterScanTimeoutScheduler {
         private data class Pending(val task: () -> Unit, var cancelled: Boolean = false)
+
         private val pending = mutableListOf<Pending>()
         val scheduledDelays = mutableListOf<Long>()
-        override fun schedule(delayMillis: Long, task: () -> Unit): HunterScanCancellation {
+
+        override fun schedule(
+            delayMillis: Long,
+            task: () -> Unit,
+        ): HunterScanCancellation {
             assertTrue(delayMillis > 0L)
             scheduledDelays += delayMillis
             val entry = Pending(task)
             pending += entry
             return HunterScanCancellation { entry.cancelled = true }
         }
+
         fun runNext() {
             val entry = pending.firstOrNull { !it.cancelled } ?: error("No active timeout was scheduled")
             entry.cancelled = true
@@ -780,16 +851,21 @@ class HunterScanControllerTest {
         }
     }
 
-    private fun validFlow(date: LocalDate = LocalDate.parse("2026-12-23")) = ClientTypeDailyActivity(
-        tradingDate = date,
-        naturalBuyVolume = BigDecimal("1000"), legalBuyVolume = BigDecimal.ZERO,
-        naturalSellVolume = BigDecimal("500"), legalSellVolume = BigDecimal.ZERO,
-        naturalBuyValue = BigDecimal("100000"), legalBuyValue = BigDecimal.ZERO,
-        naturalSellValue = BigDecimal("50000"), legalSellValue = BigDecimal.ZERO,
-        naturalBuyCount = 10, legalBuyCount = 0, naturalSellCount = 10, legalSellCount = 0
-    )
+    private fun validFlow(date: LocalDate = LocalDate.parse("2026-12-23")) =
+        ClientTypeDailyActivity(
+            tradingDate = date,
+            naturalBuyVolume = BigDecimal("1000"), legalBuyVolume = BigDecimal.ZERO,
+            naturalSellVolume = BigDecimal("500"), legalSellVolume = BigDecimal.ZERO,
+            naturalBuyValue = BigDecimal("100000"), legalBuyValue = BigDecimal.ZERO,
+            naturalSellValue = BigDecimal("50000"), legalSellValue = BigDecimal.ZERO,
+            naturalBuyCount = 10, legalBuyCount = 0, naturalSellCount = 10, legalSellCount = 0,
+        )
 
-    private fun quote(number: Int, value: Long, volume: Long = 1_000L) = MarketWatchQuote(
+    private fun quote(
+        number: Int,
+        value: Long,
+        volume: Long = 1_000L,
+    ) = MarketWatchQuote(
         instrumentId = InstrumentId("INS$number"),
         symbol = "SYM$number",
         fullName = "Symbol $number",
@@ -806,7 +882,7 @@ class HunterScanControllerTest {
         baseVolume = null,
         eventDate = 20261223,
         eventTime = 123045,
-        receivedAt = now
+        receivedAt = now,
     )
 
     private inner class FakeHunterGateway : HunterScanGateway {
@@ -830,7 +906,7 @@ class HunterScanControllerTest {
 
         override fun fetchMarketWatch(
             query: MarketWatchQuery,
-            callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit
+            callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit,
         ) {
             marketWatchCalls++
             if (throwMarketWatch) throw IllegalStateException("market watch unavailable")
@@ -841,7 +917,7 @@ class HunterScanControllerTest {
             instrumentId: InstrumentId,
             from: Instant,
             until: Instant,
-            callback: (ProviderResult<List<MarketCandle>>) -> Unit
+            callback: (ProviderResult<List<MarketCandle>>) -> Unit,
         ) {
             candleRequests += instrumentId
             if (throwCandles) throw IllegalStateException("candle service unavailable")
@@ -856,12 +932,15 @@ class HunterScanControllerTest {
             instrumentId: InstrumentId,
             fromDate: LocalDate,
             throughDate: LocalDate,
-            callback: (ProviderResult<List<ClientTypeDailyActivity>>) -> Unit
+            callback: (ProviderResult<List<ClientTypeDailyActivity>>) -> Unit,
         ) {
             flowRequests += instrumentId
             if (throwFlow) throw IllegalStateException("client flow unavailable")
-            if (deferFlow) pendingFlowCallbacks += callback
-            else callback(flowOverride ?: ProviderResult.Success(listOf(validFlow()), now))
+            if (deferFlow) {
+                pendingFlowCallbacks += callback
+            } else {
+                callback(flowOverride ?: ProviderResult.Success(listOf(validFlow()), now))
+            }
         }
 
         override fun fetchIntradayIntervals(
@@ -869,13 +948,18 @@ class HunterScanControllerTest {
             from: Instant,
             until: Instant,
             intervals: Set<CandleInterval>,
-            callback: (ProviderResult<Map<CandleInterval, List<MarketCandle>>>) -> Unit
+            callback: (ProviderResult<Map<CandleInterval, List<MarketCandle>>>) -> Unit,
         ) {
             intradayRequests += instrumentId
-            if (deferIntraday) pendingIntradayCallbacks += callback
-            else callback(intradayOverride ?: ProviderResult.Failure(
-                ProviderFailure(ProviderFailureKind.PROVIDER_UNAVAILABLE, "intraday unavailable", now, false)
-            ))
+            if (deferIntraday) {
+                pendingIntradayCallbacks += callback
+            } else {
+                callback(
+                    intradayOverride ?: ProviderResult.Failure(
+                        ProviderFailure(ProviderFailureKind.PROVIDER_UNAVAILABLE, "intraday unavailable", now, false),
+                    ),
+                )
+            }
         }
     }
 
@@ -892,7 +976,7 @@ class HunterScanControllerTest {
                 low = BigDecimal("99"),
                 close = BigDecimal("100"),
                 volume = 1_000L,
-                source = "test"
+                source = "test",
             )
         }
 }

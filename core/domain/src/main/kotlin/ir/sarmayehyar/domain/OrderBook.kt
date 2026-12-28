@@ -5,13 +5,15 @@ import java.time.Instant
 import java.util.TreeMap
 
 enum class OrderBookSide { BID, ASK }
+
 enum class OrderBookChangeAction { UPSERT, REMOVE }
+
 enum class OrderBookStatus { AWAITING_SNAPSHOT, COMPLETE, INCOMPLETE, INVALID }
 
 data class OrderBookLevel(
     val price: BigDecimal,
     val volume: BigDecimal,
-    val orderCount: Long?
+    val orderCount: Long?,
 ) {
     init {
         require(price.signum() > 0) { "Order-book price must be positive" }
@@ -24,7 +26,7 @@ data class OrderBookChange(
     val side: OrderBookSide,
     val action: OrderBookChangeAction,
     val price: BigDecimal,
-    val level: OrderBookLevel? = null
+    val level: OrderBookLevel? = null,
 ) {
     init {
         require(price.signum() > 0) { "Changed price must be positive" }
@@ -50,17 +52,21 @@ sealed interface SequencedOrderBookEvent {
         override val sequence: Long,
         override val eventTime: Instant,
         val bids: List<OrderBookLevel>,
-        val asks: List<OrderBookLevel>
+        val asks: List<OrderBookLevel>,
     ) : SequencedOrderBookEvent {
-        init { require(sequence >= 0) { "Sequence must not be negative" } }
+        init {
+            require(sequence >= 0) { "Sequence must not be negative" }
+        }
     }
 
     data class Delta(
         override val sequence: Long,
         override val eventTime: Instant,
-        val changes: List<OrderBookChange>
+        val changes: List<OrderBookChange>,
     ) : SequencedOrderBookEvent {
-        init { require(sequence >= 0) { "Sequence must not be negative" } }
+        init {
+            require(sequence >= 0) { "Sequence must not be negative" }
+        }
     }
 }
 
@@ -70,7 +76,7 @@ data class ReconstructedOrderBook(
     val eventTime: Instant? = null,
     val bids: List<OrderBookLevel> = emptyList(),
     val asks: List<OrderBookLevel> = emptyList(),
-    val reason: String? = "A verified baseline snapshot is required"
+    val reason: String? = "A verified baseline snapshot is required",
 ) {
     init {
         require((status == OrderBookStatus.COMPLETE) == (lastSequence != null && eventTime != null)) {
@@ -103,15 +109,16 @@ data class ReconstructedOrderBook(
 class OrderBookReconstructor {
     fun apply(
         current: ReconstructedOrderBook = ReconstructedOrderBook(),
-        event: SequencedOrderBookEvent
-    ): ReconstructedOrderBook = when (event) {
-        is SequencedOrderBookEvent.Snapshot -> applySnapshot(current, event)
-        is SequencedOrderBookEvent.Delta -> applyDelta(current, event)
-    }
+        event: SequencedOrderBookEvent,
+    ): ReconstructedOrderBook =
+        when (event) {
+            is SequencedOrderBookEvent.Snapshot -> applySnapshot(current, event)
+            is SequencedOrderBookEvent.Delta -> applyDelta(current, event)
+        }
 
     private fun applySnapshot(
         current: ReconstructedOrderBook,
-        snapshot: SequencedOrderBookEvent.Snapshot
+        snapshot: SequencedOrderBookEvent.Snapshot,
     ): ReconstructedOrderBook {
         if (current.lastSequence != null && snapshot.sequence < current.lastSequence) {
             return invalid("Snapshot sequence moved backwards")
@@ -132,13 +139,13 @@ class OrderBookReconstructor {
             eventTime = snapshot.eventTime,
             bids = bids,
             asks = asks,
-            reason = null
+            reason = null,
         )
     }
 
     private fun applyDelta(
         current: ReconstructedOrderBook,
-        delta: SequencedOrderBookEvent.Delta
+        delta: SequencedOrderBookEvent.Delta,
     ): ReconstructedOrderBook {
         if (current.status != OrderBookStatus.COMPLETE || current.lastSequence == null) {
             return incomplete("Delta received before a verified snapshot")
@@ -174,29 +181,34 @@ class OrderBookReconstructor {
             eventTime = delta.eventTime,
             bids = sortedBids,
             asks = sortedAsks,
-            reason = null
+            reason = null,
         )
     }
 
-    private fun priceMap() = TreeMap<BigDecimal, OrderBookLevel> { left, right ->
-        left.compareTo(right)
-    }
+    private fun priceMap() =
+        TreeMap<BigDecimal, OrderBookLevel> { left, right ->
+            left.compareTo(right)
+        }
 
     private fun hasDuplicatePrices(levels: List<OrderBookLevel>): Boolean {
         val sorted = levels.map { it.price }.sorted()
         return sorted.zipWithNext().any { (left, right) -> left.compareTo(right) == 0 }
     }
 
-    private fun isCrossed(bids: List<OrderBookLevel>, asks: List<OrderBookLevel>): Boolean =
-        bids.isNotEmpty() && asks.isNotEmpty() && bids.first().price >= asks.first().price
+    private fun isCrossed(
+        bids: List<OrderBookLevel>,
+        asks: List<OrderBookLevel>,
+    ): Boolean = bids.isNotEmpty() && asks.isNotEmpty() && bids.first().price >= asks.first().price
 
-    private fun incomplete(reason: String) = ReconstructedOrderBook(
-        status = OrderBookStatus.INCOMPLETE,
-        reason = reason
-    )
+    private fun incomplete(reason: String) =
+        ReconstructedOrderBook(
+            status = OrderBookStatus.INCOMPLETE,
+            reason = reason,
+        )
 
-    private fun invalid(reason: String) = ReconstructedOrderBook(
-        status = OrderBookStatus.INVALID,
-        reason = reason
-    )
+    private fun invalid(reason: String) =
+        ReconstructedOrderBook(
+            status = OrderBookStatus.INVALID,
+            reason = reason,
+        )
 }

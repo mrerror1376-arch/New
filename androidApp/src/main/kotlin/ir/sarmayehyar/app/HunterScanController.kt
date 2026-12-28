@@ -1,33 +1,32 @@
 package ir.sarmayehyar.app
 
-import ir.sarmayehyar.data.provider.MarketWatchQuote
+import android.os.Handler
+import android.os.Looper
 import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
 import ir.sarmayehyar.data.provider.MarketWatchQuery
-import ir.sarmayehyar.data.provider.ProviderResult
+import ir.sarmayehyar.data.provider.MarketWatchQuote
 import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
-import ir.sarmayehyar.domain.HunterFlow
+import ir.sarmayehyar.data.provider.ProviderResult
+import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.HunterDataProvenance
+import ir.sarmayehyar.domain.HunterFlow
 import ir.sarmayehyar.domain.HunterHorizon
+import ir.sarmayehyar.domain.HunterInput
 import ir.sarmayehyar.domain.HunterMode
 import ir.sarmayehyar.domain.HunterRisk
-import ir.sarmayehyar.domain.CandleInterval
+import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.StockHunterCandidate
 import ir.sarmayehyar.domain.StockHunterScoring
 import ir.sarmayehyar.domain.TechnicalIndicators
-import ir.sarmayehyar.domain.HunterInput
-import ir.sarmayehyar.domain.InstrumentId
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.ConcurrentHashMap
-import android.os.Handler
-import android.os.Looper
-
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Schedules a callback on the Android main thread and can cancel it. */
 fun interface HunterScanCancellation {
@@ -35,7 +34,10 @@ fun interface HunterScanCancellation {
 }
 
 fun interface HunterScanTimeoutScheduler {
-    fun schedule(delayMillis: Long, task: () -> Unit): HunterScanCancellation
+    fun schedule(
+        delayMillis: Long,
+        task: () -> Unit,
+    ): HunterScanCancellation
 }
 
 private fun neutralHunterFlow() = HunterFlow(0L, 0L, 0, 0)
@@ -48,7 +50,10 @@ private fun Long.toIntExact(): Int {
 private class MainThreadHunterScanTimeoutScheduler : HunterScanTimeoutScheduler {
     private val handler = Handler(Looper.getMainLooper())
 
-    override fun schedule(delayMillis: Long, task: () -> Unit): HunterScanCancellation {
+    override fun schedule(
+        delayMillis: Long,
+        task: () -> Unit,
+    ): HunterScanCancellation {
         val runnable = Runnable(task)
         handler.postDelayed(runnable, delayMillis)
         return HunterScanCancellation { handler.removeCallbacks(runnable) }
@@ -58,20 +63,23 @@ private class MainThreadHunterScanTimeoutScheduler : HunterScanTimeoutScheduler 
 interface HunterScanGateway {
     fun fetchMarketWatch(
         query: MarketWatchQuery = MarketWatchQuery(),
-        callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit
+        callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit,
     )
+
     fun fetchDailyCandles(
         instrumentId: InstrumentId,
         from: Instant,
         until: Instant,
-        callback: (ProviderResult<List<MarketCandle>>) -> Unit
+        callback: (ProviderResult<List<MarketCandle>>) -> Unit,
     )
+
     fun fetchClientTypeHistory(
         instrumentId: InstrumentId,
         fromDate: LocalDate,
         throughDate: LocalDate,
-        callback: (ProviderResult<List<ClientTypeDailyActivity>>) -> Unit
+        callback: (ProviderResult<List<ClientTypeDailyActivity>>) -> Unit,
     )
+
     /**
      * Current-day client activity, matching Accuracy's GetClientType snapshot.
      * The default adapter is retained for lightweight fake gateways in tests;
@@ -79,48 +87,61 @@ interface HunterScanGateway {
      */
     fun fetchCurrentClientFlow(
         quote: MarketWatchQuote,
-        callback: (ProviderResult<HunterFlow>) -> Unit
+        callback: (ProviderResult<HunterFlow>) -> Unit,
     ) {
-        val throughDate = quote.eventDate?.let { raw ->
-            runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
-        } ?: LocalDate.now(ZoneId.of("Asia/Tehran"))
+        val throughDate =
+            quote.eventDate?.let { raw ->
+                runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
+            } ?: LocalDate.now(ZoneId.of("Asia/Tehran"))
         fetchClientTypeHistory(quote.instrumentId, throughDate.minusDays(14), throughDate) { result ->
-            val receivedAt = when (result) {
-                is ProviderResult.Success -> result.receivedAt
-                is ProviderResult.Failure -> result.error.occurredAt
-            }
-            val latest = (result as? ProviderResult.Success)?.value?.asSequence()
-                ?.filter { !it.tradingDate.isAfter(throughDate) }
-                ?.filter { !it.tradingDate.isBefore(throughDate.minusDays(10)) }
-                ?.maxByOrNull { it.tradingDate }
-            val flow = try {
-                if (latest == null) neutralHunterFlow() else HunterFlow(
-                    individualBuyVolume = latest.naturalBuyVolume.longValueExact(),
-                    individualSellVolume = latest.naturalSellVolume.longValueExact(),
-                    individualBuyCount = latest.naturalBuyCount.toIntExact(),
-                    individualSellCount = latest.naturalSellCount.toIntExact(),
-                    individualBuyValueRial = latest.naturalBuyValue,
-                    individualSellValueRial = latest.naturalSellValue
-                )
-            } catch (_: ArithmeticException) {
-                neutralHunterFlow()
-            }
+            val receivedAt =
+                when (result) {
+                    is ProviderResult.Success -> result.receivedAt
+                    is ProviderResult.Failure -> result.error.occurredAt
+                }
+            val latest =
+                (result as? ProviderResult.Success)?.value?.asSequence()
+                    ?.filter { !it.tradingDate.isAfter(throughDate) }
+                    ?.filter { !it.tradingDate.isBefore(throughDate.minusDays(10)) }
+                    ?.maxByOrNull { it.tradingDate }
+            val flow =
+                try {
+                    if (latest == null) {
+                        neutralHunterFlow()
+                    } else {
+                        HunterFlow(
+                            individualBuyVolume = latest.naturalBuyVolume.longValueExact(),
+                            individualSellVolume = latest.naturalSellVolume.longValueExact(),
+                            individualBuyCount = latest.naturalBuyCount.toIntExact(),
+                            individualSellCount = latest.naturalSellCount.toIntExact(),
+                            individualBuyValueRial = latest.naturalBuyValue,
+                            individualSellValueRial = latest.naturalSellValue,
+                        )
+                    }
+                } catch (_: ArithmeticException) {
+                    neutralHunterFlow()
+                }
             callback(ProviderResult.Success(flow, receivedAt))
         }
     }
+
     fun fetchIntradayIntervals(
         instrumentId: InstrumentId,
         from: Instant,
         until: Instant,
         intervals: Set<CandleInterval>,
-        callback: (ProviderResult<Map<CandleInterval, List<MarketCandle>>>) -> Unit
+        callback: (ProviderResult<Map<CandleInterval, List<MarketCandle>>>) -> Unit,
     ) {
-        callback(ProviderResult.Failure(ProviderFailure(
-            ProviderFailureKind.PROVIDER_UNAVAILABLE,
-            "Intraday history is not supported by this gateway",
-            Instant.now(),
-            false
-        )))
+        callback(
+            ProviderResult.Failure(
+                ProviderFailure(
+                    ProviderFailureKind.PROVIDER_UNAVAILABLE,
+                    "Intraday history is not supported by this gateway",
+                    Instant.now(),
+                    false,
+                ),
+            ),
+        )
     }
 }
 
@@ -135,7 +156,7 @@ data class HunterIntradayIntervalSummary(
     val ema20: Double?,
     val vwap20: Double?,
     val receivedAt: Instant?,
-    val message: String?
+    val message: String?,
 )
 
 data class HunterScanUiState(
@@ -147,7 +168,7 @@ data class HunterScanUiState(
     val skippedCount: Int = 0,
     val error: String? = null,
     val receivedAt: Instant? = null,
-    val closedMarket: Boolean = false
+    val closedMarket: Boolean = false,
 )
 
 /**
@@ -160,7 +181,7 @@ class HunterScanController(
     private val gateway: HunterScanGateway,
     private val onState: (HunterScanUiState) -> Unit,
     private val timeoutScheduler: HunterScanTimeoutScheduler = MainThreadHunterScanTimeoutScheduler(),
-    private val onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
+    private val onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
 ) {
     private data class RawCandidate(
         val quote: MarketWatchQuote,
@@ -168,7 +189,7 @@ class HunterScanController(
         val flow: HunterFlow,
         val candlesReceivedAt: Instant,
         val flowReceivedAt: Instant,
-        val flowTradingDate: LocalDate?
+        val flowTradingDate: LocalDate?,
     )
 
     /** تعداد نماد هم‌زمان؛ رابط کاربری آن را بالا می‌برد. */
@@ -186,296 +207,355 @@ class HunterScanController(
         if (disposed || state.loading) return
         val token = ++generation
         publish(HunterScanUiState(loading = true))
-        val finishMarketWatch = armRequestTimeout(token) {
-            publish(HunterScanUiState(error = "مهلت دریافت اطلاعات بازار به پایان رسید"))
-        }
+        val finishMarketWatch =
+            armRequestTimeout(token) {
+                publish(HunterScanUiState(error = "مهلت دریافت اطلاعات بازار به پایان رسید"))
+            }
         try {
             gateway.fetchMarketWatch(MarketWatchQuery(showTraded = !allowClosedMarket)) { result ->
-            if (!finishMarketWatch()) return@fetchMarketWatch
-            if (token != generation) return@fetchMarketWatch
-            when (result) {
-                is ProviderResult.Failure -> publish(HunterScanUiState(error = result.error.message))
-                is ProviderResult.Success -> {
-                    // Keep every real, named instrument regardless of its symbol suffix.
-                    // Some valid exchange symbols/providers append digits; excluding all such
-                    // names silently emptied the scan universe (and broke every downstream stage).
-                    val eligibleUniverse = result.value.asSequence()
-                        .filter { it.symbol.isNotBlank() }
-                        .distinctBy { it.instrumentId.value }
-                        .toList()
-                    // Match Accuracy's market universe: traded volume determines eligibility.
-                    // qTotCap is optional in some market-watch payload variants; resolve turnover
-                    // from daily history later instead of discarding the instrument here.
-                    val traded = eligibleUniverse.asSequence()
-                        .filter { (it.tradedVolume ?: BigDecimal.ZERO).signum() > 0 }
-                        .toList()
-                    val closedMarket = allowClosedMarket && traded.isEmpty()
-                    val shortlist = if (closedMarket) eligibleUniverse else traded
-                    if (shortlist.isEmpty()) {
-                        publish(HunterScanUiState(
-                            universeCount = eligibleUniverse.size,
-                            error = "نماد دارای معامله و ارزش معاملات معتبر پیدا نشد"
-                        ))
-                    } else {
-                        val raw = mutableListOf<RawCandidate>()
-                        val intradayByInstrument = linkedMapOf<
-                            String,
-                            Map<CandleInterval, HunterIntradayIntervalSummary>
-                        >()
-                        var skipped = 0
-                        val now = result.receivedAt
-                        var nextIndex = 0
-                        var completed = 0
-                        // هر فراخوانی یک جایگاه موازی را جلو می‌برد
-                        fun step(finishedOne: Boolean) {
-                            if (token != generation) return
-                            if (finishedOne) completed++
-                            else if (nextIndex >= shortlist.size) return
-                            onProgress(completed, shortlist.size)
-                            if (completed == shortlist.size) {
-                                val scored = raw.mapNotNull { item ->
-                                    val lastBar = item.candles.last()
-                                    val historicalTurnover = lastBar.tradedValueRial?.toDouble()
-                                        ?.takeIf { it.isFinite() && it > 0.0 }
-                                    val liveTurnover = item.quote.tradedValueRial?.toDouble()
-                                        ?.takeIf { it.isFinite() && it > 0.0 }
-                                    val turnover = if (closedMarket) {
-                                        historicalTurnover ?: (lastBar.close.toDouble() * lastBar.volume)
-                                    } else {
-                                        // Accuracy uses qTotCap from daily history. A missing live
-                                        // market-watch qTotCap must not erase a valid historical value.
-                                        liveTurnover ?: historicalTurnover ?: return@mapNotNull null
-                                    }
-                                    val quotePrice = if (closedMarket) null
-                                        else item.quote.lastTradePrice ?: item.quote.closingPrice
-                                    val currentMarketPrice = quotePrice?.let { price ->
-                                        val outsideSessionRange =
-                                            item.quote.minimumPrice?.let { price < it } == true ||
-                                                item.quote.maximumPrice?.let { price > it } == true
-                                        if (price.signum() <= 0 || outsideSessionRange) return@mapNotNull null
-                                        price.toDouble().takeIf { it.isFinite() && it > 0.0 }
-                                            ?: return@mapNotNull null
-                                    }
-                                    val candidate = StockHunterScoring.evaluate(
-                                        HunterInput(
-                                            instrumentId = item.quote.instrumentId,
-                                            symbol = item.quote.symbol,
-                                            candles = item.candles,
-                                            flow = item.flow,
-                                            turnoverRial = turnover,
-                                            currentMarketPrice = currentMarketPrice,
-                                            // Derive the baseline from qTotCap on the 20 latest completed sessions.
-                                            // The scorer keeps turnover neutral if any session value is missing.
-                                            averageDailyTurnoverRial20 = null,
-                                            marketAverageOneMonthReturnPercent = null,
-                                            horizon = HunterHorizon.SWING,
-                                            risk = HunterRisk.HIGH,
-                                            mode = HunterMode.ALL,
-                                            enforceMinimumTurnover = false
-                                        )
-                                    ) ?: return@mapNotNull null
-                                    candidate.copy(
-                                        provenance = HunterDataProvenance(
-                                            marketWatchReceivedAt = item.quote.receivedAt,
-                                            marketWatchEventDate = item.quote.eventDate,
-                                            marketWatchEventTime = item.quote.eventTime,
-                                            candlesReceivedAt = item.candlesReceivedAt,
-                                            clientFlowReceivedAt = item.flowReceivedAt,
-                                            clientFlowTradingDate = item.flowTradingDate
-                                        )
-                                    )
-                                }.sortedWith(
-                                    compareByDescending<StockHunterCandidate> { it.score }
-                                        .thenByDescending { it.turnoverRial }
-                                )
-                                publish(
-                                    HunterScanUiState(
-                                        candidates = scored,
-                                        intradayByInstrument = intradayByInstrument.toMap(),
-                                        universeCount = eligibleUniverse.size,
-                                        evaluatedCount = raw.size,
-                                        skippedCount = skipped + raw.size - scored.size,
-                                        error = if (scored.isEmpty())
-                                            "اطلاعات معتبر کافی برای امتیازدهی نمادهای منتخب دریافت نشد"
-                                        else null,
-                                        receivedAt = now,
-                                        closedMarket = closedMarket
-                                    )
-                                )
-                                return
-                            }
-                            if (nextIndex >= shortlist.size) return
-                            val index = nextIndex++
-                            val quote = shortlist[index]
-                            // 220 calendar days cover roughly 150 trading sessions:
-                            // enough for the six-month return while avoiding the oversized
-                            // 500-day request previously sent for every market symbol.
-                            val from = now.minus(DAILY_HISTORY_LOOKBACK_DAYS, ChronoUnit.DAYS)
-                            val finishCandles = armRequestTimeout(token) {
-                                skipped++
-                                step(true)
-                            }
-                            try {
-                                gateway.fetchDailyCandles(quote.instrumentId, from, now) candleResult@{ candleResult ->
-                                if (!finishCandles()) return@candleResult
-                                if (token != generation) return@candleResult
-                                if (candleResult !is ProviderResult.Success) {
-                                    skipped++
-                                    step(true)
-                                    return@candleResult
+                if (!finishMarketWatch()) return@fetchMarketWatch
+                if (token != generation) return@fetchMarketWatch
+                when (result) {
+                    is ProviderResult.Failure -> publish(HunterScanUiState(error = result.error.message))
+                    is ProviderResult.Success -> {
+                        // Keep every real, named instrument regardless of its symbol suffix.
+                        // Some valid exchange symbols/providers append digits; excluding all such
+                        // names silently emptied the scan universe (and broke every downstream stage).
+                        val eligibleUniverse =
+                            result.value.asSequence()
+                                .filter { it.symbol.isNotBlank() }
+                                .distinctBy { it.instrumentId.value }
+                                .toList()
+                        // Match Accuracy's market universe: traded volume determines eligibility.
+                        // qTotCap is optional in some market-watch payload variants; resolve turnover
+                        // from daily history later instead of discarding the instrument here.
+                        val traded =
+                            eligibleUniverse.asSequence()
+                                .filter { (it.tradedVolume ?: BigDecimal.ZERO).signum() > 0 }
+                                .toList()
+                        val closedMarket = allowClosedMarket && traded.isEmpty()
+                        val shortlist = if (closedMarket) eligibleUniverse else traded
+                        if (shortlist.isEmpty()) {
+                            publish(
+                                HunterScanUiState(
+                                    universeCount = eligibleUniverse.size,
+                                    error = "نماد دارای معامله و ارزش معاملات معتبر پیدا نشد",
+                                ),
+                            )
+                        } else {
+                            val raw = mutableListOf<RawCandidate>()
+                            val intradayByInstrument =
+                                linkedMapOf<
+                                    String,
+                                    Map<CandleInterval, HunterIntradayIntervalSummary>,
+                                    >()
+                            var skipped = 0
+                            val now = result.receivedAt
+                            var nextIndex = 0
+                            var completed = 0
+
+                            // هر فراخوانی یک جایگاه موازی را جلو می‌برد
+                            fun step(finishedOne: Boolean) {
+                                if (token != generation) return
+                                if (finishedOne) {
+                                    completed++
+                                } else if (nextIndex >= shortlist.size) {
+                                    return
                                 }
-                                // A daily bar is complete only after its Tehran-local
-                                // session boundary; never count today's partial bar as history.
-                                val completedCandles = candleResult.value
-                                    .filter { !it.closeTime.isAfter(now) }
-                                    .sortedBy { it.closeTime }
-                                val containsInvalidSeries = completedCandles.any {
-                                    it.instrumentId != quote.instrumentId ||
-                                        it.interval != CandleInterval.ONE_DAY
-                                }
-                                val containsDuplicateTimes = completedCandles.zipWithNext().any { (previous, current) ->
-                                    !current.closeTime.isAfter(previous.closeTime)
-                                }
-                                val containsOverlappingPeriods = completedCandles.zipWithNext().any {
-                                    (previous, current) ->
-                                    current.openTime.isBefore(previous.closeTime)
-                                }
-                                if (containsInvalidSeries || containsDuplicateTimes || containsOverlappingPeriods ||
-                                    completedCandles.count { it.volume > 0 } < MIN_RETURN_HISTORY_SESSIONS
-                                ) {
-                                    skipped++
-                                    step(true)
-                                    return@candleResult
-                                }
-                                // Validate live quote integrity before requesting individual flow.
-                                // Do not use the final scorer as a stage-1 gate: it can reject
-                                // technically incomplete/neutral-flow candidates before stage 2,
-                                // even though the final scorer must still evaluate them with the
-                                // returned flow (or a neutral fallback).
-                                val lastCompletedBar = completedCandles.last()
-                                val historicalTurnover = lastCompletedBar.tradedValueRial?.toDouble()
-                                    ?.takeIf { it.isFinite() && it > 0.0 }
-                                val liveTurnover = quote.tradedValueRial?.toDouble()
-                                    ?.takeIf { it.isFinite() && it > 0.0 }
-                                val preliminaryTurnover = if (closedMarket) {
-                                    historicalTurnover ?: (lastCompletedBar.close.toDouble() * lastCompletedBar.volume)
-                                } else {
-                                    liveTurnover ?: historicalTurnover ?: 0.0
-                                }
-                                val preliminaryPrice = if (closedMarket) null
-                                    else quote.lastTradePrice ?: quote.closingPrice
-                                val invalidLivePrice = preliminaryPrice?.let { price ->
-                                    price.signum() <= 0 ||
-                                        quote.minimumPrice?.let { price < it } == true ||
-                                        quote.maximumPrice?.let { price > it } == true
-                                } ?: false
-                                if (!preliminaryTurnover.isFinite() ||
-                                    preliminaryTurnover <= 0.0 || invalidLivePrice
-                                ) {
-                                    skipped++
-                                    step(true)
-                                    return@candleResult
-                                }
-                                val finishFlow = armRequestTimeout(token) {
-                                    raw += RawCandidate(
-                                        quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
-                                        candlesReceivedAt = candleResult.receivedAt,
-                                            flowReceivedAt = now,
-                                            flowTradingDate = null
-                                    )
-                                    step(true)
-                                }
-                                try {
-                                    gateway.fetchCurrentClientFlow(quote) flowResult@{ flowResult ->
-                                        if (!finishFlow()) return@flowResult
-                                        if (token != generation) return@flowResult
-                                        val flowReceivedAt = when (flowResult) {
-                                            is ProviderResult.Success -> flowResult.receivedAt
-                                            is ProviderResult.Failure -> flowResult.error.occurredAt
-                                        }
-                                        val flow = when (flowResult) {
-                                            is ProviderResult.Success -> flowResult.value
-                                            is ProviderResult.Failure -> neutralHunterFlow()
-                                        }
-                                        raw += RawCandidate(
-                                            quote = quote, candles = completedCandles, flow = flow,
-                                            candlesReceivedAt = candleResult.receivedAt,
-                                            flowReceivedAt = flowReceivedAt, flowTradingDate = null
-                                        )
-                                        // Accuracy does not discard the symbol when this snapshot is unavailable.
-                                        if (flowResult is ProviderResult.Failure || index >= INTRADAY_SYMBOL_LIMIT) {
-                                            step(true)
-                                            return@flowResult
-                                        }
-                                        val intradayFrom = now.atZone(TEHRAN_ZONE).toLocalDate()
-                                            .minusDays(INTRADAY_CALENDAR_LOOKBACK_DAYS - 1)
-                                            .atStartOfDay(TEHRAN_ZONE).toInstant()
-                                        val intradayIntervals = setOf(
-                                            CandleInterval.FIVE_MINUTES,
-                                            CandleInterval.ONE_HOUR,
-                                            CandleInterval.THREE_HOURS
-                                        )
-                                        val finishIntraday = armRequestTimeout(
-                                            token, timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS
-                                        ) {
-                                            intradayByInstrument[quote.instrumentId.value] =
-                                                unavailableIntraday(
-                                                    intradayIntervals,
-                                                    now,
-                                                    "مهلت دریافت داده درون‌روزی پایان یافت"
-                                                )
-                                            step(true)
-                                        }
-                                        try {
-                                            gateway.fetchIntradayIntervals(
-                                                quote.instrumentId, intradayFrom, now, intradayIntervals
-                                            ) intradayResult@{ intradayResult ->
-                                                if (!finishIntraday()) return@intradayResult
-                                                if (token != generation) return@intradayResult
-                                                intradayByInstrument[quote.instrumentId.value] = when (intradayResult) {
-                                                    is ProviderResult.Success -> summarizeIntraday(
-                                                        quote.instrumentId,
-                                                        intradayResult.value,
-                                                        intradayResult.receivedAt,
-                                                        now
-                                                    )
-                                                    is ProviderResult.Failure -> unavailableIntraday(
-                                                        intradayIntervals,
-                                                        intradayResult.error.occurredAt,
-                                                        intradayResult.error.message
-                                                    )
+                                onProgress(completed, shortlist.size)
+                                if (completed == shortlist.size) {
+                                    val scored =
+                                        raw.mapNotNull { item ->
+                                            val lastBar = item.candles.last()
+                                            val historicalTurnover =
+                                                lastBar.tradedValueRial?.toDouble()
+                                                    ?.takeIf { it.isFinite() && it > 0.0 }
+                                            val liveTurnover =
+                                                item.quote.tradedValueRial?.toDouble()
+                                                    ?.takeIf { it.isFinite() && it > 0.0 }
+                                            val turnover =
+                                                if (closedMarket) {
+                                                    historicalTurnover ?: (lastBar.close.toDouble() * lastBar.volume)
+                                                } else {
+                                                    // Accuracy uses qTotCap from daily history. A missing live
+                                                    // market-watch qTotCap must not erase a valid historical value.
+                                                    liveTurnover ?: historicalTurnover ?: return@mapNotNull null
                                                 }
+                                            val quotePrice =
+                                                if (closedMarket) {
+                                                    null
+                                                } else {
+                                                    item.quote.lastTradePrice ?: item.quote.closingPrice
+                                                }
+                                            val currentMarketPrice =
+                                                quotePrice?.let { price ->
+                                                    val outsideSessionRange =
+                                                        item.quote.minimumPrice?.let { price < it } == true ||
+                                                            item.quote.maximumPrice?.let { price > it } == true
+                                                    if (price.signum() <= 0 || outsideSessionRange) return@mapNotNull null
+                                                    price.toDouble().takeIf { it.isFinite() && it > 0.0 }
+                                                        ?: return@mapNotNull null
+                                                }
+                                            val candidate =
+                                                StockHunterScoring.evaluate(
+                                                    HunterInput(
+                                                        instrumentId = item.quote.instrumentId,
+                                                        symbol = item.quote.symbol,
+                                                        candles = item.candles,
+                                                        flow = item.flow,
+                                                        turnoverRial = turnover,
+                                                        currentMarketPrice = currentMarketPrice,
+                                                        // Derive the baseline from qTotCap on the 20 latest completed sessions.
+                                                        // The scorer keeps turnover neutral if any session value is missing.
+                                                        averageDailyTurnoverRial20 = null,
+                                                        marketAverageOneMonthReturnPercent = null,
+                                                        horizon = HunterHorizon.SWING,
+                                                        risk = HunterRisk.HIGH,
+                                                        mode = HunterMode.ALL,
+                                                        enforceMinimumTurnover = false,
+                                                    ),
+                                                ) ?: return@mapNotNull null
+                                            candidate.copy(
+                                                provenance =
+                                                    HunterDataProvenance(
+                                                        marketWatchReceivedAt = item.quote.receivedAt,
+                                                        marketWatchEventDate = item.quote.eventDate,
+                                                        marketWatchEventTime = item.quote.eventTime,
+                                                        candlesReceivedAt = item.candlesReceivedAt,
+                                                        clientFlowReceivedAt = item.flowReceivedAt,
+                                                        clientFlowTradingDate = item.flowTradingDate,
+                                                    ),
+                                            )
+                                        }.sortedWith(
+                                            compareByDescending<StockHunterCandidate> { it.score }
+                                                .thenByDescending { it.turnoverRial },
+                                        )
+                                    publish(
+                                        HunterScanUiState(
+                                            candidates = scored,
+                                            intradayByInstrument = intradayByInstrument.toMap(),
+                                            universeCount = eligibleUniverse.size,
+                                            evaluatedCount = raw.size,
+                                            skippedCount = skipped + raw.size - scored.size,
+                                            error =
+                                                if (scored.isEmpty()) {
+                                                    "اطلاعات معتبر کافی برای امتیازدهی نمادهای منتخب دریافت نشد"
+                                                } else {
+                                                    null
+                                                },
+                                            receivedAt = now,
+                                            closedMarket = closedMarket,
+                                        ),
+                                    )
+                                    return
+                                }
+                                if (nextIndex >= shortlist.size) return
+                                val index = nextIndex++
+                                val quote = shortlist[index]
+                                // 220 calendar days cover roughly 150 trading sessions:
+                                // enough for the six-month return while avoiding the oversized
+                                // 500-day request previously sent for every market symbol.
+                                val from = now.minus(DAILY_HISTORY_LOOKBACK_DAYS, ChronoUnit.DAYS)
+                                val finishCandles =
+                                    armRequestTimeout(token) {
+                                        skipped++
+                                        step(true)
+                                    }
+                                try {
+                                    gateway.fetchDailyCandles(quote.instrumentId, from, now) candleResult@{ candleResult ->
+                                        if (!finishCandles()) return@candleResult
+                                        if (token != generation) return@candleResult
+                                        if (candleResult !is ProviderResult.Success) {
+                                            skipped++
+                                            step(true)
+                                            return@candleResult
+                                        }
+                                        // A daily bar is complete only after its Tehran-local
+                                        // session boundary; never count today's partial bar as history.
+                                        val completedCandles =
+                                            candleResult.value
+                                                .filter { !it.closeTime.isAfter(now) }
+                                                .sortedBy { it.closeTime }
+                                        val containsInvalidSeries =
+                                            completedCandles.any {
+                                                it.instrumentId != quote.instrumentId ||
+                                                    it.interval != CandleInterval.ONE_DAY
+                                            }
+                                        val containsDuplicateTimes =
+                                            completedCandles.zipWithNext().any { (previous, current) ->
+                                                !current.closeTime.isAfter(previous.closeTime)
+                                            }
+                                        val containsOverlappingPeriods =
+                                            completedCandles.zipWithNext().any {
+                                                    (previous, current) ->
+                                                current.openTime.isBefore(previous.closeTime)
+                                            }
+                                        if (containsInvalidSeries || containsDuplicateTimes || containsOverlappingPeriods ||
+                                            completedCandles.count { it.volume > 0 } < MIN_RETURN_HISTORY_SESSIONS
+                                        ) {
+                                            skipped++
+                                            step(true)
+                                            return@candleResult
+                                        }
+                                        // Validate live quote integrity before requesting individual flow.
+                                        // Do not use the final scorer as a stage-1 gate: it can reject
+                                        // technically incomplete/neutral-flow candidates before stage 2,
+                                        // even though the final scorer must still evaluate them with the
+                                        // returned flow (or a neutral fallback).
+                                        val lastCompletedBar = completedCandles.last()
+                                        val historicalTurnover =
+                                            lastCompletedBar.tradedValueRial?.toDouble()
+                                                ?.takeIf { it.isFinite() && it > 0.0 }
+                                        val liveTurnover =
+                                            quote.tradedValueRial?.toDouble()
+                                                ?.takeIf { it.isFinite() && it > 0.0 }
+                                        val preliminaryTurnover =
+                                            if (closedMarket) {
+                                                historicalTurnover ?: (lastCompletedBar.close.toDouble() * lastCompletedBar.volume)
+                                            } else {
+                                                liveTurnover ?: historicalTurnover ?: 0.0
+                                            }
+                                        val preliminaryPrice =
+                                            if (closedMarket) {
+                                                null
+                                            } else {
+                                                quote.lastTradePrice ?: quote.closingPrice
+                                            }
+                                        val invalidLivePrice =
+                                            preliminaryPrice?.let { price ->
+                                                price.signum() <= 0 ||
+                                                    quote.minimumPrice?.let { price < it } == true ||
+                                                    quote.maximumPrice?.let { price > it } == true
+                                            } ?: false
+                                        if (!preliminaryTurnover.isFinite() ||
+                                            preliminaryTurnover <= 0.0 || invalidLivePrice
+                                        ) {
+                                            skipped++
+                                            step(true)
+                                            return@candleResult
+                                        }
+                                        val finishFlow =
+                                            armRequestTimeout(token) {
+                                                raw +=
+                                                    RawCandidate(
+                                                        quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
+                                                        candlesReceivedAt = candleResult.receivedAt,
+                                                        flowReceivedAt = now,
+                                                        flowTradingDate = null,
+                                                    )
                                                 step(true)
                                             }
-                                        } catch (_: Exception) {
-                                            if (finishIntraday()) {
-                                                intradayByInstrument[quote.instrumentId.value] =
-                                                    unavailableIntraday(
-                                                        intradayIntervals,
+                                        try {
+                                            gateway.fetchCurrentClientFlow(quote) flowResult@{ flowResult ->
+                                                if (!finishFlow()) return@flowResult
+                                                if (token != generation) return@flowResult
+                                                val flowReceivedAt =
+                                                    when (flowResult) {
+                                                        is ProviderResult.Success -> flowResult.receivedAt
+                                                        is ProviderResult.Failure -> flowResult.error.occurredAt
+                                                    }
+                                                val flow =
+                                                    when (flowResult) {
+                                                        is ProviderResult.Success -> flowResult.value
+                                                        is ProviderResult.Failure -> neutralHunterFlow()
+                                                    }
+                                                raw +=
+                                                    RawCandidate(
+                                                        quote = quote, candles = completedCandles, flow = flow,
+                                                        candlesReceivedAt = candleResult.receivedAt,
+                                                        flowReceivedAt = flowReceivedAt, flowTradingDate = null,
+                                                    )
+                                                // Accuracy does not discard the symbol when this snapshot is unavailable.
+                                                if (flowResult is ProviderResult.Failure || index >= INTRADAY_SYMBOL_LIMIT) {
+                                                    step(true)
+                                                    return@flowResult
+                                                }
+                                                val intradayFrom =
+                                                    now.atZone(TEHRAN_ZONE).toLocalDate()
+                                                        .minusDays(INTRADAY_CALENDAR_LOOKBACK_DAYS - 1)
+                                                        .atStartOfDay(TEHRAN_ZONE).toInstant()
+                                                val intradayIntervals =
+                                                    setOf(
+                                                        CandleInterval.FIVE_MINUTES,
+                                                        CandleInterval.ONE_HOUR,
+                                                        CandleInterval.THREE_HOURS,
+                                                    )
+                                                val finishIntraday =
+                                                    armRequestTimeout(
+                                                        token,
+                                                        timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS,
+                                                    ) {
+                                                        intradayByInstrument[quote.instrumentId.value] =
+                                                            unavailableIntraday(
+                                                                intradayIntervals,
+                                                                now,
+                                                                "مهلت دریافت داده درون‌روزی پایان یافت",
+                                                            )
+                                                        step(true)
+                                                    }
+                                                try {
+                                                    gateway.fetchIntradayIntervals(
+                                                        quote.instrumentId,
+                                                        intradayFrom,
                                                         now,
-                                                        "دریافت تاریخچه درون‌روزی ناموفق بود"
+                                                        intradayIntervals,
+                                                    ) intradayResult@{ intradayResult ->
+                                                        if (!finishIntraday()) return@intradayResult
+                                                        if (token != generation) return@intradayResult
+                                                        intradayByInstrument[quote.instrumentId.value] =
+                                                            when (intradayResult) {
+                                                                is ProviderResult.Success ->
+                                                                    summarizeIntraday(
+                                                                        quote.instrumentId,
+                                                                        intradayResult.value,
+                                                                        intradayResult.receivedAt,
+                                                                        now,
+                                                                    )
+                                                                is ProviderResult.Failure ->
+                                                                    unavailableIntraday(
+                                                                        intradayIntervals,
+                                                                        intradayResult.error.occurredAt,
+                                                                        intradayResult.error.message,
+                                                                    )
+                                                            }
+                                                        step(true)
+                                                    }
+                                                } catch (_: Exception) {
+                                                    if (finishIntraday()) {
+                                                        intradayByInstrument[quote.instrumentId.value] =
+                                                            unavailableIntraday(
+                                                                intradayIntervals,
+                                                                now,
+                                                                "دریافت تاریخچه درون‌روزی ناموفق بود",
+                                                            )
+                                                        step(true)
+                                                    }
+                                                }
+                                            }
+                                        } catch (_: Exception) {
+                                            if (finishFlow()) {
+                                                raw +=
+                                                    RawCandidate(
+                                                        quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
+                                                        candlesReceivedAt = candleResult.receivedAt,
+                                                        flowReceivedAt = now,
+                                                        flowTradingDate = null,
                                                     )
                                                 step(true)
                                             }
                                         }
                                     }
                                 } catch (_: Exception) {
-                                    if (finishFlow()) {
-                                        raw += RawCandidate(
-                                            quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
-                                            candlesReceivedAt = candleResult.receivedAt,
-                                            flowReceivedAt = now,
-                                            flowTradingDate = null
-                                        )
+                                    if (finishCandles()) {
+                                        skipped++
                                         step(true)
                                     }
                                 }
-                            } } catch (_: Exception) { if (finishCandles()) { skipped++; step(true) } }
+                            }
+                            repeat(minOf(parallelism, shortlist.size)) { step(false) }
                         }
-                        repeat(minOf(parallelism, shortlist.size)) { step(false) }
                     }
                 }
-            }
             }
         } catch (_: Exception) {
             if (finishMarketWatch()) publish(HunterScanUiState(error = "دریافت اطلاعات بازار ناموفق بود"))
@@ -509,17 +589,18 @@ class HunterScanController(
     private fun armRequestTimeout(
         token: Int,
         timeoutMillis: Long = REQUEST_TIMEOUT_MILLIS,
-        onTimeout: () -> Unit
+        onTimeout: () -> Unit,
     ): () -> Boolean {
         val completed = AtomicBoolean(false)
         lateinit var cancellation: HunterScanCancellation
-        cancellation = timeoutScheduler.schedule(timeoutMillis) {
-            if (disposed || token != generation || !completed.compareAndSet(false, true)) {
-                return@schedule
+        cancellation =
+            timeoutScheduler.schedule(timeoutMillis) {
+                if (disposed || token != generation || !completed.compareAndSet(false, true)) {
+                    return@schedule
+                }
+                activeTimeouts.remove(cancellation)
+                onTimeout()
             }
-            activeTimeouts.remove(cancellation)
-            onTimeout()
-        }
         activeTimeouts.add(cancellation)
         return {
             if (!completed.compareAndSet(false, true)) {
@@ -547,19 +628,21 @@ class HunterScanController(
         instrumentId: InstrumentId,
         data: Map<CandleInterval, List<MarketCandle>>,
         receivedAt: Instant,
-        now: Instant
+        now: Instant,
     ): Map<CandleInterval, HunterIntradayIntervalSummary> {
-        val requirements = mapOf(
-            CandleInterval.FIVE_MINUTES to 1,
-            CandleInterval.ONE_HOUR to 2,
-            CandleInterval.THREE_HOURS to 3
-        )
+        val requirements =
+            mapOf(
+                CandleInterval.FIVE_MINUTES to 1,
+                CandleInterval.ONE_HOUR to 2,
+                CandleInterval.THREE_HOURS to 3,
+            )
         return requirements.mapValues { (interval, requiredSessions) ->
             val series = data[interval].orEmpty().filter { !it.closeTime.isAfter(now) }.sortedBy { it.closeTime }
-            val invalid = series.any { it.instrumentId != instrumentId || it.interval != interval } ||
-                series.zipWithNext().any { (a, b) ->
-                    !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
-                }
+            val invalid =
+                series.any { it.instrumentId != instrumentId || it.interval != interval } ||
+                    series.zipWithNext().any { (a, b) ->
+                        !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
+                    }
             val sessionDates = series.map { it.openTime.atZone(TEHRAN_ZONE).toLocalDate() }.distinct()
             val sufficient = !invalid && sessionDates.size >= requiredSessions
             val selectedDates = sessionDates.takeLast(requiredSessions).toSet()
@@ -576,11 +659,12 @@ class HunterScanController(
                 ema20 = TechnicalIndicators.ema(closes, 20),
                 vwap20 = TechnicalIndicators.vwap(selected, 20),
                 receivedAt = receivedAt,
-                message = when {
-                    invalid -> "داده تکراری، هم‌پوشان یا متعلق به نماد دیگر"
-                    !sufficient -> "تاریخچه کافی نیست"
-                    else -> null
-                }
+                message =
+                    when {
+                        invalid -> "داده تکراری، هم‌پوشان یا متعلق به نماد دیگر"
+                        !sufficient -> "تاریخچه کافی نیست"
+                        else -> null
+                    },
             )
         }
     }
@@ -588,7 +672,7 @@ class HunterScanController(
     private fun unavailableIntraday(
         intervals: Set<CandleInterval>,
         receivedAt: Instant,
-        message: String
+        message: String,
     ): Map<CandleInterval, HunterIntradayIntervalSummary> =
         intervals.associateWith { interval ->
             HunterIntradayIntervalSummary(
@@ -599,7 +683,7 @@ class HunterScanController(
                     CandleInterval.THREE_HOURS -> 3
                     else -> 0
                 },
-                false, null, null, null, null, receivedAt, message
+                false, null, null, null, null, receivedAt, message,
             )
         }
 
@@ -611,12 +695,11 @@ class HunterScanController(
                 individualBuyCount = naturalBuyCount.toIntExact(),
                 individualSellCount = naturalSellCount.toIntExact(),
                 individualBuyValueRial = naturalBuyValue,
-                individualSellValueRial = naturalSellValue
+                individualSellValueRial = naturalSellValue,
             ).takeIf { it.isUsableObservation() }
         } catch (_: ArithmeticException) {
             null
         }
-
 
     private companion object {
         // Match Accuracy's 60-session horizon plus five warm-up sessions.
@@ -624,6 +707,7 @@ class HunterScanController(
         const val MIN_RETURN_HISTORY_SESSIONS = 65
         const val DAILY_HISTORY_LOOKBACK_DAYS = 220L
         const val REQUEST_TIMEOUT_MILLIS = 25_000L
+
         // The provider's multi-day intraday batch has a 90-second total budget.
         const val INTRADAY_REQUEST_TIMEOUT_MILLIS = 95_000L
         const val INTRADAY_CALENDAR_LOOKBACK_DAYS = 10L

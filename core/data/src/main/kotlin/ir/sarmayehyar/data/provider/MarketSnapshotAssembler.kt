@@ -18,7 +18,7 @@ class MarketSnapshotAssembler {
         source: String,
         observations: List<MarketObservation>,
         now: Instant,
-        maxAgeSeconds: Long
+        maxAgeSeconds: Long,
     ): ProviderResult<MarketSnapshot> {
         require(maxAgeSeconds >= 0) { "maxAgeSeconds must not be negative" }
         if (source.isBlank()) return invalid(receivedAt, "Snapshot source must not be blank")
@@ -44,18 +44,19 @@ class MarketSnapshotAssembler {
             return invalid(receivedAt, "Observation event timestamp is in the future")
         }
 
-        val normalized = observations.map { observation ->
-            if (observation.quality == DataQuality.VALID &&
-                observation.eventTime!!.plusSeconds(maxAgeSeconds).isBefore(now)
-            ) {
-                observation.copy(
-                    quality = DataQuality.STALE,
-                    qualityReason = "Observation exceeded the configured freshness window"
-                )
-            } else {
-                observation
+        val normalized =
+            observations.map { observation ->
+                if (observation.quality == DataQuality.VALID &&
+                    observation.eventTime!!.plusSeconds(maxAgeSeconds).isBefore(now)
+                ) {
+                    observation.copy(
+                        quality = DataQuality.STALE,
+                        qualityReason = "Observation exceeded the configured freshness window",
+                    )
+                } else {
+                    observation
+                }
             }
-        }
 
         return ProviderResult.Success(
             MarketSnapshot(
@@ -63,19 +64,22 @@ class MarketSnapshotAssembler {
                 snapshotTime = snapshotTime,
                 receivedTime = receivedAt,
                 source = source,
-                observations = normalized
+                observations = normalized,
             ),
-            receivedAt
+            receivedAt,
         )
     }
 
-    private fun invalid(at: Instant, message: String): ProviderResult.Failure =
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ): ProviderResult.Failure =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
                 occurredAt = at,
-                retryable = false
-            )
+                retryable = false,
+            ),
         )
 }

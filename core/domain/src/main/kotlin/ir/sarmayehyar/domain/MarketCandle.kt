@@ -26,12 +26,14 @@ data class MarketCandle(
     /** Last traded price reported for this session, when available. */
     val lastTradePrice: BigDecimal? = null,
     /** Total traded value in rial reported by TSETMC for this session (qTotCap). */
-    val tradedValueRial: BigDecimal? = null
+    val tradedValueRial: BigDecimal? = null,
 ) {
     init {
         require(closeTime.isAfter(openTime)) { "Candle closeTime must be after openTime" }
-        require(open.signum() >= 0 && high.signum() >= 0 &&
-            low.signum() >= 0 && close.signum() >= 0) {
+        require(
+            open.signum() >= 0 && high.signum() >= 0 &&
+                low.signum() >= 0 && close.signum() >= 0,
+        ) {
             "OHLC prices must not be negative"
         }
         require(high >= low) { "Candle high must be greater than or equal to low" }
@@ -59,5 +61,5 @@ enum class CandleInterval {
     ONE_HOUR,
     THREE_HOURS,
     ONE_DAY,
-    ONE_WEEK
+    ONE_WEEK,
 }

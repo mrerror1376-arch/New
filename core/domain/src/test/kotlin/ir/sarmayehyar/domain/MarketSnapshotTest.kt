@@ -4,10 +4,10 @@ import java.math.BigDecimal
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.assertFailsWith
 
 class MarketSnapshotTest {
     private val instrumentId = InstrumentId("IRO1TEST0001")
@@ -18,7 +18,7 @@ class MarketSnapshotTest {
         metric: String = "last_price",
         id: InstrumentId = instrumentId,
         receivedAt: Instant = received.minusSeconds(1),
-        eventAt: Instant = event
+        eventAt: Instant = event,
     ) = MarketObservation(
         instrumentId = id,
         metric = metric,
@@ -27,7 +27,7 @@ class MarketSnapshotTest {
         eventTime = eventAt,
         receivedTime = receivedAt,
         source = "fixture",
-        quality = DataQuality.VALID
+        quality = DataQuality.VALID,
     )
 
     private fun snapshot(observations: List<MarketObservation> = listOf(observation())) =
@@ -36,18 +36,19 @@ class MarketSnapshotTest {
             snapshotTime = event,
             receivedTime = received,
             source = "fixture",
-            observations = observations
+            observations = observations,
         )
 
     @Test
     fun `accepts valid instrument and positive tick size`() {
-        val instrument = MarketInstrument(
-            id = instrumentId,
-            symbol = "TEST",
-            name = "Test Company",
-            market = "TSE",
-            tickSize = BigDecimal("1")
-        )
+        val instrument =
+            MarketInstrument(
+                id = instrumentId,
+                symbol = "TEST",
+                name = "Test Company",
+                market = "TSE",
+                tickSize = BigDecimal("1"),
+            )
         assertEquals("TEST", instrument.symbol)
     }
 
@@ -97,19 +98,22 @@ class MarketSnapshotTest {
 
     @Test
     fun `checks snapshot freshness without treating missing metrics as zero`() {
-        val result = snapshot(listOf(
-            MarketObservation(
-                instrumentId = instrumentId,
-                metric = "volume",
-                value = null,
-                unit = "shares",
-                eventTime = null,
-                receivedTime = received.minusSeconds(1),
-                source = "fixture",
-                quality = DataQuality.MISSING,
-                qualityReason = "Provider did not publish volume"
+        val result =
+            snapshot(
+                listOf(
+                    MarketObservation(
+                        instrumentId = instrumentId,
+                        metric = "volume",
+                        value = null,
+                        unit = "shares",
+                        eventTime = null,
+                        receivedTime = received.minusSeconds(1),
+                        source = "fixture",
+                        quality = DataQuality.MISSING,
+                        qualityReason = "Provider did not publish volume",
+                    ),
+                ),
             )
-        ))
         assertTrue(result.isFreshAt(received, 60))
         assertFalse(result.isFreshAt(received.plusSeconds(61), 60))
         assertNull(result.observation("volume")?.value)

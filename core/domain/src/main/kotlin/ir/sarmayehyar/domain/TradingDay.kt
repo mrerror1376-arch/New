@@ -9,14 +9,13 @@ import java.time.LocalDate
  */
 data class TradingSession(
     val opensAt: Instant,
-    val closesAt: Instant
+    val closesAt: Instant,
 ) {
     init {
         require(closesAt.isAfter(opensAt)) { "Trading session must have positive duration" }
     }
 
-    fun contains(instant: Instant): Boolean =
-        !instant.isBefore(opensAt) && instant.isBefore(closesAt)
+    fun contains(instant: Instant): Boolean = !instant.isBefore(opensAt) && instant.isBefore(closesAt)
 }
 
 /**
@@ -30,7 +29,7 @@ data class TradingDay(
     val isTradingDay: Boolean,
     val sessions: List<TradingSession>,
     val reason: String? = null,
-    val source: String
+    val source: String,
 ) {
     init {
         require(market.isNotBlank()) { "Market must not be blank" }
@@ -46,6 +45,5 @@ data class TradingDay(
         }
     }
 
-    fun sessionAt(instant: Instant): TradingSession? =
-        sessions.firstOrNull { it.contains(instant) }
+    fun sessionAt(instant: Instant): TradingSession? = sessions.firstOrNull { it.contains(instant) }
 }

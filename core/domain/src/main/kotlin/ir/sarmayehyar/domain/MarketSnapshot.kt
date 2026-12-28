@@ -15,7 +15,7 @@ data class MarketInstrument(
     val currency: String = "IRR",
     val tickSize: BigDecimal,
     val lotSize: Long = 1,
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
 ) {
     init {
         require(symbol.isNotBlank()) { "Symbol must not be blank" }
@@ -37,7 +37,7 @@ data class MarketSnapshot(
     val snapshotTime: Instant,
     val receivedTime: Instant,
     val source: String,
-    val observations: List<MarketObservation>
+    val observations: List<MarketObservation>,
 ) {
     init {
         require(source.isNotBlank()) { "Snapshot source must not be blank" }
@@ -50,9 +50,11 @@ data class MarketSnapshot(
         require(observations.all { !it.receivedTime.isAfter(receivedTime) }) {
             "An observation cannot be received after its containing snapshot"
         }
-        require(observations.all { observation ->
-            observation.eventTime == null || !observation.eventTime.isAfter(snapshotTime)
-        }) {
+        require(
+            observations.all { observation ->
+                observation.eventTime == null || !observation.eventTime.isAfter(snapshotTime)
+            },
+        ) {
             "An observation event cannot be after its containing snapshot"
         }
         require(observations.map { it.metric }.distinct().size == observations.size) {
@@ -60,10 +62,12 @@ data class MarketSnapshot(
         }
     }
 
-    fun observation(metric: String): MarketObservation? =
-        observations.firstOrNull { it.metric == metric }
+    fun observation(metric: String): MarketObservation? = observations.firstOrNull { it.metric == metric }
 
-    fun isFreshAt(now: Instant, maxAgeSeconds: Long): Boolean {
+    fun isFreshAt(
+        now: Instant,
+        maxAgeSeconds: Long,
+    ): Boolean {
         require(maxAgeSeconds >= 0) { "maxAgeSeconds must not be negative" }
         if (snapshotTime.isAfter(now)) return false
         return snapshotTime.plusSeconds(maxAgeSeconds) >= now

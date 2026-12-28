@@ -14,7 +14,7 @@ enum class DataQuality {
     VALID,
     STALE,
     MISSING,
-    INVALID
+    INVALID,
 }
 
 data class MarketObservation(
@@ -26,19 +26,19 @@ data class MarketObservation(
     val receivedTime: Instant,
     val source: String,
     val quality: DataQuality,
-    val qualityReason: String? = null
+    val qualityReason: String? = null,
 ) {
     init {
         require(metric.isNotBlank()) { "Metric must not be blank" }
         require(unit.isNotBlank()) { "Unit must not be blank" }
         require(source.isNotBlank()) { "Source must not be blank" }
         require(
-            (quality == DataQuality.VALID || quality == DataQuality.STALE) == (value != null)
+            (quality == DataQuality.VALID || quality == DataQuality.STALE) == (value != null),
         ) {
             "VALID and STALE observations must preserve a value; MISSING/INVALID values must remain null"
         }
         require(
-            (quality == DataQuality.VALID || quality == DataQuality.STALE) == (eventTime != null)
+            (quality == DataQuality.VALID || quality == DataQuality.STALE) == (eventTime != null),
         ) {
             "VALID and STALE observations must have an event timestamp"
         }
@@ -47,7 +47,10 @@ data class MarketObservation(
         }
     }
 
-    fun usableAt(now: Instant, maxAgeSeconds: Long): Boolean {
+    fun usableAt(
+        now: Instant,
+        maxAgeSeconds: Long,
+    ): Boolean {
         require(maxAgeSeconds >= 0) { "maxAgeSeconds must not be negative" }
         if (quality != DataQuality.VALID) return false
         val timestamp = eventTime ?: return false

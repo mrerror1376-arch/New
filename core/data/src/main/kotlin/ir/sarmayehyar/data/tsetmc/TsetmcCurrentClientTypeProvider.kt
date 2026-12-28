@@ -16,15 +16,16 @@ import java.time.Instant
 class TsetmcCurrentClientTypeProvider(
     private val client: TsetmcRawClient,
     private val parser: TsetmcClientTypeSnapshotParser = TsetmcClientTypeSnapshotParser(),
-    private val clock: () -> Instant = Instant::now
+    private val clock: () -> Instant = Instant::now,
 ) {
     fun fetchCurrentClientType(instrumentId: InstrumentId): ProviderResult<TsetmcClientTypeSnapshot> {
         val requestedAt = clock()
-        val insCode = try {
-            TsetmcInsCode(instrumentId.value)
-        } catch (error: IllegalArgumentException) {
-            return invalid(requestedAt, "Instrument ID is not a valid TSETMC InsCode")
-        }
+        val insCode =
+            try {
+                TsetmcInsCode(instrumentId.value)
+            } catch (error: IllegalArgumentException) {
+                return invalid(requestedAt, "Instrument ID is not a valid TSETMC InsCode")
+            }
 
         return when (val response = client.get(TsetmcEndpoints.clientType(insCode))) {
             is ProviderResult.Failure -> response
@@ -32,13 +33,16 @@ class TsetmcCurrentClientTypeProvider(
         }
     }
 
-    private fun invalid(at: Instant, message: String): ProviderResult.Failure =
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ): ProviderResult.Failure =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
                 occurredAt = at,
-                retryable = false
-            )
+                retryable = false,
+            ),
         )
 }

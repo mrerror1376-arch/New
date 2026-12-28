@@ -15,80 +15,103 @@ import java.time.Instant
 
 /** Parser for the observed Codal v2/q JSON envelope. */
 class CodalDisclosureSearchParser(
-    private val json: Json = Json { isLenient = false; ignoreUnknownKeys = true }
+    private val json: Json =
+        Json {
+            isLenient = false
+            ignoreUnknownKeys = true
+        },
 ) {
-    fun parse(payload: String, receivedAt: Instant): ProviderResult<List<CodalDisclosureSummary>> =
+    fun parse(
+        payload: String,
+        receivedAt: Instant,
+    ): ProviderResult<List<CodalDisclosureSummary>> =
         when (val page = parsePage(payload, receivedAt)) {
             is ProviderResult.Success -> ProviderResult.Success(page.value.letters, page.receivedAt)
             is ProviderResult.Failure -> page
         }
 
-    fun parsePage(payload: String, receivedAt: Instant): ProviderResult<CodalDisclosureSearchPage> = try {
-        val raw = payload.trim().removePrefix("\uFEFF").trim()
-        val unwrapped = raw.removePrefix(")]}',").removePrefix(")]}'").trim()
-        val jsonBody = unwrapJsonp(unwrapped)
-        val root = json.parseToJsonElement(jsonBody) as? JsonObject
-            ?: return invalid(receivedAt, "Codal search root is not an object")
-        val envelope = findEnvelope(root)
-            ?: return invalid(receivedAt, "Codal search response has no Letters array")
+    fun parsePage(
+        payload: String,
+        receivedAt: Instant,
+    ): ProviderResult<CodalDisclosureSearchPage> =
+        try {
+            val raw = payload.trim().removePrefix("\uFEFF").trim()
+            val unwrapped = raw.removePrefix(")]}',").removePrefix(")]}'").trim()
+            val jsonBody = unwrapJsonp(unwrapped)
+            val root =
+                json.parseToJsonElement(jsonBody) as? JsonObject
+                    ?: return invalid(receivedAt, "Codal search root is not an object")
+            val envelope =
+                findEnvelope(root)
+                    ?: return invalid(receivedAt, "Codal search response has no Letters array")
 
-        val total = envelope.intValue("Total")
-            ?: return invalid(receivedAt, "Codal search response has no Total")
-        val page = envelope.intValue("Page")
-            ?: return invalid(receivedAt, "Codal search response has no Page")
-        if (total < 0 || page < 1) {
-            throw IllegalArgumentException("Codal search pagination metadata is out of range")
-        }
-        val isAttacker = envelope.booleanValue("IsAttacker")
-        val letters = envelope.valueIgnoreCase("Letters") as? JsonArray
-            ?: return invalid(receivedAt, "Codal search response has no Letters array")
+            val total =
+                envelope.intValue("Total")
+                    ?: return invalid(receivedAt, "Codal search response has no Total")
+            val page =
+                envelope.intValue("Page")
+                    ?: return invalid(receivedAt, "Codal search response has no Page")
+            if (total < 0 || page < 1) {
+                throw IllegalArgumentException("Codal search pagination metadata is out of range")
+            }
+            val isAttacker = envelope.booleanValue("IsAttacker")
+            val letters =
+                envelope.valueIgnoreCase("Letters") as? JsonArray
+                    ?: return invalid(receivedAt, "Codal search response has no Letters array")
 
-        val parsed = letters.mapIndexed { index, item ->
-            val row = item as? JsonObject
-                ?: throw IllegalArgumentException("Codal letter $index is not an object")
-            val tracingNo = row.longValue("TracingNo")
-                ?.takeIf { it > 0L }
-                ?: throw IllegalArgumentException("Codal letter $index has no valid TracingNo")
-            val symbol = row.stringValue("Symbol")
-                ?.takeIf { it.isNotBlank() }
-                ?: throw IllegalArgumentException("Codal letter $index has no Symbol")
-            val title = row.stringValue("Title", "LetterTitle")
-                ?.takeIf { it.isNotBlank() }
-                ?: throw IllegalArgumentException("Codal letter $index has no Title")
-            val dateText = row.stringValue("PublishDateTime")
-                ?.takeIf { it.isNotBlank() }
-                ?: row.stringValue("SentDateTime")?.takeIf { it.isNotBlank() }
-                ?: throw IllegalArgumentException("Codal letter $index has no publication date")
-            val jalaliDate = normalizeDigits(dateText).take(10)
-            val letterType = row.intValue("LetterType")
-            val url = row.stringValue("Url", "LetterUrl", "UrlAddress")
-            CodalDisclosureSummary(
-                tracingNumber = tracingNo,
-                symbol = symbol,
-                title = title,
-                publishedDate = CodalJalaliDate(jalaliDate),
-                letterTypeCode = letterType,
-                url = url,
-                publishedDateTime = dateText
+            val parsed =
+                letters.mapIndexed { index, item ->
+                    val row =
+                        item as? JsonObject
+                            ?: throw IllegalArgumentException("Codal letter $index is not an object")
+                    val tracingNo =
+                        row.longValue("TracingNo")
+                            ?.takeIf { it > 0L }
+                            ?: throw IllegalArgumentException("Codal letter $index has no valid TracingNo")
+                    val symbol =
+                        row.stringValue("Symbol")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: throw IllegalArgumentException("Codal letter $index has no Symbol")
+                    val title =
+                        row.stringValue("Title", "LetterTitle")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: throw IllegalArgumentException("Codal letter $index has no Title")
+                    val dateText =
+                        row.stringValue("PublishDateTime")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: row.stringValue("SentDateTime")?.takeIf { it.isNotBlank() }
+                            ?: throw IllegalArgumentException("Codal letter $index has no publication date")
+                    val jalaliDate = normalizeDigits(dateText).take(10)
+                    val letterType = row.intValue("LetterType")
+                    val url = row.stringValue("Url", "LetterUrl", "UrlAddress")
+                    CodalDisclosureSummary(
+                        tracingNumber = tracingNo,
+                        symbol = symbol,
+                        title = title,
+                        publishedDate = CodalJalaliDate(jalaliDate),
+                        letterTypeCode = letterType,
+                        url = url,
+                        publishedDateTime = dateText,
+                    )
+                }
+            ProviderResult.Success(
+                CodalDisclosureSearchPage(total = total, page = page, letters = parsed, isAttacker = isAttacker),
+                receivedAt,
             )
+        } catch (error: Exception) {
+            invalid(receivedAt, "Malformed Codal search response")
         }
-        ProviderResult.Success(
-            CodalDisclosureSearchPage(total = total, page = page, letters = parsed, isAttacker = isAttacker),
-            receivedAt
-        )
-    } catch (error: Exception) {
-        invalid(receivedAt, "Malformed Codal search response")
-    }
 
     /** Supports a small, bounded set of common response wrappers without arbitrary recursion. */
     private fun findEnvelope(root: JsonObject): JsonObject? {
         var current = root
         repeat(4) {
             if (current.valueIgnoreCase("Letters") is JsonArray) return current
-            val nested = sequenceOf("Data", "Result", "Response", "Payload")
-                .mapNotNull { current.valueIgnoreCase(it) as? JsonObject }
-                .firstOrNull()
-                ?: return null
+            val nested =
+                sequenceOf("Data", "Result", "Response", "Payload")
+                    .mapNotNull { current.valueIgnoreCase(it) as? JsonObject }
+                    .firstOrNull()
+                    ?: return null
             current = nested
         }
         return current.takeIf { it.valueIgnoreCase("Letters") is JsonArray }
@@ -103,8 +126,7 @@ class CodalDisclosureSearchParser(
         return normalized.substring(open + 1, normalized.lastIndex).trim()
     }
 
-    private fun JsonObject.valueIgnoreCase(key: String): JsonElement? =
-        entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
+    private fun JsonObject.valueIgnoreCase(key: String): JsonElement? = entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
 
     private fun JsonObject.stringValue(vararg keys: String): String? {
         val value = keys.firstNotNullOfOrNull { valueIgnoreCase(it) } ?: return null
@@ -134,19 +156,23 @@ class CodalDisclosureSearchParser(
         return primitive.booleanOrNull ?: throw IllegalArgumentException("Invalid $key")
     }
 
-    private fun normalizeDigits(value: String): String = buildString(value.length) {
-        value.forEach { ch ->
-            append(
-                when (ch) {
-                    in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
-                    in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
-                    else -> ch
-                }
-            )
+    private fun normalizeDigits(value: String): String =
+        buildString(value.length) {
+            value.forEach { ch ->
+                append(
+                    when (ch) {
+                        in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+                        in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+                        else -> ch
+                    },
+                )
+            }
         }
-    }
 
-    private fun invalid(at: Instant, message: String) = ProviderResult.Failure(
-        ProviderFailure(ProviderFailureKind.INVALID_PAYLOAD, message, at, false)
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ) = ProviderResult.Failure(
+        ProviderFailure(ProviderFailureKind.INVALID_PAYLOAD, message, at, false),
     )
 }

@@ -1,6 +1,5 @@
 package ir.sarmayehyar.app
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,9 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,19 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.provider.ProviderResult
-import ir.sarmayehyar.data.provider.InstrumentDetails
-import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
-import ir.sarmayehyar.domain.StockHunterCandidate
 import ir.sarmayehyar.domain.CandleInterval
-import ir.sarmayehyar.domain.InstrumentId
-import ir.sarmayehyar.domain.MarketCandle
+import ir.sarmayehyar.domain.StockHunterCandidate
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -56,7 +46,10 @@ private val HunterPositive = Color(0xFF00C878)
 private val HunterNegative = Color(0xFFF04452)
 
 @Composable
-fun NativeHunterScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroidGateway) {
+fun NativeHunterScreen(
+    gateway: TsetmcAndroidGateway,
+    codalGateway: CodalAndroidGateway,
+) {
     var state by remember { mutableStateOf(HunterScanUiState()) }
     var quarterlyBySymbol by remember { mutableStateOf<Map<String, CodalQuarterlyFinancialHistory>>(emptyMap()) }
     var quarterlyLoadingSymbols by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -93,13 +86,14 @@ fun NativeHunterScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
         }
     }
     var progress by remember { mutableStateOf("") }
-    val controller = remember(gateway) {
-        HunterScanController(gateway, onState = { state = it }, onProgress = { done, total -> progress = "$done از $total" })
-            .also {
-                it.parallelism = 6
-                it.allowClosedMarket = true
-            }
-    }
+    val controller =
+        remember(gateway) {
+            HunterScanController(gateway, onState = { state = it }, onProgress = { done, total -> progress = "$done از $total" })
+                .also {
+                    it.parallelism = 6
+                    it.allowClosedMarket = true
+                }
+        }
     DisposableEffect(controller) {
         screenGeneration += 1
         screenActive = true
@@ -116,41 +110,43 @@ fun NativeHunterScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
             candidate = selectedForDetails!!,
             gateway = gateway,
             codalGateway = codalGateway,
-            onBack = { selectedForDetails = null }
+            onBack = { selectedForDetails = null },
         )
         return
     }
 
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Card(
             colors = CardDefaults.cardColors(containerColor = HunterPanel),
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(14.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(15.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 Text("شکار سهم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "اسکن همهٔ نمادهای معامله‌شدهٔ بازار؛ " +
                         "ابتدا شرایط تکنیکال بررسی می‌شود؛ فقط نامزدهای مرحلهٔ اول برای جریان پول حقیقی " +
-                    "ارزیابی می‌شوند. حداقل سابقه: ۶۵ کندل معتبر.",
-                    color = HunterMuted, fontSize = 11.sp, lineHeight = 19.sp
+                        "ارزیابی می‌شوند. حداقل سابقه: ۶۵ کندل معتبر.",
+                    color = HunterMuted,
+                    fontSize = 11.sp,
+                    lineHeight = 19.sp,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = { controller.scan() },
                         enabled = !state.loading,
-                        colors = ButtonDefaults.buttonColors(containerColor = HunterAccent)
+                        colors = ButtonDefaults.buttonColors(containerColor = HunterAccent),
                     ) {
                         if (state.loading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.padding(end = 7.dp),
                                 color = Color(0xFF08110E),
-                                strokeWidth = 2.dp
+                                strokeWidth = 2.dp,
                             )
                         }
                         Text(if (state.loading) "در حال اسکن..." else "شروع اسکن", color = Color(0xFF08110E))
@@ -161,13 +157,17 @@ fun NativeHunterScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
                     Spacer(Modifier.weight(1f))
                     Text(
                         if (state.loading) "در حال ارزیابی: $progress" else "ارزیابی: ${state.evaluatedCount} · رد: ${state.skippedCount}",
-                        color = HunterMuted, fontSize = 10.sp
+                        color = HunterMuted,
+                        fontSize = 10.sp,
                     )
                 }
                 state.error?.let { Text(it, color = HunterNegative, fontSize = 11.sp) }
                 if (state.closedMarket) {
-                    Text("امروز هنوز معامله‌ای نیست؛ نتایج بر اساس آخرین روز معاملاتی است.",
-                        color = HunterMuted, fontSize = 11.sp)
+                    Text(
+                        "امروز هنوز معامله‌ای نیست؛ نتایج بر اساس آخرین روز معاملاتی است.",
+                        color = HunterMuted,
+                        fontSize = 11.sp,
+                    )
                 }
                 state.receivedAt?.let {
                     Text("زمان دریافت پیش‌اسکن: ${formatTimestamp(it)}", color = HunterMuted, fontSize = 10.sp)
@@ -178,7 +178,7 @@ fun NativeHunterScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
         if (state.candidates.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("نماد و امتیاز", color = HunterMuted, fontSize = 10.sp)
                 Text("فاصله تا قله", color = HunterMuted, fontSize = 10.sp)
@@ -186,7 +186,7 @@ fun NativeHunterScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 items(state.candidates, key = { it.instrumentId.value }) { candidate ->
                     HunterCandidateRow(
@@ -196,13 +196,17 @@ fun NativeHunterScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
                         quarterlyLoading = candidate.symbol in quarterlyLoadingSymbols,
                         quarterlyError = quarterlyErrors[candidate.symbol],
                         onLoadQuarterly = { loadQuarterlyFinancials(candidate.symbol) },
-                        onOpenDetails = { selectedForDetails = candidate }
+                        onOpenDetails = { selectedForDetails = candidate },
                     )
                 }
             }
         } else if (!state.loading && state.error == null) {
-            Text("برای شروع، دکمه اسکن را بزن.", color = HunterMuted, fontSize = 11.sp,
-                modifier = Modifier.padding(8.dp))
+            Text(
+                "برای شروع، دکمه اسکن را بزن.",
+                color = HunterMuted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(8.dp),
+            )
         }
     }
 }
@@ -215,12 +219,12 @@ private fun HunterCandidateRow(
     quarterlyLoading: Boolean,
     quarterlyError: String?,
     onLoadQuarterly: () -> Unit,
-    onOpenDetails: () -> Unit
+    onOpenDetails: () -> Unit,
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = HunterPanel), shape = RoundedCornerShape(12.dp)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(13.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -228,7 +232,7 @@ private fun HunterCandidateRow(
                     Text(
                         if (candidate.validSignal) "تأیید شرایط شکست" else "نامزد؛ سیگنال تأیید نشده",
                         color = if (candidate.validSignal) HunterPositive else HunterMuted,
-                        fontSize = 9.sp
+                        fontSize = 9.sp,
                     )
                 }
                 Text("امتیاز ${candidate.score}", color = HunterAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -242,14 +246,14 @@ private fun HunterCandidateRow(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Detail("بازده ۱ هفته", candidate.returnOneWeekPercent?.let { formatPercent(it) } ?: "—", Modifier.weight(1f))
                 Detail("بازده ۱ ماه", candidate.returnOneMonthPercent?.let { formatPercent(it) } ?: "—", Modifier.weight(1f))
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Detail("بازده ۳ ماه", candidate.returnThreeMonthsPercent?.let { formatPercent(it) } ?: "—", Modifier.weight(1f))
                 Detail("بازده ۶ ماه", candidate.returnSixMonthsPercent?.let { formatPercent(it) } ?: "—", Modifier.weight(1f))
@@ -262,41 +266,46 @@ private fun HunterCandidateRow(
             Text(
                 "ارزش معاملات: ${formatToman(candidate.turnoverRial)} تومان · " +
                     "پول حقیقی خالص: ${formatToman(candidate.netIndividualMoneyRial)} تومان",
-                color = HunterMuted, fontSize = 9.sp
+                color = HunterMuted,
+                fontSize = 9.sp,
             )
             candidate.provenance?.let { provenance ->
                 Text(
                     "دریافت بازار: ${formatTimestamp(provenance.marketWatchReceivedAt)} · " +
                         "کندل: ${formatTimestamp(provenance.candlesReceivedAt)}",
-                    color = HunterMuted, fontSize = 9.sp
+                    color = HunterMuted,
+                    fontSize = 9.sp,
                 )
                 Text(
                     "جریان حقیقی: ${provenance.clientFlowTradingDate} · دریافت: ${formatTimestamp(provenance.clientFlowReceivedAt)}",
-                    color = HunterMuted, fontSize = 9.sp
+                    color = HunterMuted,
+                    fontSize = 9.sp,
                 )
             }
             Text("تحلیل مستقل درون‌روزی", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             listOf(
                 CandleInterval.FIVE_MINUTES to "۵ دقیقه · ۱ روز معاملاتی",
                 CandleInterval.ONE_HOUR to "۱ ساعت · ۲ روز معاملاتی",
-                CandleInterval.THREE_HOURS to "۳ ساعت · ۳ روز معاملاتی"
+                CandleInterval.THREE_HOURS to "۳ ساعت · ۳ روز معاملاتی",
             ).forEach { (interval, label) ->
                 val summary = intraday[interval]
-                val status = when {
-                    summary == null -> "در انتظار داده"
-                    summary.sufficientHistory -> "کافی · ${summary.candleCount} کندل"
-                    else -> summary.message ?: "تاریخچه ناکافی · ${summary.candleCount} کندل"
-                }
-                val indicators = summary?.let {
-                    "RSI: ${it.rsi14?.let(::formatDecimal) ?: "—"} · " +
-                        "EMA20: ${it.ema20?.let(::formatDecimal) ?: "—"} · " +
-                        "VWAP20: ${it.vwap20?.let(::formatDecimal) ?: "—"}"
-                } ?: "شاخص‌ها پس از دریافت داده محاسبه می‌شوند"
+                val status =
+                    when {
+                        summary == null -> "در انتظار داده"
+                        summary.sufficientHistory -> "کافی · ${summary.candleCount} کندل"
+                        else -> summary.message ?: "تاریخچه ناکافی · ${summary.candleCount} کندل"
+                    }
+                val indicators =
+                    summary?.let {
+                        "RSI: ${it.rsi14?.let(::formatDecimal) ?: "—"} · " +
+                            "EMA20: ${it.ema20?.let(::formatDecimal) ?: "—"} · " +
+                            "VWAP20: ${it.vwap20?.let(::formatDecimal) ?: "—"}"
+                    } ?: "شاخص‌ها پس از دریافت داده محاسبه می‌شوند"
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         "$label · $status",
                         color = if (summary?.sufficientHistory == true) HunterPositive else HunterMuted,
-                        fontSize = 9.sp
+                        fontSize = 9.sp,
                     )
                     Text(indicators, color = HunterMuted, fontSize = 9.sp)
                     summary?.receivedAt?.let { Text("دریافت: ${formatTimestamp(it)}", color = HunterMuted, fontSize = 8.sp) }
@@ -304,57 +313,71 @@ private fun HunterCandidateRow(
             }
             Button(
                 onClick = onOpenDetails,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17382D))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17382D)),
             ) { Text("جزئیات کامل سهم", color = Color.White, fontSize = 10.sp) }
             Button(
                 onClick = onLoadQuarterly,
                 enabled = !quarterlyLoading,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF262626))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF262626)),
             ) {
-                if (quarterlyLoading) CircularProgressIndicator(
-                    modifier = Modifier.padding(end = 7.dp), color = HunterAccent, strokeWidth = 2.dp
-                )
+                if (quarterlyLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(end = 7.dp),
+                        color = HunterAccent,
+                        strokeWidth = 2.dp,
+                    )
+                }
                 Text(
-                    if (quarterlyLoading) "دریافت گزارش‌های کدال..."
-                    else if (quarterlyHistory != null) "به‌روزرسانی تحلیل بنیادی کدال"
-                    else "تحلیل بنیادی از کدال",
-                    color = Color.White, fontSize = 10.sp
+                    if (quarterlyLoading) {
+                        "دریافت گزارش‌های کدال..."
+                    } else if (quarterlyHistory != null) {
+                        "به‌روزرسانی تحلیل بنیادی کدال"
+                    } else {
+                        "تحلیل بنیادی از کدال"
+                    },
+                    color = Color.White,
+                    fontSize = 10.sp,
                 )
             }
             quarterlyError?.let { Text("خطای کدال: $it", color = HunterNegative, fontSize = 9.sp) }
             quarterlyHistory?.let { history ->
                 val analysis = history.analysis
                 val epsGrowth = analysis.latestEpsYearOverYearGrowthPercent
-                val epsStatus = when (analysis.canSlimQuarterlyEpsGrowthPass) {
-                    true -> "رشد EPS بالاتر از آستانه ۲۵٪"
-                    false -> "رشد EPS کمتر از آستانه ۲۵٪"
-                    null -> "رشد EPS قابل ارزیابی نیست"
-                }
+                val epsStatus =
+                    when (analysis.canSlimQuarterlyEpsGrowthPass) {
+                        true -> "رشد EPS بالاتر از آستانه ۲۵٪"
+                        false -> "رشد EPS کمتر از آستانه ۲۵٪"
+                        null -> "رشد EPS قابل ارزیابی نیست"
+                    }
                 Text(
                     "بنیادی کدال · ${if (history.isComplete) "تاریخچهٔ ۸ فصل کامل" else "داده ناقص / نیازمند بررسی"} · " +
                         "${history.reports.size} گزارش",
                     color = if (history.isComplete) HunterPositive else HunterMuted,
-                    fontSize = 10.sp, fontWeight = FontWeight.SemiBold
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     "آخرین دوره: ${history.displayReports.lastOrNull()?.periodEnd?.value ?: "—"} · " +
                         "دریافت: ${formatTimestamp(history.receivedAt)}",
-                    color = HunterMuted, fontSize = 9.sp
+                    color = HunterMuted,
+                    fontSize = 9.sp,
                 )
                 Detail("رشد EPS فصل اخیر نسبت به سال قبل", epsGrowth?.let { "${formatDecimal(it.toDouble())}٪" } ?: "نامشخص")
                 Text(
                     epsStatus,
-                    color = when (analysis.canSlimQuarterlyEpsGrowthPass) {
-                        true -> HunterPositive
-                        false -> HunterNegative
-                        null -> HunterMuted
-                    },
-                    fontSize = 9.sp
+                    color =
+                        when (analysis.canSlimQuarterlyEpsGrowthPass) {
+                            true -> HunterPositive
+                            false -> HunterNegative
+                            null -> HunterMuted
+                        },
+                    fontSize = 9.sp,
                 )
                 Text(
                     "فصل‌های متوالی: ${analysis.consecutiveQuarterCount} · " +
                         "شیت ناموفق: ${history.failedSheetCount} · صفحات جست‌وجو: ${history.searchPagesRead}",
-                    color = HunterMuted, fontSize = 9.sp
+                    color = HunterMuted,
+                    fontSize = 9.sp,
                 )
                 history.searchError?.let { Text("تکمیل جست‌وجو: $it", color = HunterNegative, fontSize = 9.sp) }
             }
@@ -363,7 +386,11 @@ private fun HunterCandidateRow(
 }
 
 @Composable
-private fun Detail(label: String, value: String, modifier: Modifier = Modifier) {
+private fun Detail(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = HunterMuted, fontSize = 9.sp)
         Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -377,11 +404,9 @@ private fun formatToman(valueRial: Double): String {
 
 private fun formatDecimal(value: Double): String = DecimalFormat("0.00").format(value)
 
-private fun formatPercent(value: Double): String =
-    (if (value > 0.0) "+" else "") + formatDecimal(value) + "٪"
+private fun formatPercent(value: Double): String = (if (value > 0.0) "+" else "") + formatDecimal(value) + "٪"
 
 private val hunterTehranZone: ZoneId = ZoneId.of("Asia/Tehran")
 private val hunterTimestampFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
-private fun formatTimestamp(value: Instant): String =
-    hunterTimestampFormat.withZone(hunterTehranZone).format(value)
+private fun formatTimestamp(value: Instant): String = hunterTimestampFormat.withZone(hunterTehranZone).format(value)

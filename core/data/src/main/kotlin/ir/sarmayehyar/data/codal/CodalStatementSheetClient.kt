@@ -9,32 +9,42 @@ import java.math.BigDecimal
  */
 class CodalStatementSheetClient(
     private val documents: CodalDocumentClient,
-    private val parser: CodalStatementSheetParser = CodalStatementSheetParser()
+    private val parser: CodalStatementSheetParser = CodalStatementSheetParser(),
 ) {
-    fun loadSheet(reportUrl: String, sheetId: Int): ProviderResult<CodalStatementSheet> {
-        val url = CodalDocumentUrl.sheet(reportUrl, sheetId)
-            ?: return invalidSheetUrl()
+    fun loadSheet(
+        reportUrl: String,
+        sheetId: Int,
+    ): ProviderResult<CodalStatementSheet> {
+        val url =
+            CodalDocumentUrl.sheet(reportUrl, sheetId)
+                ?: return invalidSheetUrl()
         return when (val response = documents.get(url)) {
             is ProviderResult.Failure -> response
             is ProviderResult.Success -> parser.parse(response.value, sheetId, response.receivedAt)
         }
     }
 
-    fun findNumericValue(reportUrl: String, sheetId: Int, label: Regex): ProviderResult<BigDecimal?> =
+    fun findNumericValue(
+        reportUrl: String,
+        sheetId: Int,
+        label: Regex,
+    ): ProviderResult<BigDecimal?> =
         when (val sheet = loadSheet(reportUrl, sheetId)) {
             is ProviderResult.Failure -> sheet
-            is ProviderResult.Success -> ProviderResult.Success(
-                sheet.value.findNumericValue(label),
-                sheet.receivedAt
-            )
+            is ProviderResult.Success ->
+                ProviderResult.Success(
+                    sheet.value.findNumericValue(label),
+                    sheet.receivedAt,
+                )
         }
 
-    private fun invalidSheetUrl() = ProviderResult.Failure(
-        ir.sarmayehyar.data.provider.ProviderFailure(
-            ir.sarmayehyar.data.provider.ProviderFailureKind.INVALID_PAYLOAD,
-            "Rejected Codal sheet URL",
-            java.time.Instant.now(),
-            false
+    private fun invalidSheetUrl() =
+        ProviderResult.Failure(
+            ir.sarmayehyar.data.provider.ProviderFailure(
+                ir.sarmayehyar.data.provider.ProviderFailureKind.INVALID_PAYLOAD,
+                "Rejected Codal sheet URL",
+                java.time.Instant.now(),
+                false,
+            ),
         )
-    )
 }

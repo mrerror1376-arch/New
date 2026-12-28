@@ -13,20 +13,25 @@ class TsetmcMarketSnapshotProviderTest {
     private val now = Instant.parse("2026-12-22T10:00:00Z")
     private val code = "46348559193224090"
 
-    private fun provider(payload: String, evaluationTime: Instant = now): TsetmcMarketSnapshotProvider {
-        val transport = TsetmcHttpTransport {
-            TsetmcHttpResponse(200, payload, now, "application/json")
-        }
+    private fun provider(
+        payload: String,
+        evaluationTime: Instant = now,
+    ): TsetmcMarketSnapshotProvider {
+        val transport =
+            TsetmcHttpTransport {
+                TsetmcHttpResponse(200, payload, now, "application/json")
+            }
         return TsetmcMarketSnapshotProvider(
             client = TsetmcRawClient(transport),
             now = { evaluationTime },
-            maxAgeSeconds = 7200
+            maxAgeSeconds = 7200,
         )
     }
 
     @Test
     fun `maps closing price fields into normalized observations`() {
-        val payload = """
+        val payload =
+            """
             {"closingPriceInfo":{
               "insCode":"46348559193224090",
               "pClosing":3150,"pDrCotVal":3160,"priceFirst":3100,
@@ -34,10 +39,11 @@ class TsetmcMarketSnapshotProviderTest {
               "priceChange":150,"priceChangePercent":5,"zTotTran":12000,
               "lastHEven":123045,"finalLastDate":20261222
             }}
-        """.trimIndent()
-        val result = assertIs<ProviderResult.Success<*>>(
-            provider(payload).fetchSnapshot(InstrumentId(code))
-        )
+            """.trimIndent()
+        val result =
+            assertIs<ProviderResult.Success<*>>(
+                provider(payload).fetchSnapshot(InstrumentId(code)),
+            )
         val snapshot = result.value as ir.sarmayehyar.domain.MarketSnapshot
         assertEquals(9, snapshot.observations.size)
         assertEquals("3150", snapshot.observation("closing_price")?.value.toString())
@@ -48,7 +54,8 @@ class TsetmcMarketSnapshotProviderTest {
 
     @Test
     fun `marks provider observations stale when exchange event exceeds freshness window`() {
-        val payload = """
+        val payload =
+            """
             {"closingPriceInfo":{
               "insCode":"46348559193224090",
               "pClosing":3150,"pDrCotVal":3160,"priceFirst":3100,
@@ -56,11 +63,12 @@ class TsetmcMarketSnapshotProviderTest {
               "priceChange":150,"priceChangePercent":5,"zTotTran":12000,
               "lastHEven":123045,"finalLastDate":20261222
             }}
-        """.trimIndent()
-        val result = assertIs<ProviderResult.Success<*>>(
-            provider(payload, evaluationTime = now.plusSeconds(7201))
-                .fetchSnapshot(InstrumentId(code))
-        )
+            """.trimIndent()
+        val result =
+            assertIs<ProviderResult.Success<*>>(
+                provider(payload, evaluationTime = now.plusSeconds(7201))
+                    .fetchSnapshot(InstrumentId(code)),
+            )
         val snapshot = result.value as ir.sarmayehyar.domain.MarketSnapshot
         assertEquals(DataQuality.STALE, snapshot.observation("closing_price")?.quality)
         assertEquals("3150", snapshot.observation("closing_price")?.value.toString())
@@ -68,15 +76,17 @@ class TsetmcMarketSnapshotProviderTest {
 
     @Test
     fun `keeps absent optional values explicitly missing`() {
-        val payload = """
+        val payload =
+            """
             {"closingPriceInfo":{
               "insCode":"46348559193224090","pClosing":3150,
               "lastHEven":123045,"finalLastDate":20261222
             }}
-        """.trimIndent()
-        val result = assertIs<ProviderResult.Success<*>>(
-            provider(payload).fetchSnapshot(InstrumentId(code))
-        )
+            """.trimIndent()
+        val result =
+            assertIs<ProviderResult.Success<*>>(
+                provider(payload).fetchSnapshot(InstrumentId(code)),
+            )
         val snapshot = result.value as ir.sarmayehyar.domain.MarketSnapshot
         assertEquals(DataQuality.MISSING, snapshot.observation("last_trade_price")?.quality)
         assertEquals(null, snapshot.observation("last_trade_price")?.value)
@@ -85,43 +95,51 @@ class TsetmcMarketSnapshotProviderTest {
 
     @Test
     fun `rejects missing provider event timestamp instead of inventing receipt time`() {
-        val payload = """
+        val payload =
+            """
             {"closingPriceInfo":{"insCode":"46348559193224090","pClosing":3150}}
-        """.trimIndent()
-        val result = assertIs<ProviderResult.Failure>(
-            provider(payload).fetchSnapshot(InstrumentId(code))
-        )
+            """.trimIndent()
+        val result =
+            assertIs<ProviderResult.Failure>(
+                provider(payload).fetchSnapshot(InstrumentId(code)),
+            )
         assertEquals("TSETMC closing-price event timestamp is missing or invalid", result.error.message)
     }
 
     @Test
     fun `rejects exchange event timestamp later than response receipt`() {
-        val payload = """
+        val payload =
+            """
             {"closingPriceInfo":{
               "insCode":"46348559193224090","pClosing":3150,
               "lastHEven":235959,"finalLastDate":20261222
             }}
-        """.trimIndent()
-        val result = assertIs<ProviderResult.Failure>(
-            provider(payload).fetchSnapshot(InstrumentId(code))
-        )
+            """.trimIndent()
+        val result =
+            assertIs<ProviderResult.Failure>(
+                provider(payload).fetchSnapshot(InstrumentId(code)),
+            )
         assertEquals(
             "TSETMC closing-price event timestamp is after receipt",
-            result.error.message
+            result.error.message,
         )
     }
 
     @Test
     fun `rejects non TSETMC instrument without calling transport`() {
         var calls = 0
-        val client = TsetmcRawClient(TsetmcHttpTransport {
-            calls++
-            TsetmcHttpResponse(200, "{}", now)
-        })
-        val result = assertIs<ProviderResult.Failure>(
-            TsetmcMarketSnapshotProvider(client, now = { now })
-                .fetchSnapshot(InstrumentId("instrument-1"))
-        )
+        val client =
+            TsetmcRawClient(
+                TsetmcHttpTransport {
+                    calls++
+                    TsetmcHttpResponse(200, "{}", now)
+                },
+            )
+        val result =
+            assertIs<ProviderResult.Failure>(
+                TsetmcMarketSnapshotProvider(client, now = { now })
+                    .fetchSnapshot(InstrumentId("instrument-1")),
+            )
         assertEquals(0, calls)
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, result.error.kind)
     }

@@ -6,7 +6,6 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -27,15 +26,25 @@ data class TsetmcClientTypeSnapshot(
     val naturalBuyCount: Long,
     val legalBuyCount: Long,
     val naturalSellCount: Long,
-    val legalSellCount: Long
+    val legalSellCount: Long,
 ) {
     init {
-        require(listOf(
-            naturalBuyVolume, legalBuyVolume, naturalSellVolume, legalSellVolume
-        ).all { it.signum() >= 0 }) { "Client type volumes must not be negative" }
-        require(listOf(
-            naturalBuyCount, legalBuyCount, naturalSellCount, legalSellCount
-        ).all { it >= 0 }) { "Client type counts must not be negative" }
+        require(
+            listOf(
+                naturalBuyVolume,
+                legalBuyVolume,
+                naturalSellVolume,
+                legalSellVolume,
+            ).all { it.signum() >= 0 },
+        ) { "Client type volumes must not be negative" }
+        require(
+            listOf(
+                naturalBuyCount,
+                legalBuyCount,
+                naturalSellCount,
+                legalSellCount,
+            ).all { it >= 0 },
+        ) { "Client type counts must not be negative" }
     }
 }
 
@@ -46,14 +55,23 @@ data class TsetmcClientTypeSnapshot(
  * and must not manufacture an event timestamp from receivedAt.
  */
 class TsetmcClientTypeSnapshotParser(
-    private val json: Json = Json { isLenient = false; ignoreUnknownKeys = true }
+    private val json: Json =
+        Json {
+            isLenient = false
+            ignoreUnknownKeys = true
+        },
 ) {
-    fun parse(payload: String, receivedAt: Instant): ProviderResult<TsetmcClientTypeSnapshot> {
+    fun parse(
+        payload: String,
+        receivedAt: Instant,
+    ): ProviderResult<TsetmcClientTypeSnapshot> {
         return try {
-            val root = json.parseToJsonElement(payload) as? JsonObject
-                ?: return invalid(receivedAt, "TSETMC client type snapshot root is not an object")
-            val data = root["clientType"] as? JsonObject
-                ?: return invalid(receivedAt, "TSETMC response has no clientType object")
+            val root =
+                json.parseToJsonElement(payload) as? JsonObject
+                    ?: return invalid(receivedAt, "TSETMC client type snapshot root is not an object")
+            val data =
+                root["clientType"] as? JsonObject
+                    ?: return invalid(receivedAt, "TSETMC response has no clientType object")
 
             ProviderResult.Success(
                 TsetmcClientTypeSnapshot(
@@ -64,9 +82,9 @@ class TsetmcClientTypeSnapshotParser(
                     naturalBuyCount = data.long("buy_CountI"),
                     legalBuyCount = data.long("buy_CountN"),
                     naturalSellCount = data.long("sell_CountI"),
-                    legalSellCount = data.long("sell_CountN")
+                    legalSellCount = data.long("sell_CountN"),
                 ),
-                receivedAt
+                receivedAt,
             )
         } catch (error: Exception) {
             invalid(receivedAt, "Malformed TSETMC client type snapshot payload")
@@ -74,8 +92,9 @@ class TsetmcClientTypeSnapshotParser(
     }
 
     private fun JsonObject.primitiveText(key: String): String {
-        val value = this[key] as? JsonPrimitive
-            ?: throw IllegalArgumentException("Missing or invalid field: $key")
+        val value =
+            this[key] as? JsonPrimitive
+                ?: throw IllegalArgumentException("Missing or invalid field: $key")
         require(!value.isString) { "Expected JSON number field: $key" }
         return value.content
     }
@@ -88,13 +107,16 @@ class TsetmcClientTypeSnapshotParser(
         primitiveText(key).toBigDecimalOrNull()?.longValueExact()
             ?: throw IllegalArgumentException("Missing or invalid integer field: $key")
 
-    private fun invalid(at: Instant, message: String): ProviderResult.Failure =
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ): ProviderResult.Failure =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
                 occurredAt = at,
-                retryable = false
-            )
+                retryable = false,
+            ),
         )
 }

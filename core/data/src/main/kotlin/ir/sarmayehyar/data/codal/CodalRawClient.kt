@@ -4,8 +4,8 @@ import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
 import java.io.IOException
-import java.net.URI
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.time.Instant
 import java.util.concurrent.TimeoutException
 
@@ -13,15 +13,20 @@ data class CodalHttpResponse(
     val statusCode: Int,
     val body: String,
     val receivedAt: Instant,
-    val contentType: String? = null
+    val contentType: String? = null,
 ) {
-    init { require(statusCode in 100..599) }
+    init {
+        require(statusCode in 100..599)
+    }
 }
 
 /** Android supplies the concrete HTTP implementation; tests use deterministic fakes. */
 fun interface CodalHttpTransport {
     @Throws(IOException::class, TimeoutException::class)
-    fun get(url: String, headers: Map<String, String>): CodalHttpResponse
+    fun get(
+        url: String,
+        headers: Map<String, String>,
+    ): CodalHttpResponse
 }
 
 /**
@@ -35,7 +40,7 @@ class CodalRawClient(
     private val maxResponseBytes: Int = 2_000_000,
     private val clockMillis: () -> Long = System::currentTimeMillis,
     private val clockInstant: () -> Instant = Instant::now,
-    private val sleeper: (Long) -> Unit = { Thread.sleep(it) }
+    private val sleeper: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     private var lastRequestAt: Long? = null
     private var blockedUntil: Long? = null
@@ -49,13 +54,23 @@ class CodalRawClient(
     @Synchronized
     fun get(url: String): ProviderResult<String> {
         val now = clockMillis()
-        if (!isAllowedUrl(url)) return failure(
-            ProviderFailureKind.INVALID_PAYLOAD, "Rejected Codal URL", clockInstant(), false
-        )
+        if (!isAllowedUrl(url)) {
+            return failure(
+                ProviderFailureKind.INVALID_PAYLOAD,
+                "Rejected Codal URL",
+                clockInstant(),
+                false,
+            )
+        }
         val blocked = blockedUntil
-        if (blocked != null && now < blocked) return failure(
-            ProviderFailureKind.RATE_LIMITED, "Codal cooldown is active", clockInstant(), false
-        )
+        if (blocked != null && now < blocked) {
+            return failure(
+                ProviderFailureKind.RATE_LIMITED,
+                "Codal cooldown is active",
+                clockInstant(),
+                false,
+            )
+        }
         if (blocked != null) blockedUntil = null
 
         val previous = lastRequestAt
@@ -73,29 +88,40 @@ class CodalRawClient(
         lastRequestAt = clockMillis()
 
         return try {
-            val response = transport.get(
-                url,
-                mapOf(
-                    "Accept" to "application/json",
-                    "User-Agent" to "Mozilla/5.0 (compatible; Sarmayehyar/1.0)"
+            val response =
+                transport.get(
+                    url,
+                    mapOf(
+                        "Accept" to "application/json",
+                        "User-Agent" to "Mozilla/5.0 (compatible; Sarmayehyar/1.0)",
+                    ),
                 )
-            )
             when (response.statusCode) {
-                200 -> when {
-                    response.body.isBlank() -> failure(
-                        ProviderFailureKind.INVALID_PAYLOAD, "Codal returned an empty response", response.receivedAt, false
-                    )
-                    response.body.toByteArray(Charsets.UTF_8).size > maxResponseBytes -> failure(
-                        ProviderFailureKind.INVALID_PAYLOAD, "Codal response exceeded the size limit", response.receivedAt, false
-                    )
-                    !isJson(response.contentType) -> failure(
-                        ProviderFailureKind.INVALID_PAYLOAD,
-                        "Codal did not return JSON; verify Accept negotiation",
-                        response.receivedAt,
-                        false
-                    )
-                    else -> ProviderResult.Success(response.body, response.receivedAt)
-                }
+                200 ->
+                    when {
+                        response.body.isBlank() ->
+                            failure(
+                                ProviderFailureKind.INVALID_PAYLOAD,
+                                "Codal returned an empty response",
+                                response.receivedAt,
+                                false,
+                            )
+                        response.body.toByteArray(Charsets.UTF_8).size > maxResponseBytes ->
+                            failure(
+                                ProviderFailureKind.INVALID_PAYLOAD,
+                                "Codal response exceeded the size limit",
+                                response.receivedAt,
+                                false,
+                            )
+                        !isJson(response.contentType) ->
+                            failure(
+                                ProviderFailureKind.INVALID_PAYLOAD,
+                                "Codal did not return JSON; verify Accept negotiation",
+                                response.receivedAt,
+                                false,
+                            )
+                        else -> ProviderResult.Success(response.body, response.receivedAt)
+                    }
                 408 -> failure(ProviderFailureKind.TIMEOUT, "Codal request timed out", response.receivedAt, true)
                 429 -> {
                     blockedUntil = clockMillis() + rateLimitCooldownMillis
@@ -103,18 +129,20 @@ class CodalRawClient(
                 }
                 401, 403 -> failure(ProviderFailureKind.UNAUTHORIZED, "Codal rejected the request", response.receivedAt, false)
                 404 -> failure(ProviderFailureKind.NOT_FOUND, "Codal endpoint was not found", response.receivedAt, false)
-                in 500..599 -> failure(
-                    ProviderFailureKind.PROVIDER_UNAVAILABLE,
-                    "Codal server error: HTTP ${response.statusCode}",
-                    response.receivedAt,
-                    true
-                )
-                else -> failure(
-                    ProviderFailureKind.INVALID_PAYLOAD,
-                    "Unexpected Codal HTTP status: ${response.statusCode}",
-                    response.receivedAt,
-                    false
-                )
+                in 500..599 ->
+                    failure(
+                        ProviderFailureKind.PROVIDER_UNAVAILABLE,
+                        "Codal server error: HTTP ${response.statusCode}",
+                        response.receivedAt,
+                        true,
+                    )
+                else ->
+                    failure(
+                        ProviderFailureKind.INVALID_PAYLOAD,
+                        "Unexpected Codal HTTP status: ${response.statusCode}",
+                        response.receivedAt,
+                        false,
+                    )
             }
         } catch (error: SocketTimeoutException) {
             failure(ProviderFailureKind.TIMEOUT, "Codal transport timed out", clockInstant(), true)
@@ -130,21 +158,24 @@ class CodalRawClient(
         }
     }
 
-    private fun isAllowedUrl(value: String): Boolean = try {
-        val uri = URI(value)
-        uri.scheme.equals("https", true) &&
-            uri.host.equals("search.codal.ir", true) &&
-            (uri.port == -1 || uri.port == 443) &&
-            uri.userInfo == null && uri.fragment == null &&
-            setOf(
-                "/api/search/v2/q",
-                "/api/search/v1/companies",
-                "/api/search/v1/categories",
-                "/api/search/v1/IndustryGroup",
-                "/api/search/v1/auditors",
-                "/api/search/v1/financialYears"
-            ).contains(uri.rawPath)
-    } catch (error: Exception) { false }
+    private fun isAllowedUrl(value: String): Boolean =
+        try {
+            val uri = URI(value)
+            uri.scheme.equals("https", true) &&
+                uri.host.equals("search.codal.ir", true) &&
+                (uri.port == -1 || uri.port == 443) &&
+                uri.userInfo == null && uri.fragment == null &&
+                setOf(
+                    "/api/search/v2/q",
+                    "/api/search/v1/companies",
+                    "/api/search/v1/categories",
+                    "/api/search/v1/IndustryGroup",
+                    "/api/search/v1/auditors",
+                    "/api/search/v1/financialYears",
+                ).contains(uri.rawPath)
+        } catch (error: Exception) {
+            false
+        }
 
     private fun isJson(contentType: String?): Boolean {
         if (contentType == null) return true
@@ -152,6 +183,10 @@ class CodalRawClient(
         return mediaType == "application/json" || (mediaType.startsWith("application/") && mediaType.endsWith("+json"))
     }
 
-    private fun failure(kind: ProviderFailureKind, message: String, at: Instant, retryable: Boolean) =
-        ProviderResult.Failure(ProviderFailure(kind, message, at, retryable))
+    private fun failure(
+        kind: ProviderFailureKind,
+        message: String,
+        at: Instant,
+        retryable: Boolean,
+    ) = ProviderResult.Failure(ProviderFailure(kind, message, at, retryable))
 }

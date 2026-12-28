@@ -29,7 +29,7 @@ data class CodalDisclosureSearchQuery(
     val letterTypeCode: Int? = null,
     val fromDate: CodalJalaliDate? = null,
     val throughDate: CodalJalaliDate? = null,
-    val includeChildren: Boolean? = null
+    val includeChildren: Boolean? = null,
 ) {
     init {
         require(symbol.isNotBlank()) { "Codal symbol must not be blank" }
@@ -52,7 +52,7 @@ data class CodalDisclosureSummary(
     val publishedDate: CodalJalaliDate,
     val letterTypeCode: Int?,
     val url: String? = null,
-    val publishedDateTime: String? = null
+    val publishedDateTime: String? = null,
 ) {
     init {
         require(tracingNumber > 0) { "Codal tracing number must be positive" }
@@ -73,7 +73,7 @@ data class CodalDisclosureSearchPage(
     val total: Int,
     val page: Int,
     val letters: List<CodalDisclosureSummary>,
-    val isAttacker: Boolean? = null
+    val isAttacker: Boolean? = null,
 ) {
     init {
         require(total >= 0) { "Codal total must not be negative" }
@@ -93,7 +93,7 @@ data class CodalProviderCapabilities(
     val searchAvailable: Boolean,
     val filingReadAvailable: Boolean,
     val lastSuccessfulCheck: Instant?,
-    val unavailableReason: String? = null
+    val unavailableReason: String? = null,
 ) {
     init {
         require(searchAvailable || !unavailableReason.isNullOrBlank()) {

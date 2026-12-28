@@ -9,29 +9,33 @@ import ir.sarmayehyar.data.tsetmc.TsetmcRawClient
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.MarketCandle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import java.time.Instant
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 class TsetmcAndroidGatewayTest {
     @Test
     fun multiDayIntradayBatchIsNotRetriedAfterRetryableProviderFailure() {
         var calls = 0
         val worker = Executors.newSingleThreadExecutor()
-        val client = TsetmcRawClient(TsetmcHttpTransport {
-            calls++
-            TsetmcHttpResponse(503, "upstream unavailable", Instant.now(), "application/json")
-        })
-        val gateway = TsetmcAndroidGateway(
-            worker = worker,
-            client = client,
-            callbackDispatcher = { command -> command.run() }
-        )
+        val client =
+            TsetmcRawClient(
+                TsetmcHttpTransport {
+                    calls++
+                    TsetmcHttpResponse(503, "upstream unavailable", Instant.now(), "application/json")
+                },
+            )
+        val gateway =
+            TsetmcAndroidGateway(
+                worker = worker,
+                client = client,
+                callbackDispatcher = { command -> command.run() },
+            )
         val completed = CountDownLatch(1)
         var result: ProviderResult<Map<CandleInterval, List<MarketCandle>>>? = null
 
@@ -39,7 +43,7 @@ class TsetmcAndroidGatewayTest {
             InstrumentId("46348559193224090"),
             Instant.parse("2026-12-23T05:30:00Z"),
             Instant.parse("2026-12-23T05:45:00Z"),
-            setOf(CandleInterval.FIVE_MINUTES)
+            setOf(CandleInterval.FIVE_MINUTES),
         ) {
             result = it
             completed.countDown()
@@ -54,15 +58,15 @@ class TsetmcAndroidGatewayTest {
         }
     }
 
-
     @Test
     fun queuedRequestReceivesExactlyOneCancellationCallbackWhenGatewayCloses() {
         val worker = QueuedExecutorService()
         val results = mutableListOf<ProviderResult<List<InstrumentSearchResult>>>()
-        val gateway = TsetmcAndroidGateway(
-            worker = worker,
-            callbackDispatcher = { command -> command.run() }
-        )
+        val gateway =
+            TsetmcAndroidGateway(
+                worker = worker,
+                callbackDispatcher = { command -> command.run() },
+            )
 
         gateway.search("فولاد", results::add)
         assertTrue(results.isEmpty())
@@ -87,25 +91,29 @@ class TsetmcAndroidGatewayTest {
         val enteredTransport = CountDownLatch(1)
         val releaseTransport = CountDownLatch(1)
         val worker = Executors.newSingleThreadExecutor()
-        val client = TsetmcRawClient(TsetmcHttpTransport {
-            enteredTransport.countDown()
-            // Simulate a blocking transport that does not stop immediately on interruption.
-            while (true) {
-                try {
-                    releaseTransport.await()
-                    break
-                } catch (_: InterruptedException) {
-                    // Keep waiting so the provider can finish after close has already cancelled it.
-                }
-            }
-            TsetmcHttpResponse(200, "{}", Instant.now(), "application/json")
-        })
+        val client =
+            TsetmcRawClient(
+                TsetmcHttpTransport {
+                    enteredTransport.countDown()
+                    // Simulate a blocking transport that does not stop immediately on interruption.
+                    while (true) {
+                        try {
+                            releaseTransport.await()
+                            break
+                        } catch (_: InterruptedException) {
+                            // Keep waiting so the provider can finish after close has already cancelled it.
+                        }
+                    }
+                    TsetmcHttpResponse(200, "{}", Instant.now(), "application/json")
+                },
+            )
         val results = mutableListOf<ProviderResult<List<InstrumentSearchResult>>>()
-        val gateway = TsetmcAndroidGateway(
-            worker = worker,
-            client = client,
-            callbackDispatcher = { command -> command.run() }
-        )
+        val gateway =
+            TsetmcAndroidGateway(
+                worker = worker,
+                client = client,
+                callbackDispatcher = { command -> command.run() },
+            )
 
         try {
             gateway.search("فولاد", results::add)
@@ -130,10 +138,11 @@ class TsetmcAndroidGatewayTest {
     fun requestSubmittedAfterCloseReceivesCancellationCallback() {
         val worker = QueuedExecutorService()
         val results = mutableListOf<ProviderResult<List<InstrumentSearchResult>>>()
-        val gateway = TsetmcAndroidGateway(
-            worker = worker,
-            callbackDispatcher = { command -> command.run() }
-        )
+        val gateway =
+            TsetmcAndroidGateway(
+                worker = worker,
+                callbackDispatcher = { command -> command.run() },
+            )
 
         gateway.close()
         gateway.search("فولاد", results::add)
@@ -144,7 +153,6 @@ class TsetmcAndroidGatewayTest {
         assertEquals("TSETMC request was cancelled", failure.error.message)
         assertEquals(0, worker.queuedCount)
     }
-
 
     @Test
     fun providerExecutorsUseFiniteQueuesAndPreserveConfiguredConcurrency() {
@@ -193,7 +201,10 @@ class TsetmcAndroidGatewayTest {
 
         override fun isTerminated(): Boolean = shutdown && queued.isEmpty()
 
-        override fun awaitTermination(timeout: Long, unit: TimeUnit): Boolean = isTerminated()
+        override fun awaitTermination(
+            timeout: Long,
+            unit: TimeUnit,
+        ): Boolean = isTerminated()
 
         fun runDiscardedTasks() {
             discarded.forEach { it.run() }

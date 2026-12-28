@@ -7,11 +7,13 @@ import ir.sarmayehyar.domain.CumulativeQuarterlyFinancials
 import ir.sarmayehyar.domain.FiscalQuarter
 import ir.sarmayehyar.domain.QuarterlyProfitabilityAnalysis
 import ir.sarmayehyar.domain.QuarterlyProfitabilityAnalyzer
-import java.math.BigDecimal
 import java.time.Instant
 
 fun interface CodalStatementSheetLoader {
-    fun load(reportUrl: String, sheetId: Int): ProviderResult<CodalStatementSheet>
+    fun load(
+        reportUrl: String,
+        sheetId: Int,
+    ): ProviderResult<CodalStatementSheet>
 }
 
 data class CodalQuarterlyFinancialReport(
@@ -20,7 +22,7 @@ data class CodalQuarterlyFinancialReport(
     val filing: CodalDisclosureSummary,
     val financials: CumulativeQuarterlyFinancials?,
     val sheetReceivedAt: Instant?,
-    val sheetFailure: String? = null
+    val sheetFailure: String? = null,
 )
 
 data class CodalQuarterlyFinancialHistory(
@@ -30,36 +32,41 @@ data class CodalQuarterlyFinancialHistory(
     val searchPagesRead: Int,
     val searchTotal: Int,
     val searchError: String?,
-    val receivedAt: Instant
+    val receivedAt: Instant,
 ) {
     val displayReports: List<CodalQuarterlyFinancialReport>
         get() = reports.takeLast(requestedQuarterCount)
 
     val analysis: QuarterlyProfitabilityAnalysis
         get() {
-            val calculated = QuarterlyProfitabilityAnalyzer.analyze(
-                reports.mapNotNull { it.financials },
-                requestedQuarterCount
-            )
+            val calculated =
+                QuarterlyProfitabilityAnalyzer.analyze(
+                    reports.mapNotNull { it.financials },
+                    requestedQuarterCount,
+                )
             // A failed latest sheet must not make CAN SLIM display a pass from
             // an older quarter as though it were the latest reported quarter.
             val latestReportedPeriod = reports.maxOfOrNull { it.period }
-            return if (calculated.points.lastOrNull()?.period == latestReportedPeriod) calculated
-            else calculated.copy(
-                latestRevenueYearOverYearGrowthPercent = null,
-                latestOperatingProfitYearOverYearGrowthPercent = null,
-                latestNetProfitYearOverYearGrowthPercent = null,
-                latestEpsYearOverYearGrowthPercent = null,
-                canSlimQuarterlyEpsGrowthPass = null
-            )
+            return if (calculated.points.lastOrNull()?.period == latestReportedPeriod) {
+                calculated
+            } else {
+                calculated.copy(
+                    latestRevenueYearOverYearGrowthPercent = null,
+                    latestOperatingProfitYearOverYearGrowthPercent = null,
+                    latestNetProfitYearOverYearGrowthPercent = null,
+                    latestEpsYearOverYearGrowthPercent = null,
+                    canSlimQuarterlyEpsGrowthPass = null,
+                )
+            }
         }
 
     val hasRequestedConsecutivePeriods: Boolean
-        get() = reports.map { it.period }.sorted().takeLast(requestedQuarterCount + 1)
-            .let { periods ->
-                periods.size == requestedQuarterCount + 1 &&
-                    periods.zipWithNext().all { (left, right) -> right.ordinal - left.ordinal == 1 }
-            }
+        get() =
+            reports.map { it.period }.sorted().takeLast(requestedQuarterCount + 1)
+                .let { periods ->
+                    periods.size == requestedQuarterCount + 1 &&
+                        periods.zipWithNext().all { (left, right) -> right.ordinal - left.ordinal == 1 }
+                }
 
     val isComplete: Boolean
         get() {
@@ -92,7 +99,7 @@ class CodalQuarterlyFinancialsClient(
     private val clock: () -> Instant = Instant::now,
     private val monotonicTimeMillis: () -> Long = { System.nanoTime() / 1_000_000L },
     private val maxLoadDurationMillis: Long = 180_000L,
-    private val parallelSheets: Int = 1
+    private val parallelSheets: Int = 1,
 ) {
     init {
         require(maxSearchPages in 1..100)
@@ -103,17 +110,22 @@ class CodalQuarterlyFinancialsClient(
     fun loadEightQuarters(symbol: String): ProviderResult<CodalQuarterlyFinancialHistory> =
         load(symbol, QuarterlyProfitabilityAnalyzer.DEFAULT_REQUIRED_QUARTERS)
 
-    fun load(symbol: String, requiredQuarters: Int = 8): ProviderResult<CodalQuarterlyFinancialHistory> {
+    fun load(
+        symbol: String,
+        requiredQuarters: Int = 8,
+    ): ProviderResult<CodalQuarterlyFinancialHistory> {
         val normalizedSymbol = symbol.trim()
         if (normalizedSymbol.isEmpty() || requiredQuarters !in 2..16) {
             return invalid("Invalid symbol or requested quarter count")
         }
         val startedAtMillis = monotonicTimeMillis()
-        val deadlineMillis = if (startedAtMillis > Long.MAX_VALUE - maxLoadDurationMillis) {
-            Long.MAX_VALUE
-        } else {
-            startedAtMillis + maxLoadDurationMillis
-        }
+        val deadlineMillis =
+            if (startedAtMillis > Long.MAX_VALUE - maxLoadDurationMillis) {
+                Long.MAX_VALUE
+            } else {
+                startedAtMillis + maxLoadDurationMillis
+            }
+
         fun timeBudgetExceeded(): Boolean = monotonicTimeMillis() >= deadlineMillis
 
         val selected = linkedMapOf<FiscalQuarter, Pair<CodalJalaliDate, CodalDisclosureSummary>>()
@@ -130,12 +142,13 @@ class CodalQuarterlyFinancialsClient(
                 searchError = "Codal quarterly history exceeded its total time budget"
                 break
             }
-            val query = CodalDisclosureSearchQuery(
-                symbol = normalizedSymbol,
-                page = pageNumber,
-                letterTypeCode = FINANCIAL_STATEMENT_LETTER_TYPE,
-                includeChildren = false
-            )
+            val query =
+                CodalDisclosureSearchQuery(
+                    symbol = normalizedSymbol,
+                    page = pageNumber,
+                    letterTypeCode = FINANCIAL_STATEMENT_LETTER_TYPE,
+                    includeChildren = false,
+                )
             when (val response = safeSearchPage(query)) {
                 is ProviderResult.Failure -> {
                     searchError = response.error.message
@@ -169,13 +182,15 @@ class CodalQuarterlyFinancialsClient(
         // Prefer an explicit 12-month filing to establish the issuer's fiscal
         // year-end month. If none is present, infer it only when the observed
         // period titles agree on a single most-common fiscal-year end.
-        val fiscalEndMonthCandidates = periodCandidates.map { (end, duration, _) ->
-            val month = end.value.substring(5, 7).toInt()
-            (month - 1 + (12 - duration)) % 12 + 1
-        }
-        val anchorSource = periodCandidates.filter { it.second == 12 }
-            .map { it.first.value.substring(5, 7).toInt() }
-            .ifEmpty { fiscalEndMonthCandidates }
+        val fiscalEndMonthCandidates =
+            periodCandidates.map { (end, duration, _) ->
+                val month = end.value.substring(5, 7).toInt()
+                (month - 1 + (12 - duration)) % 12 + 1
+            }
+        val anchorSource =
+            periodCandidates.filter { it.second == 12 }
+                .map { it.first.value.substring(5, 7).toInt() }
+                .ifEmpty { fiscalEndMonthCandidates }
         val anchorCounts = anchorSource.groupingBy { it }.eachCount()
         val highestAnchorCount = anchorCounts.values.maxOrNull()
         val winningAnchors = anchorCounts.filterValues { it == highestAnchorCount }.keys
@@ -183,13 +198,17 @@ class CodalQuarterlyFinancialsClient(
 
         if (fiscalYearEndMonth != null) {
             periodCandidates.forEach { (periodEnd, durationMonths, filing) ->
-                val period = periodEnd.toFiscalQuarter(durationMonths, fiscalYearEndMonth)
-                    ?: return@forEach
+                val period =
+                    periodEnd.toFiscalQuarter(durationMonths, fiscalYearEndMonth)
+                        ?: return@forEach
                 val existing = selected[period]
-                val isNewerFiling = existing == null ||
-                    filing.publishedDate > existing.second.publishedDate ||
-                    (filing.publishedDate == existing.second.publishedDate &&
-                        filing.tracingNumber > existing.second.tracingNumber)
+                val isNewerFiling =
+                    existing == null ||
+                        filing.publishedDate > existing.second.publishedDate ||
+                        (
+                            filing.publishedDate == existing.second.publishedDate &&
+                                filing.tracingNumber > existing.second.tracingNumber
+                        )
                 if (isNewerFiling) selected[period] = periodEnd to filing
             }
         } else if (periodCandidates.isNotEmpty()) {
@@ -207,17 +226,20 @@ class CodalQuarterlyFinancialsClient(
                     ProviderFailureKind.NOT_FOUND,
                     searchError ?: "No Codal quarterly financial statements were found",
                     receivedAt,
-                    false
-                )
+                    false,
+                ),
             )
         }
 
-        val filings = selected.entries
-            .sortedBy { it.key }
-            .takeLast(requiredQuarters + 1)
+        val filings =
+            selected.entries
+                .sortedBy { it.key }
+                .takeLast(requiredQuarters + 1)
         // دریافت هم‌زمان صورت‌های مالی؛ کندترین مرحلهٔ بنیادی
         val prefetched: Map<String, ProviderResult<CodalStatementSheet>> =
-            if (parallelSheets <= 1) emptyMap() else {
+            if (parallelSheets <= 1) {
+                emptyMap()
+            } else {
                 val pool = java.util.concurrent.Executors.newFixedThreadPool(parallelSheets)
                 try {
                     val urls = filings.mapNotNull { it.value.second.url?.takeIf(String::isNotBlank) }.distinct()
@@ -230,57 +252,81 @@ class CodalQuarterlyFinancialsClient(
                     pool.shutdownNow()
                 }
             }
-        val reports = filings.map { (period, pair) ->
-            val (periodEnd, filing) = pair
-            val url = filing.url
-            if (timeBudgetExceeded()) {
-                CodalQuarterlyFinancialReport(
-                    period, periodEnd, filing, null, null,
-                    "Codal quarterly history exceeded its total time budget"
-                )
-            } else if (url.isNullOrBlank()) {
-                CodalQuarterlyFinancialReport(
-                    period, periodEnd, filing, null, null, "Codal filing has no report URL"
-                )
-            } else {
-                val sheetResult = prefetched[url] ?: safeLoadSheet(url, sheetId)
+        val reports =
+            filings.map { (period, pair) ->
+                val (periodEnd, filing) = pair
+                val url = filing.url
                 if (timeBudgetExceeded()) {
                     CodalQuarterlyFinancialReport(
-                        period, periodEnd, filing, null, null,
-                        "Codal quarterly history exceeded its total time budget"
+                        period,
+                        periodEnd,
+                        filing,
+                        null,
+                        null,
+                        "Codal quarterly history exceeded its total time budget",
                     )
-                } else when (val sheet = sheetResult) {
-                    is ProviderResult.Failure -> CodalQuarterlyFinancialReport(
-                        period, periodEnd, filing, null, null, sheet.error.message
+                } else if (url.isNullOrBlank()) {
+                    CodalQuarterlyFinancialReport(
+                        period,
+                        periodEnd,
+                        filing,
+                        null,
+                        null,
+                        "Codal filing has no report URL",
                     )
-                    is ProviderResult.Success -> {
-                        receivedAt = maxOf(receivedAt, sheet.receivedAt)
-                        val unit = detectAmountUnit(sheet.value)
-                        val financials = CumulativeQuarterlyFinancials(
-                            period = period,
-                            revenue = sheet.value.findNumericValue(REVENUE_LABEL),
-                            operatingProfit = sheet.value.findNumericValue(OPERATING_PROFIT_LABEL),
-                            netProfit = sheet.value.findNumericValue(NET_PROFIT_LABEL),
-                            earningsPerShare = sheet.value.findNumericValue(EPS_LABEL),
-                            weightedAverageShares = sheet.value.findNumericValue(WEIGHTED_AVERAGE_SHARES_LABEL),
-                            amountUnit = unit
-                        )
-                        val hasAnyMetric = financials.revenue != null ||
-                            financials.operatingProfit != null ||
-                            financials.netProfit != null ||
-                            financials.earningsPerShare != null
+                } else {
+                    val sheetResult = prefetched[url] ?: safeLoadSheet(url, sheetId)
+                    if (timeBudgetExceeded()) {
                         CodalQuarterlyFinancialReport(
-                            period = period,
-                            periodEnd = periodEnd,
-                            filing = filing,
-                            financials = financials.takeIf { hasAnyMetric },
-                            sheetReceivedAt = sheet.receivedAt,
-                            sheetFailure = if (hasAnyMetric) null else "No recognized income-statement rows were found"
+                            period,
+                            periodEnd,
+                            filing,
+                            null,
+                            null,
+                            "Codal quarterly history exceeded its total time budget",
                         )
+                    } else {
+                        when (val sheet = sheetResult) {
+                            is ProviderResult.Failure ->
+                                CodalQuarterlyFinancialReport(
+                                    period,
+                                    periodEnd,
+                                    filing,
+                                    null,
+                                    null,
+                                    sheet.error.message,
+                                )
+                            is ProviderResult.Success -> {
+                                receivedAt = maxOf(receivedAt, sheet.receivedAt)
+                                val unit = detectAmountUnit(sheet.value)
+                                val financials =
+                                    CumulativeQuarterlyFinancials(
+                                        period = period,
+                                        revenue = sheet.value.findNumericValue(REVENUE_LABEL),
+                                        operatingProfit = sheet.value.findNumericValue(OPERATING_PROFIT_LABEL),
+                                        netProfit = sheet.value.findNumericValue(NET_PROFIT_LABEL),
+                                        earningsPerShare = sheet.value.findNumericValue(EPS_LABEL),
+                                        weightedAverageShares = sheet.value.findNumericValue(WEIGHTED_AVERAGE_SHARES_LABEL),
+                                        amountUnit = unit,
+                                    )
+                                val hasAnyMetric =
+                                    financials.revenue != null ||
+                                        financials.operatingProfit != null ||
+                                        financials.netProfit != null ||
+                                        financials.earningsPerShare != null
+                                CodalQuarterlyFinancialReport(
+                                    period = period,
+                                    periodEnd = periodEnd,
+                                    filing = filing,
+                                    financials = financials.takeIf { hasAnyMetric },
+                                    sheetReceivedAt = sheet.receivedAt,
+                                    sheetFailure = if (hasAnyMetric) null else "No recognized income-statement rows were found",
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
 
         return ProviderResult.Success(
             CodalQuarterlyFinancialHistory(
@@ -290,9 +336,9 @@ class CodalQuarterlyFinancialsClient(
                 searchPagesRead = searchPagesRead,
                 searchTotal = searchTotal,
                 searchError = searchError,
-                receivedAt = receivedAt
+                receivedAt = receivedAt,
             ),
-            receivedAt
+            receivedAt,
         )
     }
 
@@ -301,16 +347,19 @@ class CodalQuarterlyFinancialsClient(
             search.searchPage(query)
         } catch (_: Exception) {
             ProviderResult.Failure(
-                ProviderFailure(ProviderFailureKind.UNKNOWN, "Codal search request failed", clock(), false)
+                ProviderFailure(ProviderFailureKind.UNKNOWN, "Codal search request failed", clock(), false),
             )
         }
 
-    private fun safeLoadSheet(url: String, requestedSheetId: Int): ProviderResult<CodalStatementSheet> =
+    private fun safeLoadSheet(
+        url: String,
+        requestedSheetId: Int,
+    ): ProviderResult<CodalStatementSheet> =
         try {
             sheets.load(url, requestedSheetId)
         } catch (_: Exception) {
             ProviderResult.Failure(
-                ProviderFailure(ProviderFailureKind.UNKNOWN, "Codal statement sheet request failed", clock(), false)
+                ProviderFailure(ProviderFailureKind.UNKNOWN, "Codal statement sheet request failed", clock(), false),
             )
         }
 
@@ -341,18 +390,19 @@ class CodalQuarterlyFinancialsClient(
         val month = value.substring(5, 7).toIntOrNull() ?: return false
         val day = value.substring(8, 10).toIntOrNull() ?: return false
         if (month !in 1..12 || day < 1) return false
-        val maximumDay = when (month) {
-            in 1..6 -> 31
-            in 7..11 -> 30
-            12 -> if (isLeapJalaliYear(year)) 30 else 29
-            else -> return false
-        }
+        val maximumDay =
+            when (month) {
+                in 1..6 -> 31
+                in 7..11 -> 30
+                12 -> if (isLeapJalaliYear(year)) 30 else 29
+                else -> return false
+            }
         return day == maximumDay
     }
 
     private fun CodalJalaliDate.toFiscalQuarter(
         durationMonths: Int,
-        fiscalYearEndMonth: Int
+        fiscalYearEndMonth: Int,
     ): FiscalQuarter? {
         if (durationMonths !in setOf(3, 6, 9, 12) || fiscalYearEndMonth !in 1..12) return null
         val month = value.substring(5, 7).toIntOrNull() ?: return null
@@ -375,10 +425,11 @@ class CodalQuarterlyFinancialsClient(
      * four-year cycle, which is not valid across the full Persian calendar.
      */
     private fun isLeapJalaliYear(year: Int): Boolean {
-        val breaks = intArrayOf(
-            -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181,
-            1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178
-        )
+        val breaks =
+            intArrayOf(
+                -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181,
+                1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178,
+            )
         if (year < breaks.first() || year >= breaks.last()) return false
 
         var previousBreak = breaks.first()
@@ -399,8 +450,9 @@ class CodalQuarterlyFinancialsClient(
     }
 
     private fun detectAmountUnit(sheet: CodalStatementSheet): String? {
-        val text = normalizeDigits(sheet.cells.joinToString(" ") { it.value })
-            .replace('\u200c', ' ')
+        val text =
+            normalizeDigits(sheet.cells.joinToString(" ") { it.value })
+                .replace('\u200c', ' ')
         return when {
             Regex("""میلیون\s*ریال""").containsMatchIn(text) -> "MILLION_RIAL"
             Regex("""هزار\s*ریال""").containsMatchIn(text) -> "THOUSAND_RIAL"
@@ -412,27 +464,30 @@ class CodalQuarterlyFinancialsClient(
         }
     }
 
-    private fun normalizeDigits(value: String): String = buildString(value.length) {
-        value.forEach { ch ->
-            append(
-                when (ch) {
-                    in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
-                    in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
-                    else -> ch
-                }
-            )
-        }
-    }.replace('\u200c', ' ').replace('\u064a', '\u06cc').replace('\u0643', '\u06a9')
+    private fun normalizeDigits(value: String): String =
+        buildString(value.length) {
+            value.forEach { ch ->
+                append(
+                    when (ch) {
+                        in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+                        in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+                        else -> ch
+                    },
+                )
+            }
+        }.replace('\u200c', ' ').replace('\u064a', '\u06cc').replace('\u0643', '\u06a9')
 
-    private fun invalid(message: String) = ProviderResult.Failure(
-        ProviderFailure(ProviderFailureKind.INVALID_PAYLOAD, message, clock(), false)
-    )
+    private fun invalid(message: String) =
+        ProviderResult.Failure(
+            ProviderFailure(ProviderFailureKind.INVALID_PAYLOAD, message, clock(), false),
+        )
 
     private companion object {
         const val FINANCIAL_STATEMENT_LETTER_TYPE = 6
-        val PERIOD_END = Regex(
-            """(?:منتهی\s*(?:به|بر)|پایان\s*دوره)\s*([0-9۰-۹٠-٩]{4}[/\-][0-9۰-۹٠-٩]{2}[/\-][0-9۰-۹٠-٩]{2})"""
-        )
+        val PERIOD_END =
+            Regex(
+                """(?:منتهی\s*(?:به|بر)|پایان\s*دوره)\s*([0-9۰-۹٠-٩]{4}[/\-][0-9۰-۹٠-٩]{2}[/\-][0-9۰-۹٠-٩]{2})""",
+            )
         val PERIOD_DURATION = Regex("""([0-9]{1,2})\s*ماهه""")
         val REVENUE_LABEL = Regex("""درآمد(?:های)?\s+عملیاتی""")
         val OPERATING_PROFIT_LABEL = Regex("""سود\s*(?:\(\s*زیان\s*\)\s*)?عملیاتی""")

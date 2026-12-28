@@ -23,20 +23,20 @@ class TsetmcMarketSnapshotProvider(
     private val parser: TsetmcClosingPriceInfoParser = TsetmcClosingPriceInfoParser(),
     private val assembler: MarketSnapshotAssembler = MarketSnapshotAssembler(),
     private val now: () -> Instant = Instant::now,
-    private val maxAgeSeconds: Long = 300
+    private val maxAgeSeconds: Long = 300,
 ) : MarketSnapshotProvider {
-
     init {
         require(maxAgeSeconds >= 0) { "maxAgeSeconds must not be negative" }
     }
 
     override fun fetchSnapshot(instrumentId: InstrumentId): ProviderResult<ir.sarmayehyar.domain.MarketSnapshot> {
         val requestedAt = now()
-        val insCode = try {
-            TsetmcInsCode(instrumentId.value)
-        } catch (error: IllegalArgumentException) {
-            return failure(requestedAt, "Instrument ID is not a valid TSETMC InsCode")
-        }
+        val insCode =
+            try {
+                TsetmcInsCode(instrumentId.value)
+            } catch (error: IllegalArgumentException) {
+                return failure(requestedAt, "Instrument ID is not a valid TSETMC InsCode")
+            }
 
         return when (val response = client.get(TsetmcEndpoints.closingPriceInfo(insCode))) {
             is ProviderResult.Failure -> response
@@ -45,77 +45,84 @@ class TsetmcMarketSnapshotProvider(
                     is ProviderResult.Failure -> parsed
                     is ProviderResult.Success -> {
                         val info = parsed.value
-                        val eventTime = try {
-                            val date = LocalDate.parse(
-                                info.lastTradeDate?.toString()
-                                    ?: throw IllegalArgumentException("Missing last trade date"),
-                                DateTimeFormatter.BASIC_ISO_DATE
-                            )
-                            val rawTime = info.lastTradeTime
-                                ?: throw IllegalArgumentException("Missing last trade time")
-                            require(rawTime in 0..235959) { "Invalid last trade time" }
-                            val time = LocalTime.of(
-                                rawTime / 10000,
-                                (rawTime / 100) % 100,
-                                rawTime % 100
-                            )
-                            java.time.ZonedDateTime.of(date, time, TEHRAN_ZONE).toInstant()
-                        } catch (error: Exception) {
-                            return failure(
-                                response.receivedAt,
-                                "TSETMC closing-price event timestamp is missing or invalid"
-                            )
-                        }
+                        val eventTime =
+                            try {
+                                val date =
+                                    LocalDate.parse(
+                                        info.lastTradeDate?.toString()
+                                            ?: throw IllegalArgumentException("Missing last trade date"),
+                                        DateTimeFormatter.BASIC_ISO_DATE,
+                                    )
+                                val rawTime =
+                                    info.lastTradeTime
+                                        ?: throw IllegalArgumentException("Missing last trade time")
+                                require(rawTime in 0..235959) { "Invalid last trade time" }
+                                val time =
+                                    LocalTime.of(
+                                        rawTime / 10000,
+                                        (rawTime / 100) % 100,
+                                        rawTime % 100,
+                                    )
+                                java.time.ZonedDateTime.of(date, time, TEHRAN_ZONE).toInstant()
+                            } catch (error: Exception) {
+                                return failure(
+                                    response.receivedAt,
+                                    "TSETMC closing-price event timestamp is missing or invalid",
+                                )
+                            }
 
                         if (eventTime.isAfter(response.receivedAt)) {
                             return failure(
                                 response.receivedAt,
-                                "TSETMC closing-price event timestamp is after receipt"
+                                "TSETMC closing-price event timestamp is after receipt",
                             )
                         }
 
-                        val values = listOf(
-                            "closing_price" to info.closingPrice,
-                            "last_trade_price" to info.lastTradePrice,
-                            "first_price" to info.firstPrice,
-                            "yesterday_price" to info.yesterdayPrice,
-                            "daily_min_price" to info.minimumPrice,
-                            "daily_max_price" to info.maximumPrice,
-                            "price_change" to info.priceChange,
-                            "price_change_percent" to info.priceChangePercent,
-                            "trade_count" to info.tradeCount
-                        )
-                        val observations = values.map { (metric, value) ->
-                            val unit = when (metric) {
-                                "price_change_percent" -> "percent"
-                                "trade_count" -> "trade"
-                                else -> "IRR"
+                        val values =
+                            listOf(
+                                "closing_price" to info.closingPrice,
+                                "last_trade_price" to info.lastTradePrice,
+                                "first_price" to info.firstPrice,
+                                "yesterday_price" to info.yesterdayPrice,
+                                "daily_min_price" to info.minimumPrice,
+                                "daily_max_price" to info.maximumPrice,
+                                "price_change" to info.priceChange,
+                                "price_change_percent" to info.priceChangePercent,
+                                "trade_count" to info.tradeCount,
+                            )
+                        val observations =
+                            values.map { (metric, value) ->
+                                val unit =
+                                    when (metric) {
+                                        "price_change_percent" -> "percent"
+                                        "trade_count" -> "trade"
+                                        else -> "IRR"
+                                    }
+                                if (value == null) {
+                                    MarketObservation(
+                                        instrumentId = instrumentId,
+                                        metric = metric,
+                                        value = null,
+                                        unit = unit,
+                                        eventTime = null,
+                                        receivedTime = response.receivedAt,
+                                        source = SOURCE,
+                                        quality = DataQuality.MISSING,
+                                        qualityReason = "TSETMC did not provide this field",
+                                    )
+                                } else {
+                                    MarketObservation(
+                                        instrumentId = instrumentId,
+                                        metric = metric,
+                                        value = value,
+                                        unit = unit,
+                                        eventTime = eventTime,
+                                        receivedTime = response.receivedAt,
+                                        source = SOURCE,
+                                        quality = DataQuality.VALID,
+                                    )
+                                }
                             }
-                            if (value == null) {
-                                MarketObservation(
-                                    instrumentId = instrumentId,
-                                    metric = metric,
-                                    value = null,
-                                    unit = unit,
-                                    eventTime = null,
-                                    receivedTime = response.receivedAt,
-                                    source = SOURCE,
-                                    quality = DataQuality.MISSING,
-                                    qualityReason = "TSETMC did not provide this field"
-                                )
-                            } else {
-                                MarketObservation(
-                                    instrumentId = instrumentId,
-                                    metric = metric,
-                                    value = value,
-                                    unit = unit,
-                                    eventTime = eventTime,
-                                    receivedTime = response.receivedAt,
-                                    source = SOURCE,
-                                    quality = DataQuality.VALID
-                                )
-                            }
-                        }
 
                         assembler.assemble(
                             instrumentId = instrumentId,
@@ -124,7 +131,7 @@ class TsetmcMarketSnapshotProvider(
                             source = SOURCE,
                             observations = observations,
                             now = now(),
-                            maxAgeSeconds = maxAgeSeconds
+                            maxAgeSeconds = maxAgeSeconds,
                         )
                     }
                 }
@@ -132,14 +139,17 @@ class TsetmcMarketSnapshotProvider(
         }
     }
 
-    private fun failure(at: Instant, message: String): ProviderResult.Failure =
+    private fun failure(
+        at: Instant,
+        message: String,
+    ): ProviderResult.Failure =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
                 occurredAt = at,
-                retryable = false
-            )
+                retryable = false,
+            ),
         )
 
     private companion object {

@@ -23,9 +23,10 @@ class CodalDisclosureSearchParserTest {
               "LetterCode":"ن-۱۰"
           }]
         }"""
-        val result = assertIs<ProviderResult.Success<List<CodalDisclosureSummary>>>(
-            CodalDisclosureSearchParser().parse(payload, at)
-        )
+        val result =
+            assertIs<ProviderResult.Success<List<CodalDisclosureSummary>>>(
+                CodalDisclosureSearchParser().parse(payload, at),
+            )
         assertEquals(1, result.value.size)
         assertEquals(1563609L, result.value.single().tracingNumber)
         assertEquals("فولاد", result.value.single().symbol)
@@ -43,9 +44,10 @@ class CodalDisclosureSearchParserTest {
               "lettertype":6}],
               "total":1,
               "page":1}});"""
-        val result = assertIs<ProviderResult.Success<List<CodalDisclosureSummary>>>(
-            CodalDisclosureSearchParser().parse(payload, at)
-        )
+        val result =
+            assertIs<ProviderResult.Success<List<CodalDisclosureSummary>>>(
+                CodalDisclosureSearchParser().parse(payload, at),
+            )
         assertEquals("/Reports/Decision.aspx?LetterSerial=123", result.value.single().url)
         assertEquals("فولاد", result.value.single().symbol)
     }
@@ -59,9 +61,10 @@ class CodalDisclosureSearchParserTest {
               "Title":"گزارش",
               "PublishDateTime":"1405/04/22"}]}
         """
-        val result = assertIs<ProviderResult.Success<List<CodalDisclosureSummary>>>(
-            CodalDisclosureSearchParser().parse(payload, at)
-        )
+        val result =
+            assertIs<ProviderResult.Success<List<CodalDisclosureSummary>>>(
+                CodalDisclosureSearchParser().parse(payload, at),
+            )
         assertEquals(1, result.value.size)
     }
 
@@ -75,9 +78,10 @@ class CodalDisclosureSearchParserTest {
               "Title":"گزارش دوم",
               "PublishDateTime":"1405/04/22"}
         ]}"""
-        val result = assertIs<ProviderResult.Success<CodalDisclosureSearchPage>>(
-            CodalDisclosureSearchParser().parsePage(payload, at)
-        )
+        val result =
+            assertIs<ProviderResult.Success<CodalDisclosureSearchPage>>(
+                CodalDisclosureSearchParser().parsePage(payload, at),
+            )
         assertEquals(41, result.value.total)
         assertEquals(2, result.value.page)
         assertEquals(1, result.value.letters.size)
@@ -85,65 +89,80 @@ class CodalDisclosureSearchParserTest {
     }
 
     @Test fun validEmptySearchIsNotAnError() {
-        val result = assertIs<ProviderResult.Success<CodalDisclosureSearchPage>>(
-            CodalDisclosureSearchParser().parsePage("""{"Total":0,
+        val result =
+            assertIs<ProviderResult.Success<CodalDisclosureSearchPage>>(
+                CodalDisclosureSearchParser().parsePage(
+                    """{"Total":0,
               "Page":1,
-              "Letters":[]}""", at)
-        )
+              "Letters":[]}""",
+                    at,
+                ),
+            )
         assertEquals(emptyList(), result.value.letters)
         assertEquals(0, result.value.total)
     }
 
     @Test fun malformedRowsInvalidateWholePayloadInsteadOfBeingSilentlyDropped() {
-        val result = assertIs<ProviderResult.Failure>(
-            CodalDisclosureSearchParser().parse(
-                """{"Total":1,
+        val result =
+            assertIs<ProviderResult.Failure>(
+                CodalDisclosureSearchParser().parse(
+                    """{"Total":1,
               "Page":1,
               "Letters":[{"TracingNo":0,
               "Symbol":"فولاد",
               "Title":"x",
               "PublishDateTime":"1405/01/01"}]}""",
-                at
+                    at,
+                ),
             )
-        )
         assertEquals(false, result.error.retryable)
     }
 
     @Test fun rejectsNegativeTracingNumber() {
-        val result = assertIs<ProviderResult.Failure>(
-            CodalDisclosureSearchParser().parse(
-                """{"Total":1,
+        val result =
+            assertIs<ProviderResult.Failure>(
+                CodalDisclosureSearchParser().parse(
+                    """{"Total":1,
               "Page":1,
               "Letters":[{"TracingNo":-1,
               "Symbol":"فولاد",
               "Title":"x",
               "PublishDateTime":"1405/01/01"}]}""",
-                at
+                    at,
+                ),
             )
-        )
         assertEquals(false, result.error.retryable)
     }
 
     @Test fun rejectsNegativeTotalAndZeroPage() {
         val parser = CodalDisclosureSearchParser()
-        val negativeTotal = assertIs<ProviderResult.Failure>(
-            parser.parsePage("""{"Total":-1,
+        val negativeTotal =
+            assertIs<ProviderResult.Failure>(
+                parser.parsePage(
+                    """{"Total":-1,
               "Page":1,
-              "Letters":[]}""", at)
-        )
-        val zeroPage = assertIs<ProviderResult.Failure>(
-            parser.parsePage("""{"Total":0,
+              "Letters":[]}""",
+                    at,
+                ),
+            )
+        val zeroPage =
+            assertIs<ProviderResult.Failure>(
+                parser.parsePage(
+                    """{"Total":0,
               "Page":0,
-              "Letters":[]}""", at)
-        )
+              "Letters":[]}""",
+                    at,
+                ),
+            )
         assertEquals(false, negativeTotal.error.retryable)
         assertEquals(false, zeroPage.error.retryable)
     }
 
     @Test fun missingPaginationMetadataIsRejected() {
-        val result = assertIs<ProviderResult.Failure>(
-            CodalDisclosureSearchParser().parsePage("""{"Letters":[]}""", at)
-        )
+        val result =
+            assertIs<ProviderResult.Failure>(
+                CodalDisclosureSearchParser().parsePage("""{"Letters":[]}""", at),
+            )
         assertEquals(false, result.error.retryable)
     }
 }

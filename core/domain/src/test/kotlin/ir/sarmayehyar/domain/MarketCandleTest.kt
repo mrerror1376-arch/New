@@ -14,7 +14,7 @@ class MarketCandleTest {
         high: String = "112",
         low: String = "98",
         close: String = "108",
-        volume: Long = 250_000
+        volume: Long = 250_000,
     ) = MarketCandle(
         instrumentId = InstrumentId("IRO1TEST0001"),
         interval = CandleInterval.ONE_DAY,
@@ -25,7 +25,7 @@ class MarketCandleTest {
         low = BigDecimal(low),
         close = BigDecimal(close),
         volume = volume,
-        source = "fixture"
+        source = "fixture",
     )
 
     @Test
@@ -67,7 +67,7 @@ class MarketCandleTest {
                 low = BigDecimal("90"),
                 close = BigDecimal("105"),
                 volume = 10,
-                source = "fixture"
+                source = "fixture",
             )
         }
     }

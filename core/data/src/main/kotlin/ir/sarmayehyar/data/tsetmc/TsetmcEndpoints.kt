@@ -27,12 +27,13 @@ value class TsetmcInsCode(val value: String) {
  */
 internal fun parseTsetmcInsCode(raw: String): TsetmcInsCode {
     val value = raw.trim()
-    val digits = if (value.matches(Regex("[0-9]{15,20}"))) {
-        value
-    } else {
-        value.toBigDecimalOrNull()?.toBigIntegerExact()?.toString()
-            ?: throw IllegalArgumentException("TSETMC InsCode must contain 15 to 20 digits")
-    }
+    val digits =
+        if (value.matches(Regex("[0-9]{15,20}"))) {
+            value
+        } else {
+            value.toBigDecimalOrNull()?.toBigIntegerExact()?.toString()
+                ?: throw IllegalArgumentException("TSETMC InsCode must contain 15 to 20 digits")
+        }
     return TsetmcInsCode(digits)
 }
 
@@ -44,37 +45,38 @@ object TsetmcEndpoints {
         hEven: Int = 0,
         refId: Int = 0,
         withBestLimits: Boolean = false,
-        showTraded: Boolean = false
+        showTraded: Boolean = false,
     ): String {
         require(market >= 0 && hEven >= 0 && refId >= 0)
         // Match Accuracy's full instrument universe: all nine TSETMC paper types.
-        val paperTypes = (1..9).mapIndexed { index, type ->
-            "paperTypes%5B$index%5D=$type"
-        }.joinToString("&")
+        val paperTypes =
+            (1..9).mapIndexed { index, type ->
+                "paperTypes%5B$index%5D=$type"
+            }.joinToString("&")
         return BASE_URL + "ClosingPrice/GetMarketWatch?market=$market&industrialGroup=&$paperTypes" +
             "&showTraded=$showTraded&withBestLimits=$withBestLimits&hEven=$hEven&RefID=$refId"
     }
 
     fun instrumentSearch(query: String): String {
         require(query.isNotBlank()) { "Search query must not be blank" }
-        val encoded = URLEncoder.encode(query, StandardCharsets.UTF_8)
-            .replace("+", "%20")
+        val encoded =
+            URLEncoder.encode(query, StandardCharsets.UTF_8)
+                .replace("+", "%20")
         return BASE_URL + "Instrument/GetInstrumentSearch/" + encoded
     }
 
-    fun instrumentInfo(insCode: TsetmcInsCode): String =
-        BASE_URL + "Instrument/GetInstrumentInfo/" + insCode.value
+    fun instrumentInfo(insCode: TsetmcInsCode): String = BASE_URL + "Instrument/GetInstrumentInfo/" + insCode.value
 
-    fun instrumentIdentity(insCode: TsetmcInsCode): String =
-        BASE_URL + "Instrument/GetInstrumentIdentity/" + insCode.value
+    fun instrumentIdentity(insCode: TsetmcInsCode): String = BASE_URL + "Instrument/GetInstrumentIdentity/" + insCode.value
 
-    fun closingPriceInfo(insCode: TsetmcInsCode): String =
-        BASE_URL + "ClosingPrice/GetClosingPriceInfo/" + insCode.value
+    fun closingPriceInfo(insCode: TsetmcInsCode): String = BASE_URL + "ClosingPrice/GetClosingPriceInfo/" + insCode.value
 
-    fun dailyChart(insCode: TsetmcInsCode): String =
-        BASE_URL + "ClosingPrice/GetChartData/" + insCode.value + "/D"
+    fun dailyChart(insCode: TsetmcInsCode): String = BASE_URL + "ClosingPrice/GetChartData/" + insCode.value + "/D"
 
-    fun dailyClosingPrices(insCode: TsetmcInsCode, count: Int = 0): String {
+    fun dailyClosingPrices(
+        insCode: TsetmcInsCode,
+        count: Int = 0,
+    ): String {
         require(count >= 0) { "Daily closing price count must not be negative" }
         return BASE_URL + "ClosingPrice/GetClosingPriceDailyList/" + insCode.value + "/" + count
     }
@@ -87,23 +89,26 @@ object TsetmcEndpoints {
     fun tradeHistory(
         insCode: TsetmcInsCode,
         date: LocalDate,
-        summarize: Boolean = false
-    ): String = BASE_URL + "Trade/GetTradeHistory/" + insCode.value + "/" +
-        date.format(DateTimeFormatter.BASIC_ISO_DATE) + "/" + summarize
+        summarize: Boolean = false,
+    ): String =
+        BASE_URL + "Trade/GetTradeHistory/" + insCode.value + "/" +
+            date.format(DateTimeFormatter.BASIC_ISO_DATE) + "/" + summarize
 
-    fun clientType(insCode: TsetmcInsCode): String =
-        BASE_URL + "ClientType/GetClientType/" + insCode.value + "/1/0"
+    fun clientType(insCode: TsetmcInsCode): String = BASE_URL + "ClientType/GetClientType/" + insCode.value + "/1/0"
 
-    fun clientTypeHistory(insCode: TsetmcInsCode): String =
-        BASE_URL + "ClientType/GetClientTypeHistory/" + insCode.value
+    fun clientTypeHistory(insCode: TsetmcInsCode): String = BASE_URL + "ClientType/GetClientTypeHistory/" + insCode.value
 
-    fun bestLimits(insCode: TsetmcInsCode): String =
-        BASE_URL + "BestLimits/" + insCode.value
+    fun bestLimits(insCode: TsetmcInsCode): String = BASE_URL + "BestLimits/" + insCode.value
 
-    fun bestLimitsHistory(insCode: TsetmcInsCode, date: LocalDate): String =
-        BASE_URL + "BestLimits/" + insCode.value + "/" + date.format(DateTimeFormatter.BASIC_ISO_DATE)
+    fun bestLimitsHistory(
+        insCode: TsetmcInsCode,
+        date: LocalDate,
+    ): String = BASE_URL + "BestLimits/" + insCode.value + "/" + date.format(DateTimeFormatter.BASIC_ISO_DATE)
 
-    fun instrumentState(insCode: TsetmcInsCode, date: LocalDate): String =
+    fun instrumentState(
+        insCode: TsetmcInsCode,
+        date: LocalDate,
+    ): String =
         BASE_URL + "MarketData/GetInstrumentState/" + insCode.value + "/" +
             date.format(DateTimeFormatter.BASIC_ISO_DATE)
 }

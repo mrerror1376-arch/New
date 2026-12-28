@@ -24,20 +24,20 @@ class TsetmcTradingStatusProvider(
     private val parser: TsetmcClosingPriceInfoParser = TsetmcClosingPriceInfoParser(),
     private val classifier: InstrumentTradingClassifier = InstrumentTradingClassifier(),
     private val now: () -> Instant = Instant::now,
-    private val maxAgeSeconds: Long = 300
+    private val maxAgeSeconds: Long = 300,
 ) : InstrumentTradingStatusProvider {
-
     init {
         require(maxAgeSeconds >= 0) { "maxAgeSeconds must not be negative" }
     }
 
     override fun fetchTradingAssessment(instrumentId: InstrumentId): ProviderResult<InstrumentTradingAssessment> {
         val requestedAt = now()
-        val insCode = try {
-            TsetmcInsCode(instrumentId.value)
-        } catch (error: IllegalArgumentException) {
-            return failure(requestedAt, "Instrument ID is not a valid TSETMC InsCode")
-        }
+        val insCode =
+            try {
+                TsetmcInsCode(instrumentId.value)
+            } catch (error: IllegalArgumentException) {
+                return failure(requestedAt, "Instrument ID is not a valid TSETMC InsCode")
+            }
 
         return when (val response = client.get(TsetmcEndpoints.closingPriceInfo(insCode))) {
             is ProviderResult.Failure -> response
@@ -46,28 +46,30 @@ class TsetmcTradingStatusProvider(
                     is ProviderResult.Failure -> parsed
                     is ProviderResult.Success -> {
                         val info = parsed.value
-                        val eventTime = try {
-                            parseLastTradeTime(info.lastTradeDate, info.lastTradeTime)
-                        } catch (error: Exception) {
-                            return failure(response.receivedAt, "TSETMC last-trade timestamp is malformed")
-                        }
+                        val eventTime =
+                            try {
+                                parseLastTradeTime(info.lastTradeDate, info.lastTradeTime)
+                            } catch (error: Exception) {
+                                return failure(response.receivedAt, "TSETMC last-trade timestamp is malformed")
+                            }
                         if (eventTime != null && eventTime.isAfter(response.receivedAt)) {
                             return failure(response.receivedAt, "TSETMC last-trade timestamp is after response receipt")
                         }
 
-                        val evidence = InstrumentActivityEvidence(
-                            instrumentId = instrumentId,
-                            providerStatus = info.normalizedStatus,
-                            tradeCount = info.tradeCount,
-                            tradedVolume = null,
-                            eventTime = eventTime,
-                            source = SOURCE,
-                            activityObservedAt = if (info.tradeCount != null) response.receivedAt else null,
-                            statusObservedAt = info.statusObservedAt
-                        )
+                        val evidence =
+                            InstrumentActivityEvidence(
+                                instrumentId = instrumentId,
+                                providerStatus = info.normalizedStatus,
+                                tradeCount = info.tradeCount,
+                                tradedVolume = null,
+                                eventTime = eventTime,
+                                source = SOURCE,
+                                activityObservedAt = if (info.tradeCount != null) response.receivedAt else null,
+                                statusObservedAt = info.statusObservedAt,
+                            )
                         ProviderResult.Success(
                             classifier.assess(evidence, now(), maxAgeSeconds),
-                            response.receivedAt
+                            response.receivedAt,
                         )
                     }
                 }
@@ -75,7 +77,10 @@ class TsetmcTradingStatusProvider(
         }
     }
 
-    private fun parseLastTradeTime(dateValue: Int?, timeValue: Int?): Instant? {
+    private fun parseLastTradeTime(
+        dateValue: Int?,
+        timeValue: Int?,
+    ): Instant? {
         if (dateValue == null && timeValue == null) return null
         require(dateValue != null && timeValue != null) { "Date and time must be supplied together" }
         val date = LocalDate.parse(dateValue.toString(), DateTimeFormatter.BASIC_ISO_DATE)
@@ -84,13 +89,16 @@ class TsetmcTradingStatusProvider(
         return date.atTime(time).atZone(TEHRAN_ZONE).toInstant()
     }
 
-    private fun failure(at: Instant, message: String) = ProviderResult.Failure(
+    private fun failure(
+        at: Instant,
+        message: String,
+    ) = ProviderResult.Failure(
         ProviderFailure(
             kind = ProviderFailureKind.INVALID_PAYLOAD,
             message = message,
             occurredAt = at,
-            retryable = false
-        )
+            retryable = false,
+        ),
     )
 
     private companion object {

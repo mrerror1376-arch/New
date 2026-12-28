@@ -16,7 +16,7 @@ data class TsetmcInstrumentSearchResult(
     val symbol: String,
     val fullName: String,
     val isin: String?,
-    val marketTitle: String?
+    val marketTitle: String?,
 )
 
 /**
@@ -24,38 +24,55 @@ data class TsetmcInstrumentSearchResult(
  * A malformed row invalidates the payload rather than silently dropping a symbol.
  */
 class TsetmcInstrumentSearchParser(
-    private val json: Json = Json { isLenient = false; ignoreUnknownKeys = true }
+    private val json: Json =
+        Json {
+            isLenient = false
+            ignoreUnknownKeys = true
+        },
 ) {
-    fun parse(payload: String, receivedAt: Instant): ProviderResult<List<TsetmcInstrumentSearchResult>> {
+    fun parse(
+        payload: String,
+        receivedAt: Instant,
+    ): ProviderResult<List<TsetmcInstrumentSearchResult>> {
         return try {
-            val root = json.parseToJsonElement(payload) as? JsonObject
-                ?: return invalid(receivedAt, "TSETMC search response root is not an object")
-            val rows = root["instrumentSearch"] as? JsonArray
-                ?: return invalid(receivedAt, "TSETMC search response has no instrumentSearch array")
+            val root =
+                json.parseToJsonElement(payload) as? JsonObject
+                    ?: return invalid(receivedAt, "TSETMC search response root is not an object")
+            val rows =
+                root["instrumentSearch"] as? JsonArray
+                    ?: return invalid(receivedAt, "TSETMC search response has no instrumentSearch array")
 
-            val results = rows.mapIndexed { index, element ->
-                val row = element as? JsonObject
-                    ?: throw IllegalArgumentException("Search row $index is not an object")
-                val code = row.primitiveText("insCode")
-                    ?: throw IllegalArgumentException("Search row $index has no insCode")
-                val symbol = row.string("lVal18AFC")
-                    ?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalArgumentException("Search row $index has no symbol")
-                val fullName = row.string("lVal30")
-                    ?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalArgumentException("Search row $index has no full name")
+            val results =
+                rows.mapIndexed { index, element ->
+                    val row =
+                        element as? JsonObject
+                            ?: throw IllegalArgumentException("Search row $index is not an object")
+                    val code =
+                        row.primitiveText("insCode")
+                            ?: throw IllegalArgumentException("Search row $index has no insCode")
+                    val symbol =
+                        row.string("lVal18AFC")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: throw IllegalArgumentException("Search row $index has no symbol")
+                    val fullName =
+                        row.string("lVal30")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: throw IllegalArgumentException("Search row $index has no full name")
 
-                TsetmcInstrumentSearchResult(
-                    insCode = parseTsetmcInsCode(code),
-                    symbol = symbol,
-                    fullName = fullName,
-                    isin = row.optionalString("cIsin"),
-                    marketTitle = row.optionalString("flowTitle")
-                )
-            }
+                    TsetmcInstrumentSearchResult(
+                        insCode = parseTsetmcInsCode(code),
+                        symbol = symbol,
+                        fullName = fullName,
+                        isin = row.optionalString("cIsin"),
+                        marketTitle = row.optionalString("flowTitle"),
+                    )
+                }
             ProviderResult.Success(results, receivedAt)
         } catch (error: Exception) {
-            invalid(receivedAt, "Malformed TSETMC instrument search payload: ${error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName}")
+            invalid(
+                receivedAt,
+                "Malformed TSETMC instrument search payload: ${error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName}",
+            )
         }
     }
 
@@ -73,21 +90,23 @@ class TsetmcInstrumentSearchParser(
     private fun JsonObject.optionalString(key: String): String? {
         val value = this[key] ?: return null
         if (value == JsonNull) return null
-        val primitive = value as? JsonPrimitive
-            ?: throw IllegalArgumentException("Invalid string field: $key")
+        val primitive =
+            value as? JsonPrimitive
+                ?: throw IllegalArgumentException("Invalid string field: $key")
         require(primitive.isString) { "Expected JSON string field: $key" }
         return primitive.content
     }
 
     private fun invalid(
         at: Instant,
-        message: String
-    ): ProviderResult.Failure = ProviderResult.Failure(
-        ProviderFailure(
-            kind = ProviderFailureKind.INVALID_PAYLOAD,
-            message = message,
-            occurredAt = at,
-            retryable = false
+        message: String,
+    ): ProviderResult.Failure =
+        ProviderResult.Failure(
+            ProviderFailure(
+                kind = ProviderFailureKind.INVALID_PAYLOAD,
+                message = message,
+                occurredAt = at,
+                retryable = false,
+            ),
         )
-    )
 }

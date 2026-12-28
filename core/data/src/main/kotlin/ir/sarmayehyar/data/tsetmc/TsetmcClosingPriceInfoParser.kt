@@ -29,7 +29,7 @@ data class TsetmcClosingPriceInfo(
     val instrumentStatusCode: String?,
     val normalizedStatus: ProviderInstrumentStatus,
     /** Local receipt time of the status payload; not an exchange event time. */
-    val statusObservedAt: Instant?
+    val statusObservedAt: Instant?,
 )
 
 /**
@@ -38,18 +38,24 @@ data class TsetmcClosingPriceInfo(
  * accepted, while malformed, negative and missing price data remain rejected.
  */
 class TsetmcClosingPriceInfoParser(
-    private val json: Json = Json { isLenient = false; ignoreUnknownKeys = true }
+    private val json: Json =
+        Json {
+            isLenient = false
+            ignoreUnknownKeys = true
+        },
 ) {
     fun parse(
         payload: String,
         expectedInsCode: TsetmcInsCode,
-        receivedAt: Instant
+        receivedAt: Instant,
     ): ProviderResult<TsetmcClosingPriceInfo> {
         return try {
-            val root = json.parseToJsonElement(payload) as? JsonObject
-                ?: return invalid(receivedAt, "TSETMC closing-price root is not an object")
-            val info = root["closingPriceInfo"] as? JsonObject
-                ?: return invalid(receivedAt, "TSETMC response has no closingPriceInfo object")
+            val root =
+                json.parseToJsonElement(payload) as? JsonObject
+                    ?: return invalid(receivedAt, "TSETMC closing-price root is not an object")
+            val info =
+                root["closingPriceInfo"] as? JsonObject
+                    ?: return invalid(receivedAt, "TSETMC response has no closingPriceInfo object")
             val code = parseTsetmcInsCode(info.requiredString("insCode"))
             require(code == expectedInsCode) { "Closing-price data belongs to another instrument" }
 
@@ -98,9 +104,9 @@ class TsetmcClosingPriceInfoParser(
                     instrumentStatus = statusTitle,
                     instrumentStatusCode = statusCode,
                     normalizedStatus = TsetmcInstrumentStatusMapper.map(statusCode, statusTitle),
-                    statusObservedAt = if (hasStatusObservation) receivedAt else null
+                    statusObservedAt = if (hasStatusObservation) receivedAt else null,
                 ),
-                receivedAt
+                receivedAt,
             )
         } catch (error: Exception) {
             val reason = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
@@ -129,10 +135,12 @@ class TsetmcClosingPriceInfoParser(
     private fun JsonObject.optionalDecimal(key: String): BigDecimal? {
         val value = this[key] ?: return null
         if (value == JsonNull) return null
-        val primitive = value as? JsonPrimitive
-            ?: throw IllegalArgumentException("Invalid decimal field: $key")
-        val text = primitive.contentOrNull?.trim()
-            ?: throw IllegalArgumentException("Invalid decimal field: $key")
+        val primitive =
+            value as? JsonPrimitive
+                ?: throw IllegalArgumentException("Invalid decimal field: $key")
+        val text =
+            primitive.contentOrNull?.trim()
+                ?: throw IllegalArgumentException("Invalid decimal field: $key")
         require(text.isNotEmpty()) { "Empty decimal field: $key" }
         return text.toBigDecimalOrNull()
             ?: throw IllegalArgumentException("Invalid decimal field: $key")
@@ -141,22 +149,27 @@ class TsetmcClosingPriceInfoParser(
     private fun JsonObject.optionalLong(key: String): Long? {
         val value = this[key] ?: return null
         if (value == JsonNull) return null
-        val primitive = value as? JsonPrimitive
-            ?: throw IllegalArgumentException("Invalid integer field: $key")
-        val text = primitive.contentOrNull?.trim()
-            ?: throw IllegalArgumentException("Invalid integer field: $key")
+        val primitive =
+            value as? JsonPrimitive
+                ?: throw IllegalArgumentException("Invalid integer field: $key")
+        val text =
+            primitive.contentOrNull?.trim()
+                ?: throw IllegalArgumentException("Invalid integer field: $key")
         require(text.isNotEmpty()) { "Empty integer field: $key" }
         return text.toBigDecimalOrNull()?.longValueExact()
             ?: throw IllegalArgumentException("Invalid integer field: $key")
     }
 
-    private fun invalid(at: Instant, message: String): ProviderResult.Failure =
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ): ProviderResult.Failure =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
                 occurredAt = at,
-                retryable = false
-            )
+                retryable = false,
+            ),
         )
 }

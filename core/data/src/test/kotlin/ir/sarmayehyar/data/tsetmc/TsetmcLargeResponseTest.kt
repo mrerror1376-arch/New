@@ -10,16 +10,17 @@ class TsetmcLargeResponseTest {
     @Test
     fun `accepts a response larger than the previous two megabyte cap`() {
         val payload = "x".repeat(2_000_001)
-        val client = TsetmcRawClient(
-            TsetmcHttpTransport {
-                TsetmcHttpResponse(
-                    statusCode = 200,
-                    body = payload,
-                    receivedAt = Instant.EPOCH,
-                    contentType = "application/json"
-                )
-            }
-        )
+        val client =
+            TsetmcRawClient(
+                TsetmcHttpTransport {
+                    TsetmcHttpResponse(
+                        statusCode = 200,
+                        body = payload,
+                        receivedAt = Instant.EPOCH,
+                        contentType = "application/json",
+                    )
+                },
+            )
 
         val result = client.get("https://cdn.tsetmc.com/api/Instrument/GetInstrumentInfo/123")
 
