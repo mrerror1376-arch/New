@@ -136,7 +136,8 @@ fun NativeHunterScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroid
                 Text("شکار سهم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "اسکن همهٔ نمادهای معامله‌شدهٔ بازار؛ " +
-                        "ابتدا شرایط تکنیکال بررسی می‌شود؛ فقط نامزدهای مرحلهٔ اول برای جریان پول حقیقی ارزیابی می‌شوند. حداقل سابقه: ۶۵ کندل معتبر.",
+                        "ابتدا شرایط تکنیکال بررسی می‌شود؛ فقط نامزدهای مرحلهٔ اول برای جریان پول حقیقی " +
+                    "ارزیابی می‌شوند. حداقل سابقه: ۶۵ کندل معتبر.",
                     color = HunterMuted, fontSize = 11.sp, lineHeight = 19.sp
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
