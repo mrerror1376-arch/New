@@ -233,7 +233,9 @@ class StockHunterScoringTest {
             if (index >= 70) candle.copy(volume = 0L) else candle
         }
 
-        assertNull(StockHunterScoring.evaluate(base.copy(candles = candles)))
+        val result = StockHunterScoring.evaluate(base.copy(candles = candles))
+        assertNotNull(result)
+        assertNull(result.returnSixMonthsPercent)
     }
 
     @Test
