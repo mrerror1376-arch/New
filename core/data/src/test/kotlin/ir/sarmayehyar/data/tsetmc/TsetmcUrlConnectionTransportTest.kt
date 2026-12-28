@@ -55,7 +55,7 @@ class TsetmcUrlConnectionTransportTest {
     }
 
     @Test
-    fun `sends baseline headers disables automatic redirects and captures response metadata`() {
+    fun `sends Accuracy compatible headers disables redirects and captures response metadata`() {
         lateinit var fake: FakeConnection
         val transport = TsetmcUrlConnectionTransport(
             clock = { receivedAt },
@@ -66,7 +66,11 @@ class TsetmcUrlConnectionTransportTest {
         assertEquals("""{"ok":true}""", result.body)
         assertEquals(receivedAt, result.receivedAt)
         assertEquals("application/json; charset=utf-8", result.contentType)
-        assertEquals("application/json", fake.getRequestProperty("Accept"))
+        assertEquals("application/json, text/plain, text/html, */*", fake.getRequestProperty("Accept"))
+        assertEquals("fa,en;q=0.8", fake.getRequestProperty("Accept-Language"))
+        assertEquals("identity", fake.getRequestProperty("Accept-Encoding"))
+        assertEquals("https://www.tsetmc.com/", fake.getRequestProperty("Referer"))
+        assertEquals("https://www.tsetmc.com", fake.getRequestProperty("Origin"))
         assertNotNull(fake.getRequestProperty("User-Agent"))
         assertEquals(false, fake.instanceFollowRedirects)
         assertEquals(true, fake.disconnected)
@@ -86,7 +90,7 @@ class TsetmcUrlConnectionTransportTest {
 
 
     @Test
-    fun `uses Accuracy style headers only after a direct network failure`() {
+    fun `uses Accuracy style headers on the initial request and retry`() {
         val connections = mutableListOf<FakeConnection>()
         var attempts = 0
         val transport = TsetmcUrlConnectionTransport(
@@ -105,9 +109,10 @@ class TsetmcUrlConnectionTransportTest {
 
         assertEquals(200, result.statusCode)
         assertEquals(2, attempts)
+        assertEquals("https://www.tsetmc.com/", connections[0].getRequestProperty("Referer"))
+        assertEquals("https://www.tsetmc.com", connections[0].getRequestProperty("Origin"))
         assertEquals("https://www.tsetmc.com/", connections[1].getRequestProperty("Referer"))
         assertEquals("https://www.tsetmc.com", connections[1].getRequestProperty("Origin"))
-        assertEquals(false, connections[0].getRequestProperty("Referer") != null)
         assertTrue(connections.all { it.disconnected })
     }
 

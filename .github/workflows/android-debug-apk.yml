@@ -1,18 +1,13 @@
 name: Android Debug APK
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
     branches:
       - rebuild/bourse-only
-    paths:
-      - "androidApp/**"
-      - "core/**"
-      - "gradle/**"
-      - "*.gradle.kts"
-      - "gradle.properties"
-      - "gradlew"
-      - ".github/workflows/android-debug-apk.yml"
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,12 +18,15 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'rebuild/bourse-only' && github.event.workflow_run.event == 'push' }}
     name: Build installable debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Checkout
+      - name: Checkout tested commit
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Java
         uses: actions/setup-java@v6

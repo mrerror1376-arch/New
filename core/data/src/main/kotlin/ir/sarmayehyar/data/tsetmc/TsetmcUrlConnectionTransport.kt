@@ -13,8 +13,8 @@ import java.time.Instant
  * Bounded native HTTP transport for the TSETMC CDN.
  *
  * Uses the same browser-compatible request headers as the working Accuracy
- * Android bridge. Redirects are followed manually and only on the exact
- * TSETMC CDN host. A second request profile is reserved for I/O failures.
+ * Android bridge on every attempt. After an I/O failure, a retry may follow
+ * redirects manually, and only on the exact TSETMC CDN host.
  */
 class TsetmcUrlConnectionTransport(
     private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,

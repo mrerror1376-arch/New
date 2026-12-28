@@ -23,7 +23,7 @@ data class TsetmcHttpResponse(
 /**
  * Platform adapter boundary. Android can provide an OkHttp implementation;
  * JVM tests use deterministic fakes. Implementations must send a User-Agent
- * and Accept: application/json, and calls must run off the UI thread.
+ * and a browser-compatible JSON/text Accept header; calls must run off the UI thread.
  *
  * The implementation may route the TSETMC destination through a controlled
  * server-side relay when direct CDN access is geo-blocked.
@@ -133,7 +133,7 @@ class TsetmcRawClient(
             (uri.rawQuery == null || (
                 uri.rawPath == "/api/ClosingPrice/GetMarketWatch" &&
                     uri.rawQuery.matches(Regex(
-                        "market=[0-9]+&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=3&paperTypes%5B3%5D=4&paperTypes%5B4%5D=5&paperTypes%5B5%5D=6&paperTypes%5B6%5D=7&paperTypes%5B7%5D=8&paperTypes%5B8%5D=9&showTraded=(true|false)&withBestLimits=(true|false)&hEven=[0-9]+&RefID=[0-9]+"
+                        "market=[0-9]+&industrialGroup=&paperTypes%5B0%5D=1&paperTypes%5B1%5D=2&paperTypes%5B2%5D=4&showTraded=(true|false)&withBestLimits=(true|false)&hEven=[0-9]+&RefID=[0-9]+"
                     ))
             )) &&
             uri.rawPath.matches(Regex("/api/(?:[A-Za-z0-9/_-]|%[0-9A-Fa-f]{2})+")) &&
