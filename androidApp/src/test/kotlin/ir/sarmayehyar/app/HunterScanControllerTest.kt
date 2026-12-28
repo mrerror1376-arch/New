@@ -230,9 +230,9 @@ class HunterScanControllerTest {
 
 
     @Test
-    fun fewerThanOneHundredTwentyOneValidCandlesAreSkippedWithoutFlowRequest() {
+    fun fewerThanSixtyFiveValidCandlesAreSkippedWithoutFlowRequest() {
         val gateway = FakeHunterGateway()
-        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(120), now) }
+        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(64), now) }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
@@ -244,9 +244,9 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun exactlyOneHundredTwentyOneCompletedDailyCandlesReachClientFlowStage() {
+    fun exactlySixtyFiveCompletedDailyCandlesReachClientFlowStage() {
         val gateway = FakeHunterGateway()
-        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(121), now) }
+        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(65), now) }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
@@ -266,7 +266,7 @@ class HunterScanControllerTest {
                 openTime = now,
                 closeTime = now.plusSeconds(86_400L)
             )
-            ProviderResult.Success(candles(id).take(120) + incomplete, now)
+            ProviderResult.Success(candles(id).take(64) + incomplete, now)
         }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())

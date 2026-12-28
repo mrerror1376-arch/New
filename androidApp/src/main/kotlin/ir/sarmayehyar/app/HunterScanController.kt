@@ -551,9 +551,9 @@ class HunterScanController(
 
 
     private companion object {
-        // 61 completed sessions cover three-month returns and the 50-session peak.
+        // Match Accuracy's 60-session horizon plus five warm-up sessions.
         // Six-month return remains unavailable until 121 sessions exist.
-        const val MIN_RETURN_HISTORY_SESSIONS = 61
+        const val MIN_RETURN_HISTORY_SESSIONS = 65
         const val REQUEST_TIMEOUT_MILLIS = 25_000L
         // The provider's multi-day intraday batch has a 90-second total budget.
         const val INTRADAY_REQUEST_TIMEOUT_MILLIS = 95_000L
