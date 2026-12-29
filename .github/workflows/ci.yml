@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - rebuild/bourse-only
+      - main
   pull_request:
     branches:
       - rebuild/bourse-only
+      - main
   workflow_dispatch:
 
 permissions:
@@ -78,11 +80,22 @@ jobs:
           cache-read-only: false
 
       - name: Run focused unit tests and Kotlin formatting checks
-        run: >-
-          ./gradlew --no-daemon --parallel --build-cache --max-workers=2
-          :core:domain:test
-          :core:data:test
-          :androidApp:testDebugUnitTest
-          :core:domain:ktlintCheck
-          :core:data:ktlintCheck
-          :androidApp:ktlintCheck
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --parallel --build-cache --max-workers=2 --continue \
+            :core:domain:test \
+            :core:data:test \
+            :androidApp:testDebugUnitTest \
+            :core:domain:ktlintCheck \
+            :core:data:ktlintCheck \
+            :androidApp:ktlintCheck 2>&1 | tee build.log
+
+      - name: Show errors
+        if: failure()
+        run: |
+          {
+            echo '```'
+            grep -E "^e: |FAILED|went wrong|Execution failed|AssertionError" build.log | head -60 || true
+            find . -path "*/build/reports/ktlint/*.txt" -type f -exec cat {} + | head -60
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
