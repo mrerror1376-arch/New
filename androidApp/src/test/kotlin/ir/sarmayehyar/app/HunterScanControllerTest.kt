@@ -370,7 +370,7 @@ class HunterScanControllerTest {
                     openTime = now,
                     closeTime = now.plusSeconds(86_400L),
                 )
-            ProviderResult.Success(candles(id).take(64) + incomplete, now)
+            ProviderResult.Success(candles(id).take(60) + incomplete, now)
         }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
@@ -910,8 +910,7 @@ class HunterScanControllerTest {
     private fun instrumentDetails(
         instrumentId: InstrumentId,
         sectorName: String,
-    ) =
-        InstrumentDetails(
+    ) = InstrumentDetails(
             instrumentId = instrumentId,
             symbol = "SYM",
             fullName = "Test symbol",

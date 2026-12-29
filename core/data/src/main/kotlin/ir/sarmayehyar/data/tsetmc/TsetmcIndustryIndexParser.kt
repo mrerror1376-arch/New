@@ -132,13 +132,16 @@ class TsetmcIndustryIndexParser(
         return value.contentOrNull
     }
 
-    private fun JsonObject.decimal(key: String): BigDecimal? = text(key)?.trim()?.takeIf { it.isNotEmpty() && it != "-" }?.toBigDecimalOrNull()
+    private fun JsonObject.decimal(key: String): BigDecimal? =
+        text(key)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it != "-" }
+            ?.toBigDecimalOrNull()
 
     private fun invalid(
         at: Instant,
         message: String,
-    ) =
-        ProviderResult.Failure(
+    ) = ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,
                 message = message,
