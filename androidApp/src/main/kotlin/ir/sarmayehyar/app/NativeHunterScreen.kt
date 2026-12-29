@@ -169,225 +169,226 @@ fun NativeHunterScreen(
         return
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = HunterPanel),
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(15.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = HunterPanel),
+                shape = RoundedCornerShape(14.dp),
             ) {
-                Text("شکار سهم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "سه مرحلهٔ شکار: ۱) غربال تکنیکال کل بازار، ۲) جریان پول حقیقی فقط برای نامزدها، " +
-                        "۳) تحلیل بنیادی هشت فصل Codal برای تمام نامزدهای مرحلهٔ دوم؛ بدون سقف ثابت ۳۵ نماد. " +
-                        "حداقل سابقهٔ کامل: کوتاه‌مدت ۱۵، میان‌مدت ۳۰ و بلندمدت ۶۱ کندل.",
-                    color = HunterMuted,
-                    fontSize = 11.sp,
-                    lineHeight = 19.sp,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("فیلتر صنعت", color = HunterMuted, fontSize = 10.sp)
-                    Spacer(Modifier.padding(horizontal = 3.dp))
-                    Box {
-                        Button(
-                            onClick = { industryMenuExpanded = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292929)),
-                        ) {
-                            Text(selectedIndustryName ?: "همه صنایع", color = Color.White)
-                        }
-                        DropdownMenu(
-                            expanded = industryMenuExpanded,
-                            onDismissRequest = { industryMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("همه صنایع") },
-                                onClick = {
-                                    selectedIndustryName = null
-                                    industryMenuExpanded = false
-                                },
-                            )
-                            industryIndices.forEach { industry ->
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(15.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    Text("شکار سهم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "سه مرحلهٔ شکار: ۱) غربال تکنیکال کل بازار، ۲) جریان پول حقیقی فقط برای نامزدها، " +
+                            "۳) تحلیل بنیادی هشت فصل Codal برای تمام نامزدهای مرحلهٔ دوم؛ بدون سقف ثابت ۳۵ نماد. " +
+                            "حداقل سابقهٔ کامل: کوتاه‌مدت ۱۵، میان‌مدت ۳۰ و بلندمدت ۶۱ کندل.",
+                        color = HunterMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("فیلتر صنعت", color = HunterMuted, fontSize = 10.sp)
+                        Spacer(Modifier.padding(horizontal = 3.dp))
+                        Box {
+                            Button(
+                                onClick = { industryMenuExpanded = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292929)),
+                            ) {
+                                Text(selectedIndustryName ?: "همه صنایع", color = Color.White)
+                            }
+                            DropdownMenu(
+                                expanded = industryMenuExpanded,
+                                onDismissRequest = { industryMenuExpanded = false },
+                            ) {
                                 DropdownMenuItem(
-                                    text = { Text(industry.name) },
+                                    text = { Text("همه صنایع") },
                                     onClick = {
-                                        selectedIndustryName = industry.name
+                                        selectedIndustryName = null
                                         industryMenuExpanded = false
                                     },
                                 )
+                                industryIndices.forEach { industry ->
+                                    DropdownMenuItem(
+                                        text = { Text(industry.name) },
+                                        onClick = {
+                                            selectedIndustryName = industry.name
+                                            industryMenuExpanded = false
+                                        },
+                                    )
+                                }
                             }
                         }
+                        Text(
+                            if (industryIndices.isEmpty()) "فهرست صنعت در دسترس نیست" else "${industryIndices.size} شاخص",
+                            color = HunterMuted,
+                            fontSize = 9.sp,
+                        )
                     }
-                    Text(
-                        if (industryIndices.isEmpty()) "فهرست صنعت در دسترس نیست" else "${industryIndices.size} شاخص",
-                        color = HunterMuted,
-                        fontSize = 9.sp,
-                    )
-                }
-                Text("افق شکار", color = HunterMuted, fontSize = 10.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(
-                        HunterHorizon.SHORT to "کوتاه‌مدت",
-                        HunterHorizon.SWING to "میان‌مدت",
-                        HunterHorizon.POSITIONAL to "بلندمدت",
-                    ).forEach { (value, label) ->
+                    Text("افق شکار", color = HunterMuted, fontSize = 10.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(
+                            HunterHorizon.SHORT to "کوتاه‌مدت",
+                            HunterHorizon.SWING to "میان‌مدت",
+                            HunterHorizon.POSITIONAL to "بلندمدت",
+                        ).forEach { (value, label) ->
+                            Button(
+                                onClick = { selectedHorizon = value },
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = if (selectedHorizon == value) HunterAccent else Color(0xFF292929),
+                                    ),
+                            ) { Text(label, color = if (selectedHorizon == value) Color(0xFF08110E) else Color.White) }
+                        }
+                    }
+                    Text("ریسک", color = HunterMuted, fontSize = 10.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(
+                            HunterRisk.LOW to "کم",
+                            HunterRisk.MEDIUM to "متوسط",
+                            HunterRisk.HIGH to "زیاد",
+                        ).forEach { (value, label) ->
+                            Button(
+                                onClick = { selectedRisk = value },
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = if (selectedRisk == value) HunterAccent else Color(0xFF292929),
+                                    ),
+                            ) { Text(label, color = if (selectedRisk == value) Color(0xFF08110E) else Color.White) }
+                        }
+                    }
+                    Text("سبک شکار", color = HunterMuted, fontSize = 10.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(
+                            HunterMode.ALL to "ترکیبی · کل بورس",
+                            HunterMode.BELOW_PEAK_ZONE to "زیر قله",
+                            HunterMode.ABOVE_PEAK to "بالای قله",
+                        ).forEach { (value, label) ->
+                            Button(
+                                onClick = { selectedMode = value },
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = if (selectedMode == value) HunterAccent else Color(0xFF292929),
+                                    ),
+                            ) { Text(label, color = if (selectedMode == value) Color(0xFF08110E) else Color.White) }
+                        }
+                    }
+                    if (selectedMode == HunterMode.ALL) {
+                        Text(
+                            "ترکیبی: تمام نمادهای واجد شرایط بورس اسکن می‌شوند؛ " +
+                                "سپس نامزدها با ترکیب شرایط تکنیکال و جریان پول حقیقی رتبه‌بندی می‌شوند. " +
+                                "محدودیت ثابت ۸ یا ۱۲ نماد برای اسکن روزانه وجود ندارد.",
+                            color = HunterMuted,
+                            fontSize = 10.sp,
+                            lineHeight = 17.sp,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
-                            onClick = { selectedHorizon = value },
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    containerColor = if (selectedHorizon == value) HunterAccent else Color(0xFF292929),
-                                ),
-                        ) { Text(label, color = if (selectedHorizon == value) Color(0xFF08110E) else Color.White) }
-                    }
-                }
-                Text("ریسک", color = HunterMuted, fontSize = 10.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(
-                        HunterRisk.LOW to "کم",
-                        HunterRisk.MEDIUM to "متوسط",
-                        HunterRisk.HIGH to "زیاد",
-                    ).forEach { (value, label) ->
-                        Button(
-                            onClick = { selectedRisk = value },
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    containerColor = if (selectedRisk == value) HunterAccent else Color(0xFF292929),
-                                ),
-                        ) { Text(label, color = if (selectedRisk == value) Color(0xFF08110E) else Color.White) }
-                    }
-                }
-                Text("سبک شکار", color = HunterMuted, fontSize = 10.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(
-                        HunterMode.ALL to "ترکیبی · کل بورس",
-                        HunterMode.BELOW_PEAK_ZONE to "زیر قله",
-                        HunterMode.ABOVE_PEAK to "بالای قله",
-                    ).forEach { (value, label) ->
-                        Button(
-                            onClick = { selectedMode = value },
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    containerColor = if (selectedMode == value) HunterAccent else Color(0xFF292929),
-                                ),
-                        ) { Text(label, color = if (selectedMode == value) Color(0xFF08110E) else Color.White) }
-                    }
-                }
-                if (selectedMode == HunterMode.ALL) {
-                    Text(
-                        "ترکیبی: تمام نمادهای واجد شرایط بورس اسکن می‌شوند؛ " +
-                            "سپس نامزدها با ترکیب شرایط تکنیکال و جریان پول حقیقی رتبه‌بندی می‌شوند. " +
-                            "محدودیت ثابت ۸ یا ۱۲ نماد برای اسکن روزانه وجود ندارد.",
-                        color = HunterMuted,
-                        fontSize = 10.sp,
-                        lineHeight = 17.sp,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(
-                        onClick = {
-                            controller.horizon = selectedHorizon
-                            controller.risk = selectedRisk
-                            controller.mode = selectedMode
-                            controller.selectedIndustryName = selectedIndustryName
-                            controller.scan()
-                        },
-                        enabled = !state.loading,
-                        colors = ButtonDefaults.buttonColors(containerColor = HunterAccent),
-                    ) {
+                            onClick = {
+                                controller.horizon = selectedHorizon
+                                controller.risk = selectedRisk
+                                controller.mode = selectedMode
+                                controller.selectedIndustryName = selectedIndustryName
+                                controller.scan()
+                            },
+                            enabled = !state.loading,
+                            colors = ButtonDefaults.buttonColors(containerColor = HunterAccent),
+                        ) {
+                            if (state.loading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.padding(end = 7.dp),
+                                    color = Color(0xFF08110E),
+                                    strokeWidth = 2.dp,
+                                )
+                            }
+                            Text(if (state.loading) "در حال اسکن..." else "شروع اسکن", color = Color(0xFF08110E))
+                        }
                         if (state.loading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.padding(end = 7.dp),
-                                color = Color(0xFF08110E),
-                                strokeWidth = 2.dp,
-                            )
+                            Button(onClick = { controller.invalidate() }) { Text("توقف") }
                         }
-                        Text(if (state.loading) "در حال اسکن..." else "شروع اسکن", color = Color(0xFF08110E))
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (state.loading) "در حال ارزیابی: $progress" else "ارزیابی: ${state.evaluatedCount} · رد: ${state.skippedCount}",
+                            color = HunterMuted,
+                            fontSize = 10.sp,
+                        )
                     }
-                    if (state.loading) {
-                        Button(onClick = { controller.invalidate() }) { Text("توقف") }
+                    state.error?.let { Text(it, color = HunterNegative, fontSize = 11.sp) }
+                    if (!state.loading) {
+                        Text(
+                            "مرحله ۱ تکنیکال: ${state.technicalCandidateCount} · " +
+                                "مرحله ۲ جریان پول: ${state.flowEvaluatedCount}",
+                            color = HunterMuted,
+                            fontSize = 10.sp,
+                        )
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        if (state.loading) "در حال ارزیابی: $progress" else "ارزیابی: ${state.evaluatedCount} · رد: ${state.skippedCount}",
-                        color = HunterMuted,
-                        fontSize = 10.sp,
-                    )
-                }
-                state.error?.let { Text(it, color = HunterNegative, fontSize = 11.sp) }
-                if (!state.loading) {
-                    Text(
-                        "مرحله ۱ تکنیکال: ${state.technicalCandidateCount} · " +
-                            "مرحله ۲ جریان پول: ${state.flowEvaluatedCount}",
-                        color = HunterMuted,
-                        fontSize = 10.sp,
-                    )
-                }
-                if (!state.loading && fundamentalTargets.isNotEmpty()) {
-                    val finished =
-                        fundamentalTargets.count {
-                            it in quarterlyBySymbol || it in quarterlyErrors
-                        }
-                    Text(
-                        "مرحله ۳ · بنیادی Codal: $finished از ${fundamentalTargets.size} نماد",
-                        color = if (finished == fundamentalTargets.size) HunterPositive else HunterMuted,
-                        fontSize = 10.sp,
-                    )
-                }
-                if (state.closedMarket) {
-                    Text(
-                        "امروز هنوز معامله‌ای نیست؛ نتایج بر اساس آخرین روز معاملاتی است.",
-                        color = HunterMuted,
-                        fontSize = 11.sp,
-                    )
-                }
-                state.receivedAt?.let {
-                    Text("زمان دریافت پیش‌اسکن: ${formatTimestamp(it)}", color = HunterMuted, fontSize = 10.sp)
+                    if (!state.loading && fundamentalTargets.isNotEmpty()) {
+                        val finished =
+                            fundamentalTargets.count {
+                                it in quarterlyBySymbol || it in quarterlyErrors
+                            }
+                        Text(
+                            "مرحله ۳ · بنیادی Codal: $finished از ${fundamentalTargets.size} نماد",
+                            color = if (finished == fundamentalTargets.size) HunterPositive else HunterMuted,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    if (state.closedMarket) {
+                        Text(
+                            "امروز هنوز معامله‌ای نیست؛ نتایج بر اساس آخرین روز معاملاتی است.",
+                            color = HunterMuted,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    state.receivedAt?.let {
+                        Text("زمان دریافت پیش‌اسکن: ${formatTimestamp(it)}", color = HunterMuted, fontSize = 10.sp)
+                    }
                 }
             }
         }
 
-        NativeIndustryIndicesCard(gateway)
+        item { NativeIndustryIndicesCard(gateway) }
 
         if (state.candidates.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("نماد و امتیاز", color = HunterMuted, fontSize = 10.sp)
-                Text("فاصله تا قله", color = HunterMuted, fontSize = 10.sp)
-                Text("RSI", color = HunterMuted, fontSize = 10.sp)
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                items(state.candidates, key = { it.instrumentId.value }) { candidate ->
-                    HunterCandidateRow(
-                        candidate = candidate,
-                        intraday = state.intradayByInstrument[candidate.instrumentId.value].orEmpty(),
-                        quarterlyHistory = quarterlyBySymbol[candidate.symbol],
-                        quarterlyLoading = candidate.symbol in quarterlyLoadingSymbols,
-                        quarterlyError = quarterlyErrors[candidate.symbol],
-                        onLoadQuarterly = { loadQuarterlyFinancials(candidate.symbol) },
-                        onOpenDetails = { selectedForDetails = candidate },
-                    )
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("نماد و امتیاز", color = HunterMuted, fontSize = 10.sp)
+                    Text("فاصله تا قله", color = HunterMuted, fontSize = 10.sp)
+                    Text("RSI", color = HunterMuted, fontSize = 10.sp)
                 }
             }
+            items(state.candidates, key = { it.instrumentId.value }) { candidate ->
+                HunterCandidateRow(
+                    candidate = candidate,
+                    intraday = state.intradayByInstrument[candidate.instrumentId.value].orEmpty(),
+                    quarterlyHistory = quarterlyBySymbol[candidate.symbol],
+                    quarterlyLoading = candidate.symbol in quarterlyLoadingSymbols,
+                    quarterlyError = quarterlyErrors[candidate.symbol],
+                    onLoadQuarterly = { loadQuarterlyFinancials(candidate.symbol) },
+                    onOpenDetails = { selectedForDetails = candidate },
+                )
+            }
         } else if (!state.loading && state.error == null) {
-            Text(
-                if (state.universeCount > 0) {
-                    "اسکن ${state.universeCount} نماد بازار کامل شد؛ هیچ نامزدی برای نمایش باقی نماند."
-                } else {
-                    "برای شروع، دکمه اسکن را بزن."
-                },
-                color = HunterMuted,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(8.dp),
-            )
+            item {
+                Text(
+                    if (state.universeCount > 0) {
+                        "اسکن ${state.universeCount} نماد بازار کامل شد؛ هیچ نامزدی برای نمایش باقی نماند."
+                    } else {
+                        "برای شروع، دکمه اسکن را بزن."
+                    },
+                    color = HunterMuted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(8.dp),
+                )
+            }
         }
     }
 }
