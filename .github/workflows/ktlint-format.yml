@@ -16,10 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout target branch
+      - name: Checkout selected branch
         uses: actions/checkout@v7
-        with:
-          ref: rebuild/bourse-only
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -75,7 +73,7 @@ jobs:
             echo "No source changes were exported."
           fi
           {
-            echo "Branch: rebuild/bourse-only"
+            echo "Branch: ${GITHUB_REF_NAME}"
             echo "Base commit: ${base_commit}"
             echo "Patch bytes: $(wc -c < ktlint-format.patch)"
             echo "Domain formatter outcome: ${{ steps.format_domain.outcome }}"
@@ -129,7 +127,7 @@ jobs:
             echo "No Kotlin formatting changes to commit."
           else
             git commit -m "style: format Kotlin sources with ktlint"
-            git push origin HEAD:rebuild/bourse-only
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
       - name: Validate formatter results
