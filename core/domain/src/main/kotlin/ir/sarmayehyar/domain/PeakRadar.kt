@@ -59,9 +59,10 @@ fun priceAlertReached(
     price: Double,
     target: Double,
     direction: AlertDirection,
-): Boolean =
-    price > 0.0 && target > 0.0 &&
-        if (direction == AlertDirection.ABOVE) price >= target else price <= target
+): Boolean {
+    return price > 0.0 && target > 0.0 &&
+        (if (direction == AlertDirection.ABOVE) price >= target else price <= target)
+}
 
 /** Normalizes Arabic/Persian letter variants so typed symbols match TSETMC symbols. */
 fun normalizeSymbol(value: String): String =

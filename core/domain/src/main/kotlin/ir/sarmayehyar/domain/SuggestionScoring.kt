@@ -34,11 +34,13 @@ object SuggestionScoring {
         val last = closes.last()
         val ma20 = closes.takeLast(20).average()
         val ma50 = closes.takeLast(50).average()
+
         fun mid(size: Int, end: Int) =
             (
                 (end - size until end).maxOf { highs[it] } +
                     (end - size until end).minOf { lows[it] }
                 ) / 2
+
         val cloudEnd = history.size - 26
         val cloud = maxOf((mid(9, cloudEnd) + mid(26, cloudEnd)) / 2, mid(52, cloudEnd))
         val rsi = TechnicalIndicators.rsi(closes.toList())
@@ -61,9 +63,22 @@ object SuggestionScoring {
             checks.count { it == true },
             checks.count { it != null },
         )
+
         val parts = listOf(
-            part("روند سوددهی", 15, netProfitGrowth?.let { it > 0 }, netProfitGrowth?.let { it >= 10 }),
-            part("روند قیمت", 20, last > ma20, ma20 > ma50, last > cloud, rsi?.let { it in 40.0..70.0 }),
+            part(
+                "روند سوددهی",
+                15,
+                netProfitGrowth?.let { it > 0 },
+                netProfitGrowth?.let { it >= 10 },
+            ),
+            part(
+                "روند قیمت",
+                20,
+                last > ma20,
+                ma20 > ma50,
+                last > cloud,
+                rsi?.let { it in 40.0..70.0 },
+            ),
             part(
                 "CAN SLIM",
                 20,
