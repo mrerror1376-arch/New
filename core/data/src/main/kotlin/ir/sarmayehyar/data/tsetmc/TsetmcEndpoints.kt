@@ -57,6 +57,22 @@ object TsetmcEndpoints {
             "&showTraded=$showTraded&withBestLimits=$withBestLimits&hEven=$hEven&RefID=$refId"
     }
 
+    fun allIndices(flow: Int): String {
+        require(flow in 1..2) { "TSETMC market flow must be 1 (TSE) or 2 (IFB)" }
+        return BASE_URL + "Index/GetIndexB1LastAll/All/$flow"
+    }
+
+    fun selectedIndices(flow: Int): String {
+        require(flow in 1..2) { "TSETMC market flow must be 1 (TSE) or 2 (IFB)" }
+        return BASE_URL + "Index/GetIndexB1LastAll/SelectedIndexes/$flow"
+    }
+
+    fun indexHistory(insCode: TsetmcInsCode): String =
+        BASE_URL + "Index/GetIndexB2History/" + insCode.value
+
+    const val TSE_MAIN_INDEX_CODE = "32097828799138957"
+    const val IFB_MAIN_INDEX_CODE = "43685683301327984"
+
     fun instrumentSearch(query: String): String {
         require(query.isNotBlank()) { "Search query must not be blank" }
         val encoded =

@@ -175,6 +175,8 @@ fun NativeHunterScreen(
             }
         }
 
+        NativeIndustryIndicesCard(gateway)
+
         if (state.candidates.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),

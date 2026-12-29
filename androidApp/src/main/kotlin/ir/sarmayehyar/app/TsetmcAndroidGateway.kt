@@ -10,6 +10,8 @@ import ir.sarmayehyar.data.provider.ClientTypeHistoryQuery
 import ir.sarmayehyar.data.provider.InstrumentDetails
 import ir.sarmayehyar.data.provider.InstrumentSearchQuery
 import ir.sarmayehyar.data.provider.InstrumentSearchResult
+import ir.sarmayehyar.data.provider.MarketIndustryIndex
+import ir.sarmayehyar.data.provider.MarketIndustryIndexPoint
 import ir.sarmayehyar.data.provider.MarketSnapshotProvider
 import ir.sarmayehyar.data.provider.MarketWatchProvider
 import ir.sarmayehyar.data.provider.MarketWatchQuery
@@ -20,6 +22,7 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.data.tsetmc.TsetmcCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcClientTypeHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcCurrentClientTypeProvider
+import ir.sarmayehyar.data.tsetmc.TsetmcIndustryIndexProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentDetailsProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentSearchProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcIntradayCandleHistoryProvider
@@ -66,6 +69,7 @@ class TsetmcAndroidGateway(
     private val snapshotProvider: MarketSnapshotProvider = TsetmcMarketSnapshotProvider(client)
     private val marketWatchProvider: MarketWatchProvider = TsetmcMarketWatchProvider(client)
     private val tradingStatusProvider = TsetmcTradingStatusProvider(client)
+    private val industryIndexProvider = TsetmcIndustryIndexProvider(client)
     private val closed = AtomicBoolean(false)
     private val requestSequence = AtomicLong(0L)
     private val pendingCancellations = ConcurrentHashMap<Long, () -> Unit>()
@@ -117,6 +121,15 @@ class TsetmcAndroidGateway(
         query: MarketWatchQuery,
         callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit,
     ) = submit(callback) { marketWatchProvider.fetchMarketWatch(query) }
+
+    fun fetchIndustryIndices(
+        callback: (ProviderResult<List<MarketIndustryIndex>>) -> Unit,
+    ) = submit(callback, maxAttempts = 1) { industryIndexProvider.fetchAllIndustryIndices() }
+
+    fun fetchIndustryIndexHistory(
+        instrumentCode: String,
+        callback: (ProviderResult<List<MarketIndustryIndexPoint>>) -> Unit,
+    ) = submit(callback, maxAttempts = 1) { industryIndexProvider.fetchHistory(instrumentCode) }
 
     fun fetchSnapshot(
         instrumentId: InstrumentId,

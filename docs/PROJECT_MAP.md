@@ -41,6 +41,7 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │       │       ├── NativeBourseActivity.kt
 │       │       ├── NativeAppShell.kt
 │       │       ├── NativeHunterScreen.kt
+│       │       ├── NativeIndustryIndicesCard.kt
 │       │       ├── NativeSuggestScreen.kt
 │       │       ├── NativeWatchlistScreen.kt
 │       │       ├── NativeAperScreen.kt
@@ -92,7 +93,8 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │           ├── main/kotlin/ir/sarmayehyar/data/
 │           │   ├── provider/
 │           │   │   ├── MarketSnapshotAssembler.kt
-│           │   │   └── ProviderContracts.kt
+│           │   │   ├── ProviderContracts.kt
+│           │   │   └── IndustryIndexContracts.kt
 │           │   ├── tsetmc/
 │           │   │   ├── TsetmcBestLimitsParser.kt
 │           │   │   ├── TsetmcBestLimitsProvider.kt
@@ -116,6 +118,8 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │           │   │   ├── TsetmcRawClient.kt
 │           │   │   ├── TsetmcTradeHistoryParser.kt
 │           │   │   ├── TsetmcTradingStatusProvider.kt
+│           │   │   ├── TsetmcIndustryIndexParser.kt
+│           │   │   ├── TsetmcIndustryIndexProvider.kt
 │           │   │   └── TsetmcUrlConnectionTransport.kt
 │           │   └── codal/
 │           │       ├── CodalContracts.kt
@@ -133,7 +137,7 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │               ├── provider/
 │               │   ├── MarketSnapshotAssemblerTest.kt
 │               │   └── ProviderContractsTest.kt
-│               ├── tsetmc/ (one focused test per parser/provider/transport; see directory)
+│               ├── tsetmc/ (one focused test per parser/provider/transport; includes TsetmcIndustryIndexParserTest.kt)
 │               └── codal/ (contract, parser, client and URL tests; see directory)
 ├── docs/
 │   ├── ARCHITECTURE.md
@@ -175,11 +179,11 @@ The tree above groups the repetitive test inventory by package. The authoritativ
 | Suggestions / watchlist | `NativeSuggestScreen.kt`, `NativeWatchlistScreen.kt` | Bourse suggestions and persisted price alerts |
 | Market overview / symbol detail | `NativeBourseActivity.kt`, `TsetmcAndroidGateway.kt` | UI calls gateway; parsing stays in data |
 | TSETMC transport and endpoints | `TsetmcUrlConnectionTransport.kt`, `TsetmcEndpoints.kt`, `TsetmcRawClient.kt` | HTTP, timeout/size policy, endpoint access |
-| TSETMC parsing/providers | `core/data/.../tsetmc/` | Convert provider payloads to validated domain/data contracts |
+| TSETMC parsing/providers | `core/data/.../tsetmc/` | Convert provider payloads to validated domain/data contracts, including industry-index catalog and history |
 | Codal transport and URLs | `CodalRawClient.kt`, `CodalDocumentClient.kt`, `CodalDocumentUrl.kt`, `CodalSearchUrl.kt` | URL validation, pacing, bounded document retrieval |
 | Codal financials/disclosures | `core/data/.../codal/` | Parse disclosures, statements and quarterly data |
 | Android Codal integration | `CodalAndroidGateway.kt`, `CodalSearchController.kt` | Android threading and UI orchestration |
-| Stock Hunter orchestration | `HunterScanController.kt`, `NativeHunterScreen.kt` | Scan stages, request lifecycle, display state |
+| Stock Hunter orchestration | `HunterScanController.kt`, `NativeHunterScreen.kt` | Scan stages, request lifecycle, display state; includes the TSETMC industry-index card |
 | Hunter algorithm | `StockHunterScoring.kt` | Domain scoring; do not change without explicit approval |
 | Peak radar / suggestions | `PeakRadar.kt`, `SuggestionScoring.kt` | Deterministic domain analytics and weighted suggestion score |
 | Aper algorithm | `AperPeakScanner.kt`, `NativeAperScreen.kt` | Peak/breakout rules and presentation; preserve baseline |

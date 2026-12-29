@@ -132,4 +132,29 @@ class TsetmcEndpointsTest {
             TsetmcEndpoints.tradeHistory(code, LocalDate.parse("2026-12-23"), summarize = true),
         )
     }
+
+    @Test
+    fun buildsAllPublishedTseAndIfbIndexCatalogEndpoints() {
+        assertEquals(base + "Index/GetIndexB1LastAll/All/1", TsetmcEndpoints.allIndices(1))
+        assertEquals(base + "Index/GetIndexB1LastAll/All/2", TsetmcEndpoints.allIndices(2))
+    }
+
+    @Test
+    fun buildsSelectedIndexCatalogEndpointForIfb() {
+        assertEquals(base + "Index/GetIndexB1LastAll/SelectedIndexes/2", TsetmcEndpoints.selectedIndices(2))
+    }
+
+    @Test
+    fun buildsDailyIndexHistoryEndpoint() {
+        assertEquals(
+            base + "Index/GetIndexB2History/12345678901234567",
+            TsetmcEndpoints.indexHistory(code),
+        )
+    }
+
+    @Test
+    fun rejectsUnsupportedIndexMarketFlow() {
+        assertFailsWith<IllegalArgumentException> { TsetmcEndpoints.allIndices(0) }
+        assertFailsWith<IllegalArgumentException> { TsetmcEndpoints.selectedIndices(3) }
+    }
 }
