@@ -218,12 +218,11 @@ class HunterScanController(
                 when (result) {
                     is ProviderResult.Failure -> publish(HunterScanUiState(error = result.error.message))
                     is ProviderResult.Success -> {
-                        // Keep every real, named instrument regardless of its symbol suffix.
-                        // Some valid exchange symbols/providers append digits; excluding all such
-                        // names silently emptied the scan universe (and broke every downstream stage).
+                        // As in Accuracy, symbols ending in a digit (Latin or Persian),
+                        // such as block-trade listings, are not part of the hunter universe.
                         val eligibleUniverse =
                             result.value.asSequence()
-                                .filter { it.symbol.isNotBlank() }
+                                .filter { it.symbol.isNotBlank() && !it.symbol.trim().last().isDigit() }
                                 .distinctBy { it.instrumentId.value }
                                 // Most traded first, as in Accuracy; the intraday limit applies to these.
                                 .sortedByDescending { it.tradedVolume ?: BigDecimal.ZERO }
