@@ -273,15 +273,17 @@ class StockHunterScoringTest {
     @Test
     fun combinedModeKeepsValidStocksMoreThanSevenPercentBelowPeak() {
         val base = input(mode = HunterMode.ALL)
-        val last = base.candles.last().copy(
-            open = BigDecimal("90"),
-            high = BigDecimal("92"),
-            low = BigDecimal("89"),
-            close = BigDecimal("90"),
-        )
-        val result = StockHunterScoring.evaluate(
-            base.copy(candles = base.candles.dropLast(1) + last),
-        )
+        val last =
+            base.candles.last().copy(
+                open = BigDecimal("90"),
+                high = BigDecimal("92"),
+                low = BigDecimal("89"),
+                close = BigDecimal("90"),
+            )
+        val result =
+            StockHunterScoring.evaluate(
+                base.copy(candles = base.candles.dropLast(1) + last),
+            )
         assertNotNull(result)
         assertTrue(result.gapToPeakPercent > 7.0)
     }
