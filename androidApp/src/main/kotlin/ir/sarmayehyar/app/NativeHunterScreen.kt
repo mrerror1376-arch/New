@@ -172,10 +172,10 @@ fun NativeHunterScreen(
                         ) { Text(label, color = if (selectedRisk == value) Color(0xFF08110E) else Color.White) }
                     }
                 }
-                Text("نوع شکار", color = HunterMuted, fontSize = 10.sp)
+                Text("سبک شکار", color = HunterMuted, fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf(
-                        HunterMode.ALL to "همه",
+                        HunterMode.ALL to "ترکیبی · کل بورس",
                         HunterMode.BELOW_PEAK_ZONE to "زیر قله",
                         HunterMode.ABOVE_PEAK to "بالای قله",
                     ).forEach { (value, label) ->
@@ -186,6 +186,14 @@ fun NativeHunterScreen(
                             ),
                         ) { Text(label, color = if (selectedMode == value) Color(0xFF08110E) else Color.White) }
                     }
+                }
+                if (selectedMode == HunterMode.ALL) {
+                    Text(
+                        "ترکیبی: تمام نمادهای واجد شرایط بورس اسکن می‌شوند؛ سپس نامزدها با ترکیب شرایط تکنیکال و جریان پول حقیقی رتبه‌بندی می‌شوند. محدودیت ثابت ۸ یا ۱۲ نماد برای اسکن روزانه وجود ندارد.",
+                        color = HunterMuted,
+                        fontSize = 10.sp,
+                        lineHeight = 17.sp,
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
