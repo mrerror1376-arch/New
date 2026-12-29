@@ -302,9 +302,9 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun fewerThanSixtyFiveValidCandlesAreSkippedWithoutFlowRequest() {
+    fun fewerThanTwentyFiveValidCandlesAreSkippedWithoutFlowRequest() {
         val gateway = FakeHunterGateway()
-        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(64), now) }
+        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(24), now) }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()
@@ -994,4 +994,21 @@ class HunterScanControllerTest {
                 source = "test",
             )
         }
+    @Test
+    fun shortHorizonUsesAccuracyMinimumOfFifteenSessions() {
+        val gateway = FakeHunterGateway()
+        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(15), now) }
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.horizon = ir.sarmayehyar.domain.HunterHorizon.SHORT
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now),
+        )
+        assertEquals(1, gateway.flowRequests.size)
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals(0, states.last().skippedCount)
+    }
+
+
 }

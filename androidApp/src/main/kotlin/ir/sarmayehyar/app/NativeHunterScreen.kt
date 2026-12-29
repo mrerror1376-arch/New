@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.sp
 import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
+import ir.sarmayehyar.domain.HunterHorizon
+import ir.sarmayehyar.domain.HunterMode
+import ir.sarmayehyar.domain.HunterRisk
 import ir.sarmayehyar.domain.StockHunterCandidate
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -51,6 +54,9 @@ fun NativeHunterScreen(
     codalGateway: CodalAndroidGateway,
 ) {
     var state by remember { mutableStateOf(HunterScanUiState()) }
+    var selectedHorizon by remember { mutableStateOf(HunterHorizon.SWING) }
+    var selectedRisk by remember { mutableStateOf(HunterRisk.MEDIUM) }
+    var selectedMode by remember { mutableStateOf(HunterMode.ALL) }
     var quarterlyBySymbol by remember { mutableStateOf<Map<String, CodalQuarterlyFinancialHistory>>(emptyMap()) }
     var quarterlyLoadingSymbols by remember { mutableStateOf<Set<String>>(emptySet()) }
     var quarterlyErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -131,14 +137,64 @@ fun NativeHunterScreen(
                 Text(
                     "اسکن همهٔ نمادهای معامله‌شدهٔ بازار؛ " +
                         "ابتدا شرایط تکنیکال بررسی می‌شود؛ فقط نامزدهای مرحلهٔ اول برای جریان پول حقیقی " +
-                        "ارزیابی می‌شوند. حداقل سابقه: ۶۵ کندل معتبر.",
+                        "ارزیابی می‌شوند. حداقل سابقه مطابق افق: کوتاه‌مدت ۱۵، میان‌مدت ۲۵ و بلندمدت ۶۵ کندل.",
                     color = HunterMuted,
                     fontSize = 11.sp,
                     lineHeight = 19.sp,
                 )
+                Text("افق شکار", color = HunterMuted, fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(
+                        HunterHorizon.SHORT to "کوتاه‌مدت",
+                        HunterHorizon.SWING to "میان‌مدت",
+                        HunterHorizon.POSITIONAL to "بلندمدت",
+                    ).forEach { (value, label) ->
+                        Button(
+                            onClick = { selectedHorizon = value },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (selectedHorizon == value) HunterAccent else Color(0xFF292929),
+                            ),
+                        ) { Text(label, color = if (selectedHorizon == value) Color(0xFF08110E) else Color.White) }
+                    }
+                }
+                Text("ریسک", color = HunterMuted, fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(
+                        HunterRisk.LOW to "کم",
+                        HunterRisk.MEDIUM to "متوسط",
+                        HunterRisk.HIGH to "زیاد",
+                    ).forEach { (value, label) ->
+                        Button(
+                            onClick = { selectedRisk = value },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (selectedRisk == value) HunterAccent else Color(0xFF292929),
+                            ),
+                        ) { Text(label, color = if (selectedRisk == value) Color(0xFF08110E) else Color.White) }
+                    }
+                }
+                Text("نوع شکار", color = HunterMuted, fontSize = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(
+                        HunterMode.ALL to "همه",
+                        HunterMode.BELOW_PEAK_ZONE to "زیر قله",
+                        HunterMode.ABOVE_PEAK to "بالای قله",
+                    ).forEach { (value, label) ->
+                        Button(
+                            onClick = { selectedMode = value },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (selectedMode == value) HunterAccent else Color(0xFF292929),
+                            ),
+                        ) { Text(label, color = if (selectedMode == value) Color(0xFF08110E) else Color.White) }
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
-                        onClick = { controller.scan() },
+                        onClick = {
+                            controller.horizon = selectedHorizon
+                            controller.risk = selectedRisk
+                            controller.mode = selectedMode
+                            controller.scan()
+                        },
                         enabled = !state.loading,
                         colors = ButtonDefaults.buttonColors(containerColor = HunterAccent),
                     ) {

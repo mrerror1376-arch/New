@@ -192,6 +192,11 @@ class HunterScanController(
         val flowTradingDate: LocalDate?,
     )
 
+    /** Match Accuracy's selectable horizon, risk and scan mode. */
+    var horizon: HunterHorizon = HunterHorizon.SWING
+    var risk: HunterRisk = HunterRisk.MEDIUM
+    var mode: HunterMode = HunterMode.ALL
+
     /** تعداد نماد هم‌زمان؛ رابط کاربری آن را بالا می‌برد. */
     var parallelism: Int = 1
 
@@ -310,9 +315,9 @@ class HunterScanController(
                                                         // The scorer keeps turnover neutral if any session value is missing.
                                                         averageDailyTurnoverRial20 = null,
                                                         marketAverageOneMonthReturnPercent = null,
-                                                        horizon = HunterHorizon.SWING,
-                                                        risk = HunterRisk.HIGH,
-                                                        mode = HunterMode.ALL,
+                                                        horizon = horizon,
+                                                        risk = risk,
+                                                        mode = mode,
                                                         enforceMinimumTurnover = false,
                                                     ),
                                                 ) ?: return@mapNotNull null
@@ -392,7 +397,7 @@ class HunterScanController(
                                                 current.openTime.isBefore(previous.closeTime)
                                             }
                                         if (containsInvalidSeries || containsDuplicateTimes || containsOverlappingPeriods ||
-                                            completedCandles.count { it.volume > 0 } < MIN_RETURN_HISTORY_SESSIONS
+                                            completedCandles.count { it.volume > 0 } < horizon.minimumHistory
                                         ) {
                                             skipped++
                                             step(true)
@@ -705,8 +710,7 @@ class HunterScanController(
     private companion object {
         // Match Accuracy's 60-session horizon plus five warm-up sessions.
         // Six-month return remains unavailable until 121 sessions exist.
-        const val MIN_RETURN_HISTORY_SESSIONS = 65
-        const val DAILY_HISTORY_LOOKBACK_DAYS = 220L
+        const val DAILY_HISTORY_LOOKBACK_DAYS = 100L
         const val REQUEST_TIMEOUT_MILLIS = 25_000L
 
         // The provider's multi-day intraday batch has a 90-second total budget.

@@ -135,8 +135,6 @@ data class HunterInput(
 
 object StockHunterScoring {
     private const val EPSILON = 1e-9
-    private const val MINIMUM_RETURN_HISTORY_SESSIONS = 61
-
     fun evaluate(input: HunterInput): StockHunterCandidate? {
         // Never score malformed numeric inputs. BigDecimal.toDouble() can
         // overflow to Infinity, while NaN can silently bypass ordinary comparisons.
@@ -151,7 +149,7 @@ object StockHunterScoring {
 
         // Accuracy's history adapter excludes zero-volume placeholder/halt rows.
         val candles = input.candles.filter { it.volume > 0 }.sortedBy { it.closeTime }
-        if (input.symbol.isBlank() || candles.size < max(MINIMUM_RETURN_HISTORY_SESSIONS, input.horizon.minimumHistory)) return null
+        if (input.symbol.isBlank() || candles.size < input.horizon.minimumHistory) return null
         if (candles.any { it.instrumentId != input.instrumentId || it.interval != CandleInterval.ONE_DAY }) return null
         if (candles.zipWithNext().any { (a, b) ->
                 !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
@@ -223,7 +221,7 @@ object StockHunterScoring {
         val resistanceStart = max(0, resistanceEnd - input.horizon.resistanceLookback)
         if (resistanceEnd <= resistanceStart) return null
         val resistance = high.subList(resistanceStart, resistanceEnd).maxOrNull() ?: return null
-        val peak50 = high.subList(lastIndex - 50, lastIndex).maxOrNull() ?: return null
+        val peak50 = high.subList(max(0, lastIndex - 50), lastIndex).maxOrNull() ?: return null
         if (resistance <= 0.0 || peak50 <= 0.0) return null
 
         val gap = (1.0 - last / peak50) * 100.0
