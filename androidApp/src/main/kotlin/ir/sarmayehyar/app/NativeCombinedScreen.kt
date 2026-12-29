@@ -34,7 +34,10 @@ import java.math.BigDecimal
 import java.time.Instant
 
 @Composable
-fun NativeCombinedScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndroidGateway) {
+fun NativeCombinedScreen(
+    gateway: TsetmcAndroidGateway,
+    codalGateway: CodalAndroidGateway,
+) {
     var input by remember { mutableStateOf("") }
     var request by remember { mutableIntStateOf(0) }
     var radar by remember { mutableStateOf<PeakRadarReport?>(null) }
@@ -66,13 +69,22 @@ fun NativeCombinedScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndro
                 return@market
             }
             val now = Instant.now()
-            gateway.fetchDailyCandles(quote.instrumentId, now.minusSeconds(430L * 86_400L), now) candles@{ result ->
+            gateway.fetchDailyCandles(
+                quote.instrumentId,
+                now.minusSeconds(430L * 86_400L),
+                now,
+            ) candles@{ result ->
                 if (token != request) return@candles
                 when (result) {
                     is ProviderResult.Success -> {
                         radar = PeakRadar.evaluate(result.value)
-                        radarStatus = if (radar == null) "سابقهٔ کافی (۶۱ جلسه) موجود نیست" else null
+                        radarStatus = if (radar == null) {
+                            "سابقهٔ کافی (۶۱ جلسه) موجود نیست"
+                        } else {
+                            null
+                        }
                     }
+
                     is ProviderResult.Failure -> radarStatus = result.error.message
                 }
             }
@@ -83,6 +95,7 @@ fun NativeCombinedScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndro
                         history = result.value
                         fundamentalStatus = null
                     }
+
                     is ProviderResult.Failure -> fundamentalStatus = result.error.message
                 }
             }
@@ -91,21 +104,35 @@ fun NativeCombinedScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndro
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         OutlinedTextField(
-            value = input, onValueChange = { input = it }, singleLine = true,
-            label = { Text("نماد، مثلاً فولاد") }, modifier = Modifier.fillMaxWidth()
+            value = input,
+            onValueChange = { input = it },
+            singleLine = true,
+            label = { Text("نماد، مثلاً فولاد") },
+            modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = ::run) { Text("اجرای تحلیل بنیادی و رادار سقف") }
+        Button(onClick = ::run) {
+            Text("اجرای تحلیل بنیادی و رادار سقف")
+        }
 
         Section("بنیاد") {
             fundamentalStatus?.let { Line(it) }
             history?.let { data ->
                 val analysis = data.analysis
-                Line("رشد سالانهٔ سود عملیاتی: " + percent(analysis.latestOperatingProfitYearOverYearGrowthPercent))
-                Line("رشد سالانهٔ سود خالص: " + percent(analysis.latestNetProfitYearOverYearGrowthPercent))
-                Line("رشد سالانهٔ EPS: " + percent(analysis.latestEpsYearOverYearGrowthPercent))
+                Line(
+                    "رشد سالانهٔ سود عملیاتی: " +
+                        percent(analysis.latestOperatingProfitYearOverYearGrowthPercent),
+                )
+                Line(
+                    "رشد سالانهٔ سود خالص: " +
+                        percent(analysis.latestNetProfitYearOverYearGrowthPercent),
+                )
+                Line(
+                    "رشد سالانهٔ EPS: " +
+                        percent(analysis.latestEpsYearOverYearGrowthPercent),
+                )
                 if (!data.isComplete) Line("سری فصل‌ها کامل نیست؛ با احتیاط تفسیر شود.")
                 data.searchError?.let { Line("جست‌وجوی کدال کامل نشد: $it") }
             }
@@ -117,19 +144,36 @@ fun NativeCombinedScreen(gateway: TsetmcAndroidGateway, codalGateway: CodalAndro
                 Line("آخرین قیمت دریافتی: " + "%,.0f".format(report.price))
                 report.levels.forEach {
                     val label = if (it.sessions == 250) "یک‌ساله" else "${it.sessions} روزه"
-                    Line("سقف $label: " + "%,.0f".format(it.peakPrice) + " · فاصله " + "%.1f%%".format(it.changeFromPeakPercent))
+                    Line(
+                        "سقف $label: " +
+                            "%,.0f".format(it.peakPrice) +
+                            " · فاصله " +
+                            "%.1f%%".format(it.changeFromPeakPercent),
+                    )
                 }
                 Line("حمایت ۲۰ روزه: " + "%,.0f".format(report.support20))
-                report.volumeRatio?.let { Line("حجم نسبت به میانگین: " + "%.1f برابر".format(it)) }
+                report.volumeRatio?.let {
+                    Line("حجم نسبت به میانگین: " + "%.1f برابر".format(it))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), color = Color(0xFF101010), shape = MaterialTheme.shapes.medium) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+private fun Section(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = Color(0xFF101010),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
             Text(title, color = Color(0xFF00C878), fontWeight = FontWeight.Bold)
             content()
         }
