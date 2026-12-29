@@ -223,12 +223,14 @@ fun NativeHunterScreen(
                     }
                     HunterDropdownSelector(
                         title = "افق شکار",
-                        selectedLabel = listOf(
+                        selectedLabel =
+                            listOf(
                             HunterHorizon.SHORT to "کوتاه‌مدت",
                             HunterHorizon.SWING to "میان‌مدت",
                             HunterHorizon.POSITIONAL to "بلندمدت",
                         ).first { it.first == selectedHorizon }.second,
-                        options = listOf(
+                        options =
+                            listOf(
                             HunterHorizon.SHORT to "کوتاه‌مدت",
                             HunterHorizon.SWING to "میان‌مدت",
                             HunterHorizon.POSITIONAL to "بلندمدت",
@@ -237,12 +239,14 @@ fun NativeHunterScreen(
                     )
                     HunterDropdownSelector(
                         title = "ریسک",
-                        selectedLabel = listOf(
+                        selectedLabel =
+                            listOf(
                             HunterRisk.LOW to "کم",
                             HunterRisk.MEDIUM to "متوسط",
                             HunterRisk.HIGH to "زیاد",
                         ).first { it.first == selectedRisk }.second,
-                        options = listOf(
+                        options =
+                            listOf(
                             HunterRisk.LOW to "کم",
                             HunterRisk.MEDIUM to "متوسط",
                             HunterRisk.HIGH to "زیاد",
@@ -251,12 +255,14 @@ fun NativeHunterScreen(
                     )
                     HunterDropdownSelector(
                         title = "سبک شکار",
-                        selectedLabel = listOf(
+                        selectedLabel =
+                            listOf(
                             HunterMode.ALL to "ترکیبی · کل بورس",
                             HunterMode.BELOW_PEAK_ZONE to "زیر قله",
                             HunterMode.ABOVE_PEAK to "بالای قله",
                         ).first { it.first == selectedMode }.second,
-                        options = listOf(
+                        options =
+                            listOf(
                             HunterMode.ALL to "ترکیبی · کل بورس",
                             HunterMode.BELOW_PEAK_ZONE to "زیر قله",
                             HunterMode.ABOVE_PEAK to "بالای قله",
@@ -289,7 +295,11 @@ fun NativeHunterScreen(
                         }
                         Spacer(Modifier.weight(1f))
                         Text(
-                            if (state.loading) "در حال ارزیابی: $progress" else "ارزیابی: ${state.evaluatedCount} · رد: ${state.skippedCount}",
+                            if (state.loading) {
+                                "در حال ارزیابی: $progress"
+                            } else {
+                                "ارزیابی: ${state.evaluatedCount} · رد: ${state.skippedCount}"
+                            },
                             color = HunterMuted,
                             fontSize = 12.sp,
                         )
