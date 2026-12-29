@@ -9,14 +9,25 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PeakRadarTest {
-    private fun candle(day: Int, high: Int, close: Int, previous: Int? = null): MarketCandle {
+    private fun candle(
+        day: Int,
+        high: Int,
+        close: Int,
+        previous: Int? = null,
+    ): MarketCandle {
         val open = Instant.parse("2025-01-01T06:00:00Z").plusSeconds(day * 86_400L)
         return MarketCandle(
-            instrumentId = InstrumentId("1"), interval = CandleInterval.ONE_DAY,
-            openTime = open, closeTime = open.plusSeconds(3_600),
-            open = BigDecimal(close), high = BigDecimal(high), low = BigDecimal(close),
-            close = BigDecimal(close), volume = 100, source = "test",
-            previousClose = previous?.let { BigDecimal(it) }
+            instrumentId = InstrumentId("1"),
+            interval = CandleInterval.ONE_DAY,
+            openTime = open,
+            closeTime = open.plusSeconds(3_600),
+            open = BigDecimal(close),
+            high = BigDecimal(high),
+            low = BigDecimal(close),
+            close = BigDecimal(close),
+            volume = 100,
+            source = "test",
+            previousClose = previous?.let { BigDecimal(it) },
         )
     }
 
@@ -27,7 +38,8 @@ class PeakRadarTest {
 
     @Test
     fun latestSessionIsExcludedFromPeak() {
-        val report = PeakRadar.evaluate(List(60) { candle(it, 110, 100) } + candle(60, 130, 121))!!
+        val report =
+            PeakRadar.evaluate(List(60) { candle(it, 110, 100) } + candle(60, 130, 121))!!
         assertEquals(110.0, report.levels.first().peakPrice, 0.001)
         assertEquals(10.0, report.levels.first().changeFromPeakPercent, 0.001)
         assertEquals(60, report.levels.last().sessions)
@@ -35,7 +47,10 @@ class PeakRadarTest {
 
     @Test
     fun corporateActionAdjustsOlderHighs() {
-        val report = PeakRadar.evaluate(List(60) { candle(it, 200, 200) } + candle(60, 100, 100, previous = 100))!!
+        val report =
+            PeakRadar.evaluate(
+                List(60) { candle(it, 200, 200) } + candle(60, 100, 100, previous = 100),
+            )!!
         assertEquals(100.0, report.levels.first().peakPrice, 0.001)
     }
 
