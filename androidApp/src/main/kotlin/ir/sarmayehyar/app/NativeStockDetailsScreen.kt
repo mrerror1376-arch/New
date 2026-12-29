@@ -207,6 +207,69 @@ fun NativeStockDetailsScreen(
                 quarterly!!.searchError?.let { Text("خطای تکمیل جست‌وجو: $it", color = Color(0xFFF04452), fontSize = 10.sp) }
             }
         }
+        StockDetailCard("پرونده تحلیلی شکار · سناریوها و شروط") {
+            val current = candidate.lastPrice.takeIf { it.isFinite() && it > 0.0 }
+            val stop = candidate.suggestedStopPrice.takeIf { it.isFinite() && it > 0.0 }
+            val resistanceTarget = candidate.resistance.takeIf { it.isFinite() && it > (current ?: 0.0) }
+            val yearlyTarget = peakYear?.toDouble()?.takeIf { it.isFinite() && it > (current ?: 0.0) }
+            val bullishTarget = yearlyTarget ?: resistanceTarget
+            val neutralTarget = resistanceTarget
+            fun scenarioReturn(target: Double?): String =
+                if (current != null && target != null) {
+                    stockPercent((target / current - 1.0) * 100.0)
+                } else {
+                    "سطح معتبر کافی نیست"
+                }
+            fun riskReward(target: Double?): String {
+                if (current == null || stop == null || target == null || current <= stop) return "قابل محاسبه نیست"
+                val risk = current - stop
+                if (risk <= 0.0) return "قابل محاسبه نیست"
+                return String.format(java.util.Locale.US, "%.2f", (target - current) / risk)
+            }
+            Text(
+                "این سناریوها نقشهٔ شرطی بر پایهٔ سطوح قیمت‌اند، نه پیش‌بینی قطعی یا احتمال موفقیت.",
+                color = StockDetailMuted,
+                fontSize = 10.sp,
+            )
+            Detail("سناریوی صعودی · هدف تکنیکال", bullishTarget?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
+            Detail("بازده تا هدف صعودی", scenarioReturn(bullishTarget))
+            Detail("نسبت بازده به ریسک صعودی", riskReward(bullishTarget))
+            Detail("سناریوی خنثی · مقاومت نزدیک", neutralTarget?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "مقاومت بالاتر معتبری موجود نیست")
+            Detail("بازده تا مقاومت", scenarioReturn(neutralTarget))
+            Detail("سناریوی نزولی · سطح کنترل ریسک", stop?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "حد ریسک موجود نیست")
+            Detail("فاصله تا سطح کنترل ریسک", if (current != null && stop != null) stockPercent((stop / current - 1.0) * 100.0) else "داده ناکافی")
+            Detail(
+                "شرط تأیید صعود",
+                if (candidate.breakoutConfirmed && candidate.compressedBelowResistance) {
+                    "شکست مقاومت همراه با تثبیت و حجم"
+                } else {
+                    "عبور معتبر از مقاومت و تثبیت لازم است"
+                },
+            )
+            Detail(
+                "شرط ابطال سناریوی صعود",
+                stop?.let { "شکست سطح کنترل ریسک ${stockNumber(BigDecimal.valueOf(it))}" } ?: "پس از دریافت دادهٔ معتبر تعیین می‌شود",
+            )
+            Detail(
+                "افق بررسی",
+                if (history.size >= 120) "میان‌مدت · بازبینی با هر دادهٔ جدید" else "نامشخص · تاریخچه کافی نیست",
+            )
+            Detail(
+                "عامل بنیادی کدال",
+                quarterly?.let {
+                    when (it.analysis.canSlimQuarterlyEpsGrowthPass) {
+                        true -> "رشد EPS فصلی بالاتر از ۲۵٪"
+                        false -> "رشد EPS فصلی پایین‌تر از ۲۵٪"
+                        null -> "رشد EPS قابل ارزیابی نیست"
+                    }
+                } ?: "اطلاعات بنیادی هنوز دریافت نشده",
+            )
+            Text(
+                "سطوح و شروط با به‌روزرسانی قیمت، تاریخچه و گزارش‌های کدال باید دوباره ارزیابی شوند؛ این خروجی توصیهٔ قطعی خرید یا فروش نیست.",
+                color = StockDetailMuted,
+                fontSize = 9.sp,
+            )
+        }
         StockDetailCard("داده‌های تکمیلی") {
             Text(
                 "سهامداران عمده و ترکیب صندوق‌ها در این مرحله هنوز از منبع زنده به صفحه متصل نشده‌اند؛ عدد ساختگی نمایش داده نمی‌شود.",
