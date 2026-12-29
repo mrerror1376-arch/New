@@ -54,9 +54,9 @@ object SuggestionScoring {
         val money = inflow?.let { it.individualBuyVolume > it.individualSellVolume }
         val power =
             inflow?.takeIf { it.individualBuyCount > 0 && it.individualSellCount > 0 }?.let {
-            it.individualBuyVolume.toDouble() / it.individualBuyCount >
-                it.individualSellVolume.toDouble() / it.individualSellCount
-        }
+                it.individualBuyVolume.toDouble() / it.individualBuyCount >
+                    it.individualSellVolume.toDouble() / it.individualSellCount
+            }
 
         fun part(
             title: String,
@@ -71,30 +71,30 @@ object SuggestionScoring {
 
         val parts =
             listOf(
-            part(
-                "روند سوددهی",
-                15,
-                netProfitGrowth?.let { it > 0 },
-                netProfitGrowth?.let { it >= 10 },
-            ),
-            part(
-                "روند قیمت",
-                20,
-                last > ma20,
-                ma20 > ma50,
-                last > cloud,
-                rsi?.let { it in 40.0..70.0 },
-            ),
-            part(
-                "CAN SLIM",
-                20,
-                epsGrowth?.let { it >= 25 },
-                last >= 0.9 * highs.takeLast(250).max(),
-                volumes.takeLast(5).average() >= 1.4 * volumes.takeLast(50).average(),
-                inflow?.let { it.individualSellVolume > it.individualBuyVolume },
-            ),
-            part("پول حقیقی", 15, money, power),
-        )
+                part(
+                    "روند سوددهی",
+                    15,
+                    netProfitGrowth?.let { it > 0 },
+                    netProfitGrowth?.let { it >= 10 },
+                ),
+                part(
+                    "روند قیمت",
+                    20,
+                    last > ma20,
+                    ma20 > ma50,
+                    last > cloud,
+                    rsi?.let { it in 40.0..70.0 },
+                ),
+                part(
+                    "CAN SLIM",
+                    20,
+                    epsGrowth?.let { it >= 25 },
+                    last >= 0.9 * highs.takeLast(250).max(),
+                    volumes.takeLast(5).average() >= 1.4 * volumes.takeLast(50).average(),
+                    inflow?.let { it.individualSellVolume > it.individualBuyVolume },
+                ),
+                part("پول حقیقی", 15, money, power),
+            )
         val available = parts.filter { it.known > 0 }
         val weight = available.sumOf { it.weight }
         if (weight == 0) return null

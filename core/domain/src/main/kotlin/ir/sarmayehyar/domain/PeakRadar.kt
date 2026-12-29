@@ -41,9 +41,9 @@ object PeakRadar {
         // A window is reported only when the history fully covers it.
         val levels =
             WINDOWS.filter { end >= it }.map { window ->
-            val peak = (end - window until end).maxOf { highs[it] }
-            PeakLevel(window, peak, (price / peak - 1.0) * 100.0)
-        }
+                val peak = (end - window until end).maxOf { highs[it] }
+                PeakLevel(window, peak, (price / peak - 1.0) * 100.0)
+            }
         val averageVolume = (end - 20 until end).map { history[it].volume.toDouble() }.average()
         return PeakRadarReport(
             price = price,
