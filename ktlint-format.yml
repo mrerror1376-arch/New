@@ -1,0 +1,142 @@
+name: KtLint Format Export
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ktlint-format-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  format:
+    name: Format Kotlin sources and export patch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android compile SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Format domain
+        id: format_domain
+        continue-on-error: true
+        run: ./gradlew --no-daemon --no-build-cache --max-workers=2 :core:domain:ktlintFormat
+
+      - name: Format data
+        id: format_data
+        continue-on-error: true
+        run: ./gradlew --no-daemon --no-build-cache --max-workers=2 :core:data:ktlintFormat
+
+      - name: Format androidApp
+        id: format_android
+        continue-on-error: true
+        run: ./gradlew --no-daemon --no-build-cache --max-workers=2 :androidApp:ktlintFormat
+
+      - name: Export formatting patch
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          : > ktlint-format.patch
+          if git rev-parse --verify HEAD >/dev/null 2>&1; then
+            git diff --binary -- '*.kt' '*.kts' > ktlint-format.patch
+            base_commit="$(git rev-parse HEAD)"
+          else
+            base_commit="unavailable (checkout did not complete)"
+          fi
+          if [[ -s ktlint-format.patch ]]; then
+            echo "Formatter produced source changes."
+          else
+            echo "No source changes were exported."
+          fi
+          {
+            echo "Branch: ${GITHUB_REF_NAME}"
+            echo "Base commit: ${base_commit}"
+            echo "Patch bytes: $(wc -c < ktlint-format.patch)"
+            echo "Domain formatter outcome: ${{ steps.format_domain.outcome }}"
+            echo "Data formatter outcome: ${{ steps.format_data.outcome }}"
+            echo "Android formatter outcome: ${{ steps.format_android.outcome }}"
+          } > ktlint-format-summary.txt
+
+      - name: Collect KtLint diagnostic reports
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ktlint-diagnostics
+          report_count=0
+          while IFS= read -r -d '' report; do
+            mkdir -p "ktlint-diagnostics/$(dirname "$report")"
+            cp "$report" "ktlint-diagnostics/$report"
+            report_count=$((report_count + 1))
+          done < <(find core androidApp -type f -path '*/build/reports/ktlint/*' -print0 2>/dev/null || true)
+          {
+            echo "KtLint report files collected: ${report_count}"
+            echo "Domain formatter outcome: ${{ steps.format_domain.outcome }}"
+            echo "Data formatter outcome: ${{ steps.format_data.outcome }}"
+            echo "Android formatter outcome: ${{ steps.format_android.outcome }}"
+          } > ktlint-diagnostics/diagnostics-summary.txt
+          if [[ "$report_count" -eq 0 ]]; then
+            echo "No KtLint report files were generated." > ktlint-diagnostics/NO_REPORTS.txt
+          fi
+
+      - name: Upload formatted source patch
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ktlint-format-patch
+          path: |
+            ktlint-format.patch
+            ktlint-format-summary.txt
+            ktlint-diagnostics/**
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit formatted Kotlin sources
+        if: steps.format_domain.outcome == 'success' && steps.format_data.outcome == 'success' && steps.format_android.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.kt' '*.kts'
+          if git diff --cached --quiet; then
+            echo "No Kotlin formatting changes to commit."
+          else
+            git commit -m "style: format Kotlin sources with ktlint"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Validate formatter results
+        if: always()
+        shell: bash
+        run: |
+          if [[ "${{ steps.format_domain.outcome }}" != "success" ||
+                "${{ steps.format_data.outcome }}" != "success" ||
+                "${{ steps.format_android.outcome }}" != "success" ]]; then
+            echo "::error::One or more ktlint format tasks did not succeed; inspect ktlint-diagnostics in the uploaded artifact for exact file and line details."
+            exit 1
+          fi
