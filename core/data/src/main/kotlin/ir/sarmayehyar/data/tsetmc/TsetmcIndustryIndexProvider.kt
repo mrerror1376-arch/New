@@ -64,15 +64,15 @@ class TsetmcIndustryIndexProvider(
     override fun fetchHistory(instrumentCode: String): ProviderResult<List<MarketIndustryIndexPoint>> {
         val code =
             runCatching { TsetmcInsCode(instrumentCode) }.getOrElse {
-            return ProviderResult.Failure(
-                ProviderFailure(
-                    ProviderFailureKind.INVALID_PAYLOAD,
-                    "Invalid TSETMC index instrument code",
-                    Instant.now(),
-                    false,
-                ),
-            )
-        }
+                return ProviderResult.Failure(
+                    ProviderFailure(
+                        ProviderFailureKind.INVALID_PAYLOAD,
+                        "Invalid TSETMC index instrument code",
+                        Instant.now(),
+                        false,
+                    ),
+                )
+            }
         return when (val response = client.get(TsetmcEndpoints.indexHistory(code))) {
             is ProviderResult.Failure -> response
             is ProviderResult.Success -> parser.parseHistory(response.value, code.value, response.receivedAt)

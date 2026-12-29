@@ -907,7 +907,10 @@ class HunterScanControllerTest {
             naturalBuyCount = 10, legalBuyCount = 0, naturalSellCount = 10, legalSellCount = 0,
         )
 
-    private fun instrumentDetails(instrumentId: InstrumentId, sectorName: String) =
+    private fun instrumentDetails(
+        instrumentId: InstrumentId,
+        sectorName: String,
+    ) =
         InstrumentDetails(
             instrumentId = instrumentId,
             symbol = "SYM",
@@ -1059,10 +1062,11 @@ class HunterScanControllerTest {
                 source = "test",
             )
         }
+
     @Test
-    fun shortHorizonUsesAccuracyMinimumOfFifteenSessions() {
+    fun shortHorizonRequiresSixtyOneSessionsForScoring() {
         val gateway = FakeHunterGateway()
-        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(15), now) }
+        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(61), now) }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.horizon = ir.sarmayehyar.domain.HunterHorizon.SHORT
@@ -1074,6 +1078,4 @@ class HunterScanControllerTest {
         assertEquals(1, states.last().evaluatedCount)
         assertEquals(0, states.last().skippedCount)
     }
-
-
 }

@@ -221,7 +221,8 @@ fun NativeHunterScreen(
                     ).forEach { (value, label) ->
                         Button(
                             onClick = { selectedRisk = value },
-                            colors = ButtonDefaults.buttonColors(
+                            colors =
+                                ButtonDefaults.buttonColors(
                                     containerColor = if (selectedRisk == value) HunterAccent else Color(0xFF292929),
                                 ),
                         ) { Text(label, color = if (selectedRisk == value) Color(0xFF08110E) else Color.White) }
@@ -236,7 +237,8 @@ fun NativeHunterScreen(
                     ).forEach { (value, label) ->
                         Button(
                             onClick = { selectedMode = value },
-                            colors = ButtonDefaults.buttonColors(
+                            colors =
+                                ButtonDefaults.buttonColors(
                                     containerColor = if (selectedMode == value) HunterAccent else Color(0xFF292929),
                                 ),
                         ) { Text(label, color = if (selectedMode == value) Color(0xFF08110E) else Color.White) }

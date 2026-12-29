@@ -47,14 +47,14 @@ class TsetmcIndustryIndexParser(
                     row.decimal("xDrNivJIdx004")?.takeIf { it.signum() >= 0 } ?: return@forEach
                 result +=
                     MarketIndustryIndex(
-                    instrumentCode = code,
-                    name = name,
-                    marketFlow = marketFlow,
-                    value = value,
-                    change = row.decimal("indexChange"),
-                    changePercent = row.decimal("xVarIdxJRfV"),
-                    receivedAt = receivedAt,
-                )
+                        instrumentCode = code,
+                        name = name,
+                        marketFlow = marketFlow,
+                        value = value,
+                        change = row.decimal("indexChange"),
+                        changePercent = row.decimal("xVarIdxJRfV"),
+                        receivedAt = receivedAt,
+                    )
             }
             if (rows.isNotEmpty() && result.isEmpty()) {
                 invalid(receivedAt, "TSETMC index catalog contained no valid industry rows")
@@ -78,9 +78,9 @@ class TsetmcIndustryIndexParser(
                     ?: return invalid(receivedAt, "TSETMC selected-index response has no indexB1 array")
             val codes =
                 rows.mapNotNull { element ->
-                val row = element as? JsonObject ?: return@mapNotNull null
-                row.text("insCode")?.let { runCatching { parseTsetmcInsCode(it).value }.getOrNull() }
-            }.toSet()
+                    val row = element as? JsonObject ?: return@mapNotNull null
+                    row.text("insCode")?.let { runCatching { parseTsetmcInsCode(it).value }.getOrNull() }
+                }.toSet()
             if (rows.isEmpty() || codes.isEmpty()) {
                 invalid(receivedAt, "TSETMC selected-index response contained no valid identities")
             } else {
@@ -132,8 +132,7 @@ class TsetmcIndustryIndexParser(
         return value.contentOrNull
     }
 
-    private fun JsonObject.decimal(key: String): BigDecimal? =
-        text(key)?.trim()?.takeIf { it.isNotEmpty() && it != "-" }?.toBigDecimalOrNull()
+    private fun JsonObject.decimal(key: String): BigDecimal? = text(key)?.trim()?.takeIf { it.isNotEmpty() && it != "-" }?.toBigDecimalOrNull()
 
     private fun invalid(
         at: Instant,

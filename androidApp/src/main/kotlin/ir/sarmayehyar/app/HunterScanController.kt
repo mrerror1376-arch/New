@@ -621,9 +621,9 @@ class HunterScanController(
             if (completed == candidates.size) {
                 val filtered =
                     matches.toList().sortedWith(
-                    compareByDescending<StockHunterCandidate> { it.score }
-                        .thenByDescending { it.turnoverRial },
-                )
+                        compareByDescending<StockHunterCandidate> { it.score }
+                            .thenByDescending { it.turnoverRial },
+                    )
                 publish(
                     baseState.copy(
                         candidates = filtered,

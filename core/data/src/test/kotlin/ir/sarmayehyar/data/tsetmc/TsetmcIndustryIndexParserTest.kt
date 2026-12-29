@@ -23,11 +23,11 @@ class TsetmcIndustryIndexParserTest {
 
         val result =
             parser.parseIndices(
-            payload,
-            receivedAt,
-            excludedCodes = setOf("22345678901234567"),
-            marketFlow = 2,
-        )
+                payload,
+                receivedAt,
+                excludedCodes = setOf("22345678901234567"),
+                marketFlow = 2,
+            )
 
         val success = assertIs<ProviderResult.Success<*>>(result)
         val rows = success.value as List<*>
