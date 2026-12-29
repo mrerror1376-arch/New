@@ -183,6 +183,8 @@ data class HunterScanUiState(
     val universeCount: Int = 0,
     val evaluatedCount: Int = 0,
     val skippedCount: Int = 0,
+    val technicalCandidateCount: Int = 0,
+    val flowEvaluatedCount: Int = 0,
     val error: String? = null,
     val receivedAt: Instant? = null,
     val closedMarket: Boolean = false,
@@ -276,6 +278,7 @@ class HunterScanController(
                                     Map<CandleInterval, HunterIntradayIntervalSummary>,
                                     >()
                             var skipped = 0
+                            var technicalQualified = 0
                             val now = result.receivedAt
                             var nextIndex = 0
                             var completed = 0
@@ -375,11 +378,17 @@ class HunterScanController(
                                             universeCount = eligibleUniverse.size,
                                             evaluatedCount = raw.size,
                                             skippedCount = skipped + raw.size - scored.size,
+                                            technicalCandidateCount = technicalQualified,
+                                            flowEvaluatedCount = raw.size,
                                             error =
-                                                if (scored.isEmpty()) {
-                                                    "اطلاعات معتبر کافی برای امتیازدهی نمادهای منتخب دریافت نشد"
-                                                } else {
-                                                    null
+                                                when {
+                                                    scored.isNotEmpty() -> null
+                                                    technicalQualified == 0 ->
+                                                        "هیچ نمادی از غربال تکنیکال عبور نکرد؛ سابقهٔ کندل، قیمت، ارزش معاملات و افق شکار را بررسی کنید"
+                                                    raw.isEmpty() ->
+                                                        "نامزد تکنیکال پیدا شد، اما دریافت جریان پول یا دادهٔ معتبر مرحلهٔ دوم کامل نشد"
+                                                    else ->
+                                                        "نامزدهای مرحلهٔ دوم با معیارهای امتیازدهی نهایی تطبیق نداشتند"
                                                 },
                                             receivedAt = now,
                                             closedMarket = closedMarket,
@@ -477,6 +486,33 @@ class HunterScanController(
                                             step(true)
                                             return@candleResult
                                         }
+                                        // Stage 1 (Accuracy): apply the technical setup before
+                                        // requesting client-type data. Neutral flow is used only
+                                        // to test eligibility; it never becomes the final score.
+                                        val technicalCandidate =
+                                            StockHunterScoring.evaluate(
+                                                HunterInput(
+                                                    instrumentId = quote.instrumentId,
+                                                    symbol = quote.symbol,
+                                                    candles = completedCandles,
+                                                    flow = neutralHunterFlow(),
+                                                    turnoverRial = preliminaryTurnover,
+                                                    currentMarketPrice = preliminaryPrice?.toDouble(),
+                                                    averageDailyTurnoverRial20 = null,
+                                                    marketAverageOneMonthReturnPercent = null,
+                                                    horizon = horizon,
+                                                    risk = risk,
+                                                    mode = mode,
+                                                    enforceMinimumTurnover = false,
+                                                ),
+                                            )
+                                        if (technicalCandidate == null) {
+                                            skipped++
+                                            step(true)
+                                            return@candleResult
+                                        }
+                                        technicalQualified++
+                                        // Stage 2: fetch natural-person flow only for technical candidates.
                                         val finishFlow =
                                             armRequestTimeout(token) {
                                                 raw +=

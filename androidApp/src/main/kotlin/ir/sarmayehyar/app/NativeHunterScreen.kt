@@ -68,6 +68,8 @@ fun NativeHunterScreen(
     var quarterlyBySymbol by remember { mutableStateOf<Map<String, CodalQuarterlyFinancialHistory>>(emptyMap()) }
     var quarterlyLoadingSymbols by remember { mutableStateOf<Set<String>>(emptySet()) }
     var quarterlyErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var fundamentalTargets by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var fundamentalScanStartedFor by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedForDetails by remember { mutableStateOf<StockHunterCandidate?>(null) }
     var screenActive by remember { mutableStateOf(true) }
     var screenGeneration by remember { mutableStateOf(0L) }
@@ -127,6 +129,35 @@ fun NativeHunterScreen(
         }
     }
 
+    // Stage 3 (Accuracy): automatically run the eight-quarter Codal analysis
+    // for every final Hunter candidate, with bounded concurrency and no 35-symbol cap.
+    LaunchedEffect(
+        state.loading,
+        state.candidates,
+        quarterlyBySymbol,
+        quarterlyErrors,
+        quarterlyLoadingSymbols,
+        fundamentalScanStartedFor,
+    ) {
+        if (state.loading) {
+            fundamentalTargets = emptySet()
+            fundamentalScanStartedFor = emptySet()
+        } else {
+            val symbols = state.candidates.map { it.symbol }.filter(String::isNotBlank).toSet()
+            fundamentalTargets = symbols
+            val active = quarterlyLoadingSymbols.count { it in symbols }
+            val capacity = (3 - active).coerceAtLeast(0)
+            val pending =
+                symbols.filterNot {
+                    it in fundamentalScanStartedFor || it in quarterlyBySymbol || it in quarterlyErrors
+                }.take(capacity)
+            if (pending.isNotEmpty()) {
+                fundamentalScanStartedFor = fundamentalScanStartedFor + pending
+                pending.forEach(::loadQuarterlyFinancials)
+            }
+        }
+    }
+
     if (selectedForDetails != null) {
         NativeStockDetailsScreen(
             candidate = selectedForDetails!!,
@@ -151,9 +182,9 @@ fun NativeHunterScreen(
             ) {
                 Text("شکار سهم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "اسکن همهٔ نمادهای معامله‌شدهٔ بازار؛ " +
-                        "ابتدا شرایط تکنیکال بررسی می‌شود؛ فقط نامزدهای مرحلهٔ اول برای جریان پول حقیقی " +
-                        "ارزیابی می‌شوند. حداقل سابقهٔ کامل مطابق افق: کوتاه‌مدت ۶۱، میان‌مدت ۶۱ و بلندمدت ۶۵ کندل.",
+                    "سه مرحلهٔ شکار: ۱) غربال تکنیکال کل بازار، ۲) جریان پول حقیقی فقط برای نامزدها، " +
+                        "۳) تحلیل بنیادی هشت فصل Codal برای تمام نامزدهای نهایی؛ بدون سقف ثابت ۳۵ نماد. " +
+                        "حداقل سابقهٔ کامل: کوتاه‌مدت ۶۱، میان‌مدت ۶۱ و بلندمدت ۶۵ کندل.",
                     color = HunterMuted,
                     fontSize = 11.sp,
                     lineHeight = 19.sp,
@@ -286,6 +317,16 @@ fun NativeHunterScreen(
                     )
                 }
                 state.error?.let { Text(it, color = HunterNegative, fontSize = 11.sp) }
+                if (!state.loading && fundamentalTargets.isNotEmpty()) {
+                    val finished = fundamentalTargets.count {
+                        it in quarterlyBySymbol || it in quarterlyErrors
+                    }
+                    Text(
+                        "مرحله ۳ · بنیادی Codal: $finished از ${fundamentalTargets.size} نماد",
+                        color = if (finished == fundamentalTargets.size) HunterPositive else HunterMuted,
+                        fontSize = 10.sp,
+                    )
+                }
                 if (state.closedMarket) {
                     Text(
                         "امروز هنوز معامله‌ای نیست؛ نتایج بر اساس آخرین روز معاملاتی است.",
@@ -328,7 +369,11 @@ fun NativeHunterScreen(
             }
         } else if (!state.loading && state.error == null) {
             Text(
-                "برای شروع، دکمه اسکن را بزن.",
+                if (state.universeCount > 0) {
+                    "اسکن ${state.universeCount} نماد بازار کامل شد؛ هیچ نامزدی برای نمایش باقی نماند."
+                } else {
+                    "برای شروع، دکمه اسکن را بزن."
+                },
                 color = HunterMuted,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(8.dp),

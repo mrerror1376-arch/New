@@ -50,6 +50,25 @@ class HunterScanControllerTest {
     }
 
     @Test
+    fun technicalStageRejectsUnqualifiedSymbolsBeforeRequestingClientFlow() {
+        val gateway = FakeHunterGateway()
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.mode = ir.sarmayehyar.domain.HunterMode.ABOVE_PEAK
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now),
+        )
+
+        assertEquals(1, gateway.candleRequests.size)
+        assertTrue(gateway.flowRequests.isEmpty())
+        assertEquals(0, states.last().technicalCandidateCount)
+        assertEquals(0, states.last().flowEvaluatedCount)
+        assertFalse(states.last().loading)
+        assertTrue(states.last().error?.contains("غربال تکنیکال") == true)
+    }
+
+    @Test
     fun selectedIndustryLoadsDetailsLazilyAndFiltersScoredCandidates() {
         val gateway = FakeHunterGateway()
         gateway.detailsOverride = { id ->
