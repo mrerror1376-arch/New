@@ -619,7 +619,8 @@ class HunterScanController(
             if (disposed || token != generation) return
             completed++
             if (completed == candidates.size) {
-                val filtered = matches.toList().sortedWith(
+                val filtered =
+                    matches.toList().sortedWith(
                     compareByDescending<StockHunterCandidate> { it.score }
                         .thenByDescending { it.turnoverRial },
                 )

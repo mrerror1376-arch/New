@@ -31,14 +31,16 @@ class TsetmcIndustryIndexProvider(
 
         val tse =
             when (val response = client.get(TsetmcEndpoints.allIndices(flow = 1))) {
-            is ProviderResult.Failure -> return response
-            is ProviderResult.Success -> parser.parseIndices(response.value, response.receivedAt, excluded, marketFlow = 1)
-        }
+                is ProviderResult.Failure -> return response
+                is ProviderResult.Success ->
+                    parser.parseIndices(response.value, response.receivedAt, excluded, marketFlow = 1)
+            }
         val ifb =
             when (val response = client.get(TsetmcEndpoints.allIndices(flow = 2))) {
-            is ProviderResult.Failure -> return response
-            is ProviderResult.Success -> parser.parseIndices(response.value, response.receivedAt, excluded, marketFlow = 2)
-        }
+                is ProviderResult.Failure -> return response
+                is ProviderResult.Success ->
+                    parser.parseIndices(response.value, response.receivedAt, excluded, marketFlow = 2)
+            }
         if (tse is ProviderResult.Failure) return tse
         if (ifb is ProviderResult.Failure) return ifb
         val rows = (tse as ProviderResult.Success).value + (ifb as ProviderResult.Success).value
@@ -60,7 +62,8 @@ class TsetmcIndustryIndexProvider(
     }
 
     override fun fetchHistory(instrumentCode: String): ProviderResult<List<MarketIndustryIndexPoint>> {
-        val code = runCatching { TsetmcInsCode(instrumentCode) }.getOrElse {
+        val code =
+            runCatching { TsetmcInsCode(instrumentCode) }.getOrElse {
             return ProviderResult.Failure(
                 ProviderFailure(
                     ProviderFailureKind.INVALID_PAYLOAD,
@@ -70,8 +73,7 @@ class TsetmcIndustryIndexProvider(
                 ),
             )
         }
-        return
-            when (val response = client.get(TsetmcEndpoints.indexHistory(code))) {
+        return when (val response = client.get(TsetmcEndpoints.indexHistory(code))) {
             is ProviderResult.Failure -> response
             is ProviderResult.Success -> parser.parseHistory(response.value, code.value, response.receivedAt)
         }

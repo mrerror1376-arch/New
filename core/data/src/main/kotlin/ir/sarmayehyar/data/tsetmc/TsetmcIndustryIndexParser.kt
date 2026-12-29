@@ -29,23 +29,24 @@ class TsetmcIndustryIndexParser(
             require(marketFlow in 1..2)
             val root =
                 json.parseToJsonElement(payload) as? JsonObject
-                ?: return invalid(receivedAt, "TSETMC index catalog root is not an object")
+                    ?: return invalid(receivedAt, "TSETMC index catalog root is not an object")
             val rows =
                 root["indexB1"] as? JsonArray
-                ?: return invalid(receivedAt, "TSETMC index catalog has no indexB1 array")
+                    ?: return invalid(receivedAt, "TSETMC index catalog has no indexB1 array")
             val seen = HashSet<String>()
             val result = ArrayList<MarketIndustryIndex>(rows.size)
             rows.forEach { element ->
                 val row = element as? JsonObject ?: return@forEach
                 val code =
                     row.text("insCode")?.let { runCatching { parseTsetmcInsCode(it).value }.getOrNull() }
-                    ?: return@forEach
+                        ?: return@forEach
                 if (code in excludedCodes || !seen.add(code)) return@forEach
                 val name =
                     row.text("lVal30")?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
                 val value =
                     row.decimal("xDrNivJIdx004")?.takeIf { it.signum() >= 0 } ?: return@forEach
-                result += MarketIndustryIndex(
+                result +=
+                    MarketIndustryIndex(
                     instrumentCode = code,
                     name = name,
                     marketFlow = marketFlow,
@@ -64,15 +65,19 @@ class TsetmcIndustryIndexParser(
             invalid(receivedAt, "Malformed TSETMC index catalog")
         }
 
-    fun parseIndexCodes(payload: String, receivedAt: Instant): ProviderResult<Set<String>> =
+    fun parseIndexCodes(
+        payload: String,
+        receivedAt: Instant,
+    ): ProviderResult<Set<String>> =
         try {
             val root =
                 json.parseToJsonElement(payload) as? JsonObject
-                ?: return invalid(receivedAt, "TSETMC selected-index root is not an object")
+                    ?: return invalid(receivedAt, "TSETMC selected-index root is not an object")
             val rows =
                 root["indexB1"] as? JsonArray
-                ?: return invalid(receivedAt, "TSETMC selected-index response has no indexB1 array")
-            val codes = rows.mapNotNull { element ->
+                    ?: return invalid(receivedAt, "TSETMC selected-index response has no indexB1 array")
+            val codes =
+                rows.mapNotNull { element ->
                 val row = element as? JsonObject ?: return@mapNotNull null
                 row.text("insCode")?.let { runCatching { parseTsetmcInsCode(it).value }.getOrNull() }
             }.toSet()
@@ -94,17 +99,17 @@ class TsetmcIndustryIndexParser(
             val normalizedCode = parseTsetmcInsCode(expectedCode).value
             val root =
                 json.parseToJsonElement(payload) as? JsonObject
-                ?: return invalid(receivedAt, "TSETMC index history root is not an object")
+                    ?: return invalid(receivedAt, "TSETMC index history root is not an object")
             val rows =
                 root["indexB2"] as? JsonArray
-                ?: return invalid(receivedAt, "TSETMC index history has no indexB2 array")
+                    ?: return invalid(receivedAt, "TSETMC index history has no indexB2 array")
             val points = ArrayList<MarketIndustryIndexPoint>(rows.size)
             val seenDates = HashSet<LocalDate>()
             rows.forEach { element ->
                 val row = element as? JsonObject ?: return@forEach
                 val code =
                     row.text("insCode")?.let { runCatching { parseTsetmcInsCode(it).value }.getOrNull() }
-                    ?: return@forEach
+                        ?: return@forEach
                 require(code == normalizedCode) { "Index history contains a different instrument code" }
                 val rawDate =
                     row.text("dEven")?.toIntOrNull() ?: return@forEach
@@ -130,7 +135,10 @@ class TsetmcIndustryIndexParser(
     private fun JsonObject.decimal(key: String): BigDecimal? =
         text(key)?.trim()?.takeIf { it.isNotEmpty() && it != "-" }?.toBigDecimalOrNull()
 
-    private fun invalid(at: Instant, message: String) =
+    private fun invalid(
+        at: Instant,
+        message: String,
+    ) =
         ProviderResult.Failure(
             ProviderFailure(
                 kind = ProviderFailureKind.INVALID_PAYLOAD,

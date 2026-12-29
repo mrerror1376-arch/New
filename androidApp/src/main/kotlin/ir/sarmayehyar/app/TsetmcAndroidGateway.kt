@@ -70,11 +70,13 @@ class TsetmcAndroidGateway(
     private val marketWatchProvider: MarketWatchProvider = TsetmcMarketWatchProvider(client)
     private val tradingStatusProvider = TsetmcTradingStatusProvider(client)
     private val industryIndexProvider = TsetmcIndustryIndexProvider(client)
+
     private data class CachedInstrumentDetails(
         val value: InstrumentDetails,
         val receivedAt: Instant,
         val expiresAt: Instant,
     )
+
     private val instrumentDetailsCache = ConcurrentHashMap<String, CachedInstrumentDetails>()
     private val closed = AtomicBoolean(false)
     private val requestSequence = AtomicLong(0L)
@@ -92,9 +94,11 @@ class TsetmcAndroidGateway(
         val key = instrumentId.value
         val cached = instrumentDetailsCache[key]
         if (cached != null && Instant.now().isBefore(cached.expiresAt)) {
-            callbackDispatcher(Runnable {
-                callback(ProviderResult.Success(cached.value, cached.receivedAt))
-            })
+            callbackDispatcher(
+                Runnable {
+                    callback(ProviderResult.Success(cached.value, cached.receivedAt))
+                },
+            )
             return
         }
         instrumentDetailsCache.remove(key)
@@ -149,9 +153,8 @@ class TsetmcAndroidGateway(
         callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit,
     ) = submit(callback) { marketWatchProvider.fetchMarketWatch(query) }
 
-    fun fetchIndustryIndices(
-        callback: (ProviderResult<List<MarketIndustryIndex>>) -> Unit,
-    ) = submit(callback, maxAttempts = 1) { industryIndexProvider.fetchAllIndustryIndices() }
+    fun fetchIndustryIndices(callback: (ProviderResult<List<MarketIndustryIndex>>) -> Unit) =
+        submit(callback, maxAttempts = 1) { industryIndexProvider.fetchAllIndustryIndices() }
 
     fun fetchIndustryIndexHistory(
         instrumentCode: String,

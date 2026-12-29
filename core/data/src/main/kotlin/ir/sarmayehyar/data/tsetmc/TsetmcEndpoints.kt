@@ -67,8 +67,7 @@ object TsetmcEndpoints {
         return BASE_URL + "Index/GetIndexB1LastAll/SelectedIndexes/$flow"
     }
 
-    fun indexHistory(insCode: TsetmcInsCode): String =
-        BASE_URL + "Index/GetIndexB2History/" + insCode.value
+    fun indexHistory(insCode: TsetmcInsCode): String = BASE_URL + "Index/GetIndexB2History/" + insCode.value
 
     const val TSE_MAIN_INDEX_CODE = "32097828799138957"
     const val IFB_MAIN_INDEX_CODE = "43685683301327984"

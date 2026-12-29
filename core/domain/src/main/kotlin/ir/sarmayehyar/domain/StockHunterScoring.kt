@@ -15,8 +15,8 @@ import kotlin.math.roundToInt
  * metrics: those are separate analytics and must never affect hunter ranking.
  */
 enum class HunterHorizon(val resistanceLookback: Int, val minimumHistory: Int) {
-    SHORT(10, 15),
-    SWING(20, 25),
+    SHORT(10, 61),
+    SWING(20, 61),
     POSITIONAL(60, 65),
 }
 
@@ -135,6 +135,7 @@ data class HunterInput(
 
 object StockHunterScoring {
     private const val EPSILON = 1e-9
+
     fun evaluate(input: HunterInput): StockHunterCandidate? {
         // Never score malformed numeric inputs. BigDecimal.toDouble() can
         // overflow to Infinity, while NaN can silently bypass ordinary comparisons.

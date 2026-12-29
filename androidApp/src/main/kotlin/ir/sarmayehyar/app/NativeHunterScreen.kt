@@ -205,9 +205,10 @@ fun NativeHunterScreen(
                     ).forEach { (value, label) ->
                         Button(
                             onClick = { selectedHorizon = value },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selectedHorizon == value) HunterAccent else Color(0xFF292929),
-                            ),
+                            colors =
+                                ButtonDefaults.buttonColors(
+                                    containerColor = if (selectedHorizon == value) HunterAccent else Color(0xFF292929),
+                                ),
                         ) { Text(label, color = if (selectedHorizon == value) Color(0xFF08110E) else Color.White) }
                     }
                 }
@@ -221,8 +222,8 @@ fun NativeHunterScreen(
                         Button(
                             onClick = { selectedRisk = value },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selectedRisk == value) HunterAccent else Color(0xFF292929),
-                            ),
+                                    containerColor = if (selectedRisk == value) HunterAccent else Color(0xFF292929),
+                                ),
                         ) { Text(label, color = if (selectedRisk == value) Color(0xFF08110E) else Color.White) }
                     }
                 }
@@ -236,14 +237,16 @@ fun NativeHunterScreen(
                         Button(
                             onClick = { selectedMode = value },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selectedMode == value) HunterAccent else Color(0xFF292929),
-                            ),
+                                    containerColor = if (selectedMode == value) HunterAccent else Color(0xFF292929),
+                                ),
                         ) { Text(label, color = if (selectedMode == value) Color(0xFF08110E) else Color.White) }
                     }
                 }
                 if (selectedMode == HunterMode.ALL) {
                     Text(
-                        "ترکیبی: تمام نمادهای واجد شرایط بورس اسکن می‌شوند؛ سپس نامزدها با ترکیب شرایط تکنیکال و جریان پول حقیقی رتبه‌بندی می‌شوند. محدودیت ثابت ۸ یا ۱۲ نماد برای اسکن روزانه وجود ندارد.",
+                        "ترکیبی: تمام نمادهای واجد شرایط بورس اسکن می‌شوند؛ " +
+                            "سپس نامزدها با ترکیب شرایط تکنیکال و جریان پول حقیقی رتبه‌بندی می‌شوند. " +
+                            "محدودیت ثابت ۸ یا ۱۲ نماد برای اسکن روزانه وجود ندارد.",
                         color = HunterMuted,
                         fontSize = 10.sp,
                         lineHeight = 17.sp,

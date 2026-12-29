@@ -123,9 +123,10 @@ fun NativeIndustryIndicesCard(gateway: TsetmcAndroidGateway) {
                                 Text(index.name, color = Color.White, fontSize = 10.sp)
                                 Text(
                                     index.changePercent?.let { formatIndustryPercent(it) } ?: "تغییر ناموجود",
-                                    color = index.changePercent?.let {
-                                        if (it.signum() >= 0) IndustryAccent else IndustryNegative
-                                    } ?: IndustryMuted,
+                                    color =
+                                        index.changePercent?.let {
+                                            if (it.signum() >= 0) IndustryAccent else IndustryNegative
+                                        } ?: IndustryMuted,
                                     fontSize = 10.sp,
                                 )
                             }

@@ -21,7 +21,8 @@ class TsetmcIndustryIndexParserTest {
             {"insCode":"22345678901234567","lVal30":"شاخص کل","xDrNivJIdx004":90000,"indexChange":-10,"xVarIdxJRfV":-0.01}
         ]}"""
 
-        val result = parser.parseIndices(
+        val result =
+            parser.parseIndices(
             payload,
             receivedAt,
             excludedCodes = setOf("22345678901234567"),

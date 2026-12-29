@@ -155,10 +155,12 @@ class CodalAndroidGateway(
             maxSearchPages = 100,
             parallelSheets = 3,
         )
+
     private data class CachedQuarterlyHistory(
         val value: CodalQuarterlyFinancialHistory,
         val expiresAt: Instant,
     )
+
     private val quarterlyLock = Any()
     private val quarterlyCache = ConcurrentHashMap<String, CachedQuarterlyHistory>()
     private val quarterlyInFlight =
@@ -224,9 +226,11 @@ class CodalAndroidGateway(
             }
         }
         cached?.let { entry ->
-            callbackDispatcher(Runnable {
-                callback(ProviderResult.Success(entry.value, entry.value.receivedAt))
-            })
+            callbackDispatcher(
+                Runnable {
+                    callback(ProviderResult.Success(entry.value, entry.value.receivedAt))
+                },
+            )
             return
         }
         if (!shouldStart) return
