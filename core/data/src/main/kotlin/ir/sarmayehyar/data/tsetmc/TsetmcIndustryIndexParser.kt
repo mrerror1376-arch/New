@@ -27,19 +27,24 @@ class TsetmcIndustryIndexParser(
     ): ProviderResult<List<MarketIndustryIndex>> =
         try {
             require(marketFlow in 1..2)
-            val root = json.parseToJsonElement(payload) as? JsonObject
+            val root =
+                json.parseToJsonElement(payload) as? JsonObject
                 ?: return invalid(receivedAt, "TSETMC index catalog root is not an object")
-            val rows = root["indexB1"] as? JsonArray
+            val rows =
+                root["indexB1"] as? JsonArray
                 ?: return invalid(receivedAt, "TSETMC index catalog has no indexB1 array")
             val seen = HashSet<String>()
             val result = ArrayList<MarketIndustryIndex>(rows.size)
             rows.forEach { element ->
                 val row = element as? JsonObject ?: return@forEach
-                val code = row.text("insCode")?.let { runCatching { parseTsetmcInsCode(it).value }.getOrNull() }
+                val code =
+                    row.text("insCode")?.let { runCatching { parseTsetmcInsCode(it).value }.getOrNull() }
                     ?: return@forEach
                 if (code in excludedCodes || !seen.add(code)) return@forEach
-                val name = row.text("lVal30")?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
-                val value = row.decimal("xDrNivJIdx004")?.takeIf { it.signum() >= 0 } ?: return@forEach
+                val name =
+                    row.text("lVal30")?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
+                val value =
+                    row.decimal("xDrNivJIdx004")?.takeIf { it.signum() >= 0 } ?: return@forEach
                 result += MarketIndustryIndex(
                     instrumentCode = code,
                     name = name,
@@ -61,9 +66,11 @@ class TsetmcIndustryIndexParser(
 
     fun parseIndexCodes(payload: String, receivedAt: Instant): ProviderResult<Set<String>> =
         try {
-            val root = json.parseToJsonElement(payload) as? JsonObject
+            val root =
+                json.parseToJsonElement(payload) as? JsonObject
                 ?: return invalid(receivedAt, "TSETMC selected-index root is not an object")
-            val rows = root["indexB1"] as? JsonArray
+            val rows =
+                root["indexB1"] as? JsonArray
                 ?: return invalid(receivedAt, "TSETMC selected-index response has no indexB1 array")
             val codes = rows.mapNotNull { element ->
                 val row = element as? JsonObject ?: return@mapNotNull null
@@ -85,20 +92,25 @@ class TsetmcIndustryIndexParser(
     ): ProviderResult<List<MarketIndustryIndexPoint>> =
         try {
             val normalizedCode = parseTsetmcInsCode(expectedCode).value
-            val root = json.parseToJsonElement(payload) as? JsonObject
+            val root =
+                json.parseToJsonElement(payload) as? JsonObject
                 ?: return invalid(receivedAt, "TSETMC index history root is not an object")
-            val rows = root["indexB2"] as? JsonArray
+            val rows =
+                root["indexB2"] as? JsonArray
                 ?: return invalid(receivedAt, "TSETMC index history has no indexB2 array")
             val points = ArrayList<MarketIndustryIndexPoint>(rows.size)
             val seenDates = HashSet<LocalDate>()
             rows.forEach { element ->
                 val row = element as? JsonObject ?: return@forEach
-                val code = row.text("insCode")?.let { runCatching { parseTsetmcInsCode(it).value }.getOrNull() }
+                val code =
+                    row.text("insCode")?.let { runCatching { parseTsetmcInsCode(it).value }.getOrNull() }
                     ?: return@forEach
                 require(code == normalizedCode) { "Index history contains a different instrument code" }
-                val rawDate = row.text("dEven")?.toIntOrNull() ?: return@forEach
+                val rawDate =
+                    row.text("dEven")?.toIntOrNull() ?: return@forEach
                 val date = LocalDate.parse(rawDate.toString(), DateTimeFormatter.BASIC_ISO_DATE)
-                val value = row.decimal("xNivInuClMresIbs")?.takeIf { it.signum() >= 0 } ?: return@forEach
+                val value =
+                    row.decimal("xNivInuClMresIbs")?.takeIf { it.signum() >= 0 } ?: return@forEach
                 if (seenDates.add(date)) points += MarketIndustryIndexPoint(normalizedCode, date, value)
             }
             if (rows.isNotEmpty() && points.isEmpty()) {

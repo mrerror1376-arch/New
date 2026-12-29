@@ -15,7 +15,8 @@ class TsetmcIndustryIndexParserTest {
 
     @Test
     fun parsesPublishedIndustryIndicesAndExcludesSelectedBenchmarks() {
-        val payload = """{"indexB1":[
+        val payload =
+            """{"indexB1":[
             {"insCode":"12345678901234567","lVal30":"27-فلزات اساسی","xDrNivJIdx004":12345.6,"indexChange":120.5,"xVarIdxJRfV":0.98},
             {"insCode":"22345678901234567","lVal30":"شاخص کل","xDrNivJIdx004":90000,"indexChange":-10,"xVarIdxJRfV":-0.01}
         ]}"""

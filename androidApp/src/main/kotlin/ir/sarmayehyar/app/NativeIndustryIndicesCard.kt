@@ -74,7 +74,11 @@ fun NativeIndustryIndicesCard(gateway: TsetmcAndroidGateway) {
             if (pendingHistory == 0) historyLoading = false
         }
         val benchmarkCode =
-            if (index.marketFlow == 2) TsetmcEndpoints.IFB_MAIN_INDEX_CODE else TsetmcEndpoints.TSE_MAIN_INDEX_CODE
+            if (index.marketFlow == 2) {
+                TsetmcEndpoints.IFB_MAIN_INDEX_CODE
+            } else {
+                TsetmcEndpoints.TSE_MAIN_INDEX_CODE
+            }
         gateway.fetchIndustryIndexHistory(benchmarkCode) { result ->
             when (result) {
                 is ProviderResult.Success -> benchmarkHistory = result.value
@@ -162,7 +166,11 @@ fun NativeIndustryIndicesCard(gateway: TsetmcAndroidGateway) {
 }
 
 @Composable
-private fun IndustryPeriod(label: String, value: Double?, modifier: Modifier = Modifier) {
+private fun IndustryPeriod(
+    label: String,
+    value: Double?,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = IndustryMuted, fontSize = 9.sp)
         Text(
@@ -183,7 +191,10 @@ private fun relativeReturn(
     return industryReturn - benchmarkReturn
 }
 
-private fun periodReturn(points: List<MarketIndustryIndexPoint>, sessions: Int): Double? {
+private fun periodReturn(
+    points: List<MarketIndustryIndexPoint>,
+    sessions: Int,
+): Double? {
     if (points.size <= sessions) return null
     val latest = points.last().value
     val base = points[points.lastIndex - sessions].value

@@ -29,11 +29,13 @@ class TsetmcIndustryIndexProvider(
             }
         }
 
-        val tse = when (val response = client.get(TsetmcEndpoints.allIndices(flow = 1))) {
+        val tse =
+            when (val response = client.get(TsetmcEndpoints.allIndices(flow = 1))) {
             is ProviderResult.Failure -> return response
             is ProviderResult.Success -> parser.parseIndices(response.value, response.receivedAt, excluded, marketFlow = 1)
         }
-        val ifb = when (val response = client.get(TsetmcEndpoints.allIndices(flow = 2))) {
+        val ifb =
+            when (val response = client.get(TsetmcEndpoints.allIndices(flow = 2))) {
             is ProviderResult.Failure -> return response
             is ProviderResult.Success -> parser.parseIndices(response.value, response.receivedAt, excluded, marketFlow = 2)
         }
@@ -68,7 +70,8 @@ class TsetmcIndustryIndexProvider(
                 ),
             )
         }
-        return when (val response = client.get(TsetmcEndpoints.indexHistory(code))) {
+        return
+            when (val response = client.get(TsetmcEndpoints.indexHistory(code))) {
             is ProviderResult.Failure -> response
             is ProviderResult.Success -> parser.parseHistory(response.value, code.value, response.receivedAt)
         }
