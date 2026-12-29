@@ -82,6 +82,10 @@ fun NativeAppShell(
                         ToolPanel("نقشه حرارتی بازار", onBack = { selectedTool = null }) {
                             TsetmcMarketWatchScreen(gateway, watchlistOnly = false)
                         }
+                    "industry" ->
+                        ToolPanel("صنایع و شاخص‌های صنعت", onBack = { selectedTool = null }) {
+                            NativeIndustryIndicesCard(gateway)
+                        }
                     "upper" ->
                         ToolPanel("آپر", onBack = { selectedTool = null }) {
                             NativeAperScreen(gateway)
@@ -116,6 +120,7 @@ private fun BourseHome(onOpenTool: (String) -> Unit) {
             ToolItem("suggest", "پیشنهادها", "ترکیب نتایج ابزارها", "✧"),
             ToolItem("watchlist", "دیده‌بان و هشدار", "قیمت نمادها و هشدارها", "☆"),
             ToolItem("marketmap", "نقشه بازار", "نمای حرارتی معاملات", "▦"),
+            ToolItem("industry", "صنایع", "شاخص‌ها و قدرت نسبی صنایع", "▤"),
             ToolItem("upper", "آپر", "اسکن نزدیک قله‌های قیمتی", "↗"),
             ToolItem("combined", "تحلیل ترکیبی نماد", "بنیاد + رادار سقف", "⌘"),
             ToolItem("analysis", "تحلیل نماد", "جست‌وجو، تابلو و داده‌ها", "⌇"),

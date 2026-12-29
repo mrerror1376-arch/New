@@ -286,7 +286,9 @@ object StockHunterScoring {
             when (input.mode) {
                 HunterMode.BELOW_PEAK_ZONE -> inZone
                 HunterMode.ABOVE_PEAK -> abovePeak
-                HunterMode.ALL -> nearResistance || inZone || reversal(last, close, high, rsi)
+                // Combined scan must not discard a valid instrument based on a fixed
+                // percentage distance from its peak or resistance.
+                HunterMode.ALL -> true
             }
         if (!selected) return null
 

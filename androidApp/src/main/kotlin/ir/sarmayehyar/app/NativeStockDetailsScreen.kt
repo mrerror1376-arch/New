@@ -93,18 +93,33 @@ fun NativeStockDetailsScreen(
         }
     }
 
-    val history = candles.orEmpty()
-    val closes = history.map { it.close.toDouble() }.filter { it.isFinite() && it > 0.0 }
+    val history = candles.orEmpty().filter { it.volume > 0 }.sortedBy { it.closeTime }
+    val rawCloses = history.map { it.close.toDouble() }
+    val adjustedCloses = MutableList(rawCloses.size) { 0.0 }
+    val adjustedHighs = MutableList(rawCloses.size) { 0.0 }
+    var adjustmentFactor = 1.0
+    for (index in history.indices.reversed()) {
+        adjustedCloses[index] = rawCloses[index] * adjustmentFactor
+        adjustedHighs[index] = history[index].high.toDouble() * adjustmentFactor
+        if (index > 0) {
+            val previousClose = history[index].previousClose?.toDouble()
+            val priorRawClose = rawCloses[index - 1]
+            if (previousClose != null && previousClose.isFinite() && previousClose > 0.0 && priorRawClose > 0.0) {
+                adjustmentFactor *= previousClose / priorRawClose
+            }
+        }
+    }
+    val closes = adjustedCloses.filter { it.isFinite() && it > 0.0 }
     val volumes = history.map { it.volume.toDouble() }
     val latest = history.lastOrNull()
-    val price = latest?.lastTradePrice ?: latest?.close
-    val peak50 = history.takeLast(51).dropLast(1).maxOfOrNull { it.high }
-    val peakYear = history.takeLast(240).maxOfOrNull { it.high }
+    val price = candidate.lastPrice.takeIf { it.isFinite() && it > 0.0 }
+    val peak50 = adjustedHighs.takeLast(51).dropLast(1).maxOrNull()
+    val peakYear = adjustedHighs.takeLast(240).maxOrNull()
 
     fun returnAt(period: Int): Double? {
-        if (closes.size <= period) return null
+        if (closes.size <= period || price == null) return null
         val base = closes[closes.lastIndex - period]
-        return if (base > 0.0) (closes.last() / base - 1.0) * 100.0 else null
+        return if (base > 0.0) (price / base - 1.0) * 100.0 else null
     }
     val dailyReturns = closes.takeLast(61).zipWithNext { a, b -> b / a - 1.0 }
     val mean = dailyReturns.average().takeIf { dailyReturns.isNotEmpty() } ?: 0.0
@@ -119,7 +134,8 @@ fun NativeStockDetailsScreen(
     val averageVolume20 = volumes.dropLast(1).takeLast(20).takeIf { it.size == 20 }?.average()
     val volumeRatio = if (averageVolume20 != null && averageVolume20 > 0 && volumes.isNotEmpty()) volumes.last() / averageVolume20 else null
     val recentFlow = clientHistory?.lastOrNull()
-    val monthFlow = clientHistory?.takeLast(30)?.fold(BigDecimal.ZERO) { acc, item -> acc + item.naturalNetValue }
+    val monthFlow = clientHistory?.takeLast(20)?.fold(BigDecimal.ZERO) { acc, item -> acc + item.naturalNetValue }
+    val monthLegalFlow = clientHistory?.takeLast(20)?.fold(BigDecimal.ZERO) { acc, item -> acc + item.legalNetValue }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
@@ -132,10 +148,10 @@ fun NativeStockDetailsScreen(
         Text(instrument?.fullName ?: "مشخصات کامل نماد از TSETMC", color = StockDetailMuted, fontSize = 11.sp)
         if (loading) CircularProgressIndicator(color = StockDetailAccent)
         StockDetailCard("قیمت و مشخصات") {
-            Detail("قیمت آخرین معامله", price?.let { stockNumber(it) } ?: "ناموجود")
+            Detail("قیمت آخرین معامله", price?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "ناموجود")
             Detail("قیمت پایانی", latest?.close?.let(::stockNumber) ?: "ناموجود")
-            Detail("قله ۵۰ جلسه قبل", peak50?.let(::stockNumber) ?: "داده ناکافی")
-            Detail("بیشترین قیمت یک‌سال", peakYear?.let(::stockNumber) ?: "داده ناکافی")
+            Detail("قله ۵۰ جلسه قبل", peak50?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
+            Detail("بیشترین قیمت یک‌سال", peakYear?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
             Detail("تعداد سهام", instrument?.totalShares?.let(::stockNumber) ?: "ناموجود")
             Detail("حجم مبنا", instrument?.baseVolume?.toString() ?: "ناموجود")
             Detail("گروه صنعت", instrument?.sectorName ?: "ناموجود")
@@ -152,6 +168,17 @@ fun NativeStockDetailsScreen(
                 },
             )
             Detail("شناسه ISIN", instrument?.isin ?: "ناموجود")
+        }
+        StockDetailCard("امتیاز شکار · تفکیک ۸ مؤلفه") {
+            Detail("امتیاز کل", "${candidate.score} از ۱۰۰")
+            Detail("جریان پول حقیقی · ۲۵٪", stockScore(candidate.breakdown.flow, 25))
+            Detail("قدرت حجم · ۱۲٪", stockScore(candidate.breakdown.volume, 12))
+            Detail("قدرت نسبی · ۱۲٪", stockScore(candidate.breakdown.relativeStrength, 12))
+            Detail("کیفیت شکست · ۱۲٪", stockScore(candidate.breakdown.breakout, 12))
+            Detail("مومنتوم RSI و MACD · ۱۲٪", stockScore(candidate.breakdown.rsiMacd, 12))
+            Detail("ایچیموکو · ۱۰٪", stockScore(candidate.breakdown.ichimoku, 10))
+            Detail("ارزش معاملات · ۱۰٪", stockScore(candidate.breakdown.turnover, 10))
+            Detail("بنیادی خنثی · ۷٪", stockScore(candidate.breakdown.fundamentalNeutral, 7))
         }
         StockDetailCard("بازده و ریسک قیمت") {
             Detail("بازده ۱ هفته", returnAt(5)?.let { stockPercent(it) } ?: "داده ناکافی")
@@ -179,16 +206,24 @@ fun NativeStockDetailsScreen(
             Detail("حجم آخرین جلسه", latest?.volume?.toString() ?: "ناموجود")
             Detail("میانگین ۲۰ جلسه قبل", averageVolume20?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
             Detail("حجم امروز نسبت به میانگین", volumeRatio?.let { "${"%.2f".format(java.util.Locale.US, it)} برابر" } ?: "داده ناکافی")
+            Detail("قدرت حجم در امتیاز شکار", stockScore(candidate.breakdown.volume, 12))
         }
         StockDetailCard("جریان پول حقیقی و حقوقی · منبع TSETMC") {
             if (recentFlow == null) {
                 Text("تاریخچه جریان حقیقی و حقوقی در دسترس نیست.", color = StockDetailMuted, fontSize = 11.sp)
             } else {
                 Detail("تاریخ آخرین داده", recentFlow.tradingDate.toString())
+                Detail("حجم خرید حقیقی", stockNumber(recentFlow.naturalBuyVolume))
+                Detail("حجم فروش حقیقی", stockNumber(recentFlow.naturalSellVolume))
+                Detail("تعداد خریدار / فروشنده حقیقی", "${recentFlow.naturalBuyCount} / ${recentFlow.naturalSellCount}")
                 Detail("خالص خرید حقیقی", stockMoney(recentFlow.naturalNetValue))
-                Detail("خالص خرید حقوقی", stockMoney(recentFlow.legalNetValue))
                 Detail("قدرت خریدار حقیقی", recentFlow.naturalBuyerPower?.let(::stockNumber) ?: "نامشخص")
-                Detail("جریان پول حقیقی ۳۰ جلسه اخیر", monthFlow?.let(::stockMoney) ?: "ناموجود")
+                Detail("حجم خرید حقوقی", stockNumber(recentFlow.legalBuyVolume))
+                Detail("حجم فروش حقوقی", stockNumber(recentFlow.legalSellVolume))
+                Detail("تعداد خریدار / فروشنده حقوقی", "${recentFlow.legalBuyCount} / ${recentFlow.legalSellCount}")
+                Detail("خالص خرید حقوقی", stockMoney(recentFlow.legalNetValue))
+                Detail("جریان حقیقی ۲۰ جلسه اخیر", monthFlow?.let(::stockMoney) ?: "ناموجود")
+                Detail("جریان حقوقی ۲۰ جلسه اخیر", monthLegalFlow?.let(::stockMoney) ?: "ناموجود")
             }
         }
         StockDetailCard("بنیادی · کدال") {
@@ -207,105 +242,21 @@ fun NativeStockDetailsScreen(
                 quarterly!!.searchError?.let { Text("خطای تکمیل جست‌وجو: $it", color = Color(0xFFF04452), fontSize = 10.sp) }
             }
         }
-        StockDetailCard("پرونده تحلیلی شکار · سناریوها و شروط") {
-            val current = candidate.lastPrice.takeIf { it.isFinite() && it > 0.0 }
-            val stop = candidate.suggestedStopPrice.takeIf { it.isFinite() && it > 0.0 }
-
-            val resistanceTarget = candidate.resistance.takeIf { it.isFinite() && it > (current ?: 0.0) }
-            val yearlyTarget = peakYear?.toDouble()?.takeIf { it.isFinite() && it > (current ?: 0.0) }
-            val bullishTarget = yearlyTarget ?: resistanceTarget
-            val neutralTarget = resistanceTarget
-
-            fun scenarioReturn(target: Double?): String =
-                if (current != null && target != null) {
-                    stockPercent((target / current - 1.0) * 100.0)
-                } else {
-                    "سطح معتبر کافی نیست"
-                }
-
-            fun riskReward(target: Double?): String {
-                if (current == null || stop == null || target == null || current <= stop) {
-                    return "قابل محاسبه نیست"
-                }
-                val risk = current - stop
-                if (risk <= 0.0) return "قابل محاسبه نیست"
-                return String.format(java.util.Locale.US, "%.2f", (target - current) / risk)
-            }
-            Text(
-                "این سناریوها نقشهٔ شرطی بر پایهٔ سطوح قیمت‌اند، نه پیش‌بینی قطعی یا احتمال موفقیت.",
-                color = StockDetailMuted,
-                fontSize = 10.sp,
-            )
-            Detail(
-                "سناریوی صعودی · هدف تکنیکال",
-                bullishTarget?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی",
-            )
-            Detail("بازده تا هدف صعودی", scenarioReturn(bullishTarget))
-            Detail("نسبت بازده به ریسک صعودی", riskReward(bullishTarget))
-            Detail(
-                "سناریوی خنثی · مقاومت نزدیک",
-                neutralTarget?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "مقاومت بالاتر معتبری موجود نیست",
-            )
-            Detail("بازده تا مقاومت", scenarioReturn(neutralTarget))
-            Detail(
-                "سناریوی نزولی · سطح کنترل ریسک",
-                stop?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "حد ریسک موجود نیست",
-            )
-            Detail(
-                "فاصله تا سطح کنترل ریسک",
-                if (current != null && stop != null) {
-                    stockPercent((stop / current - 1.0) * 100.0)
-                } else {
-                    "داده ناکافی"
-                },
-            )
-            Detail(
-                "شرط تأیید صعود",
-                if (candidate.breakoutConfirmed && candidate.compressedBelowResistance) {
-                    "شکست مقاومت همراه با تثبیت و حجم"
-                } else {
-                    "عبور معتبر از مقاومت و تثبیت لازم است"
-                },
-            )
-            Detail(
-                "شرط ابطال سناریوی صعود",
-                stop?.let { "شکست سطح کنترل ریسک ${stockNumber(BigDecimal.valueOf(it))}" } ?: "پس از دریافت دادهٔ معتبر تعیین می‌شود",
-            )
-            Detail(
-                "افق بررسی",
-                if (history.size >= 120) "میان‌مدت · بازبینی با هر دادهٔ جدید" else "نامشخص · تاریخچه کافی نیست",
-            )
-            Detail(
-                "عامل بنیادی کدال",
-                quarterly?.let {
-                    when (it.analysis.canSlimQuarterlyEpsGrowthPass) {
-                        true -> "رشد EPS فصلی بالاتر از ۲۵٪"
-                        false -> "رشد EPS فصلی پایین‌تر از ۲۵٪"
-                        null -> "رشد EPS قابل ارزیابی نیست"
-                    }
-                } ?: "اطلاعات بنیادی هنوز دریافت نشده",
-            )
-            Text(
-                "سطوح و شروط با به‌روزرسانی قیمت، تاریخچه و گزارش‌های کدال باید دوباره ارزیابی شوند؛ " +
-                    "این خروجی توصیهٔ قطعی خرید یا فروش نیست.",
-                color = StockDetailMuted,
-                fontSize = 9.sp,
-            )
-        }
-        StockDetailCard("داده‌های تکمیلی") {
-            Text(
-                "سهامداران عمده و ترکیب صندوق‌ها در این مرحله هنوز از منبع زنده به صفحه متصل نشده‌اند؛ عدد ساختگی نمایش داده نمی‌شود.",
-                color = StockDetailMuted,
-                fontSize = 10.sp,
-            )
+        StockDetailCard("سطوح و وضعیت تکنیکال") {
+            Detail("مقاومت محاسبه‌شده", stockNumber(BigDecimal.valueOf(candidate.resistance)))
+            Detail("حد ضرر پیشنهادی", stockNumber(BigDecimal.valueOf(candidate.suggestedStopPrice)))
+            Detail("فاصله تا قله ۵۰ جلسه", stockPercent(candidate.gapToPeakPercent))
+            Detail("شکست مقاومت", if (candidate.breakoutConfirmed) "تأیید شده" else "تأیید نشده")
+            Detail("فشردگی زیر مقاومت", if (candidate.compressedBelowResistance) "وجود دارد" else "وجود ندارد")
+            Detail("وضعیت سیگنال", if (candidate.validSignal) "تأیید شرایط شکست" else "نامزد؛ تأیید نشده")
         }
         errors.forEach { (section, message) ->
-            Text("خطای دریافت $section: $message", color = Color(0xFFF04452), fontSize = 9.sp)
+            Text("خطای دریافت $section: $message", color = Color(0xFFF04452), fontSize = 12.sp)
         }
         Text(
             "منبع داده: TSETMC و Codal · آخرین داده‌ها ممکن است با تأخیر بازار منتشر شوند.",
             color = StockDetailMuted,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
         )
     }
 }
@@ -317,7 +268,7 @@ private fun StockDetailCard(
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = StockDetailPanel), shape = RoundedCornerShape(13.dp)) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(title, color = Color.White, fontSize = 13.sp)
+            Text(title, color = Color.White, fontSize = 16.sp)
             content()
         }
     }
@@ -329,8 +280,8 @@ private fun Detail(
     value: String,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = StockDetailMuted, fontSize = 10.sp)
-        Text(value, color = Color.White, fontSize = 10.sp)
+        Text(label, modifier = Modifier.weight(1f), color = StockDetailMuted, fontSize = 13.sp)
+        Text(value, color = Color.White, fontSize = 13.sp)
     }
 }
 
@@ -358,14 +309,27 @@ private fun stockRsi(
     if (values.size <= period) return null
     var gains = 0.0
     var losses = 0.0
-    for (index in values.size - period until values.size) {
+    for (index in 1..period) {
         val change = values[index] - values[index - 1]
-        if (change > 0) gains += change else losses -= change
+        gains += change.coerceAtLeast(0.0)
+        losses += (-change).coerceAtLeast(0.0)
     }
-    if (losses == 0.0) return if (gains > 0.0) 100.0 else null
-    val rs = gains / period / (losses / period)
-    return 100.0 - 100.0 / (1.0 + rs)
+    gains /= period
+    losses /= period
+    for (index in period + 1 until values.size) {
+        val change = values[index] - values[index - 1]
+        gains = (gains * (period - 1) + change.coerceAtLeast(0.0)) / period
+        losses = (losses * (period - 1) + (-change).coerceAtLeast(0.0)) / period
+    }
+    if (gains + losses <= 1e-9) return 50.0
+    return 100.0 * gains / (gains + losses)
 }
+
+private fun stockScore(
+    value: Double,
+    weight: Int,
+): String =
+    "${(value * weight / 100.0).toInt()} از $weight"
 
 private fun stockNumber(value: BigDecimal): String = java.text.DecimalFormat("#,##0.##").format(value)
 

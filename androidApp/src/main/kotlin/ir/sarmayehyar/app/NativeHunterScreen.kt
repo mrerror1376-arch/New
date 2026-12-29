@@ -61,7 +61,6 @@ fun NativeHunterScreen(
     var state by remember { mutableStateOf(HunterScanUiState()) }
     var selectedHorizon by remember { mutableStateOf(HunterHorizon.SWING) }
     var selectedRisk by remember { mutableStateOf(HunterRisk.MEDIUM) }
-    var selectedMode by remember { mutableStateOf(HunterMode.ALL) }
     var industryIndices by remember { mutableStateOf<List<MarketIndustryIndex>>(emptyList()) }
     var selectedIndustryName by remember { mutableStateOf<String?>(null) }
     var industryMenuExpanded by remember { mutableStateOf(false) }
@@ -253,28 +252,12 @@ fun NativeHunterScreen(
                             ),
                         onSelected = { selectedRisk = it },
                     )
-                    HunterDropdownSelector(
-                        title = "سبک شکار",
-                        selectedLabel =
-                            listOf(
-                                HunterMode.ALL to "ترکیبی · کل بورس",
-                                HunterMode.BELOW_PEAK_ZONE to "زیر قله",
-                                HunterMode.ABOVE_PEAK to "بالای قله",
-                            ).first { it.first == selectedMode }.second,
-                        options =
-                            listOf(
-                                HunterMode.ALL to "ترکیبی · کل بورس",
-                                HunterMode.BELOW_PEAK_ZONE to "زیر قله",
-                                HunterMode.ABOVE_PEAK to "بالای قله",
-                            ),
-                        onSelected = { selectedMode = it },
-                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
                             onClick = {
                                 controller.horizon = selectedHorizon
                                 controller.risk = selectedRisk
-                                controller.mode = selectedMode
+                                controller.mode = HunterMode.ALL
                                 controller.selectedIndustryName = selectedIndustryName
                                 controller.scan()
                             },
@@ -337,8 +320,6 @@ fun NativeHunterScreen(
                 }
             }
         }
-
-        item { NativeIndustryIndicesCard(gateway) }
 
         if (state.candidates.isNotEmpty()) {
             item {
@@ -508,7 +489,7 @@ private fun HunterCandidateRow(
                         fontSize = 13.sp,
                     )
                     Text(indicators, color = HunterMuted, fontSize = 13.sp)
-                    summary?.receivedAt?.let { Text("دریافت: ${formatTimestamp(it)}", color = HunterMuted, fontSize = 8.sp) }
+                    summary?.receivedAt?.let { Text("دریافت: ${formatTimestamp(it)}", color = HunterMuted, fontSize = 12.sp) }
                 }
             }
             Button(
