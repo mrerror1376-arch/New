@@ -35,7 +35,10 @@ object SuggestionScoring {
         val ma20 = closes.takeLast(20).average()
         val ma50 = closes.takeLast(50).average()
 
-        fun mid(size: Int, end: Int): Double {
+        fun mid(
+            size: Int,
+            end: Int,
+        ): Double {
             val range = end - size until end
             val high = range.maxOf { highs[it] }
             val low = range.minOf { lows[it] }
@@ -49,7 +52,8 @@ object SuggestionScoring {
 
         val inflow = flow?.takeIf { it.individualBuyVolume > 0L && it.individualSellVolume > 0L }
         val money = inflow?.let { it.individualBuyVolume > it.individualSellVolume }
-        val power = inflow?.takeIf { it.individualBuyCount > 0 && it.individualSellCount > 0 }?.let {
+        val power =
+            inflow?.takeIf { it.individualBuyCount > 0 && it.individualSellCount > 0 }?.let {
             it.individualBuyVolume.toDouble() / it.individualBuyCount >
                 it.individualSellVolume.toDouble() / it.individualSellCount
         }
@@ -65,7 +69,8 @@ object SuggestionScoring {
             checks.count { it != null },
         )
 
-        val parts = listOf(
+        val parts =
+            listOf(
             part(
                 "روند سوددهی",
                 15,

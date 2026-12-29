@@ -39,7 +39,8 @@ object PeakRadar {
         val end = history.lastIndex
 
         // A window is reported only when the history fully covers it.
-        val levels = WINDOWS.filter { end >= it }.map { window ->
+        val levels =
+            WINDOWS.filter { end >= it }.map { window ->
             val peak = (end - window until end).maxOf { highs[it] }
             PeakLevel(window, peak, (price / peak - 1.0) * 100.0)
         }
@@ -65,5 +66,6 @@ fun priceAlertReached(
 }
 
 /** Normalizes Arabic/Persian letter variants so typed symbols match TSETMC symbols. */
-fun normalizeSymbol(value: String): String =
-    value.replace('ي', 'ی').replace('ك', 'ک').replace("\u200c", "").trim()
+fun normalizeSymbol(value: String): String {
+    return value.replace('ي', 'ی').replace('ك', 'ک').replace("\u200c", "").trim()
+}
