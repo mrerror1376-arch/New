@@ -222,6 +222,7 @@ fun NativeStockDetailsScreen(
                 } else {
                     "سطح معتبر کافی نیست"
                 }
+
             fun riskReward(target: Double?): String {
                 if (current == null || stop == null || target == null || current <= stop) {
                     return "قابل محاسبه نیست"
@@ -285,7 +286,8 @@ fun NativeStockDetailsScreen(
                 } ?: "اطلاعات بنیادی هنوز دریافت نشده",
             )
             Text(
-                "سطوح و شروط با به‌روزرسانی قیمت، تاریخچه و گزارش‌های کدال باید دوباره ارزیابی شوند؛ این خروجی توصیهٔ قطعی خرید یا فروش نیست.",
+                "سطوح و شروط با به‌روزرسانی قیمت، تاریخچه و گزارش‌های کدال باید دوباره ارزیابی شوند؛ " +
+                    "این خروجی توصیهٔ قطعی خرید یا فروش نیست.",
                 color = StockDetailMuted,
                 fontSize = 9.sp,
             )
