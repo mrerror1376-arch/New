@@ -13,7 +13,7 @@ object SuggestionScoring {
         candles: List<MarketCandle>,
         flow: HunterFlow?,
         epsGrowth: Double?,
-        netProfitGrowth: Double?
+        netProfitGrowth: Double?,
     ): Suggestion? {
         val history = candles.filter { it.volume > 0L }.sortedBy { it.closeTime }
         if (history.size < 121) return null
@@ -35,7 +35,10 @@ object SuggestionScoring {
         val ma20 = closes.takeLast(20).average()
         val ma50 = closes.takeLast(50).average()
         fun mid(size: Int, end: Int) =
-            ((end - size until end).maxOf { highs[it] } + (end - size until end).minOf { lows[it] }) / 2
+            (
+                (end - size until end).maxOf { highs[it] } +
+                    (end - size until end).minOf { lows[it] }
+                ) / 2
         val cloudEnd = history.size - 26
         val cloud = maxOf((mid(9, cloudEnd) + mid(26, cloudEnd)) / 2, mid(52, cloudEnd))
         val rsi = TechnicalIndicators.rsi(closes.toList())
@@ -48,20 +51,28 @@ object SuggestionScoring {
                 it.individualSellVolume.toDouble() / it.individualSellCount
         }
 
-        fun part(title: String, weight: Int, vararg checks: Boolean?) = SuggestionPart(
-            title, weight, checks.count { it == true }, checks.count { it != null }
+        fun part(
+            title: String,
+            weight: Int,
+            vararg checks: Boolean?,
+        ) = SuggestionPart(
+            title,
+            weight,
+            checks.count { it == true },
+            checks.count { it != null },
         )
         val parts = listOf(
             part("روند سوددهی", 15, netProfitGrowth?.let { it > 0 }, netProfitGrowth?.let { it >= 10 }),
             part("روند قیمت", 20, last > ma20, ma20 > ma50, last > cloud, rsi?.let { it in 40.0..70.0 }),
             part(
-                "CAN SLIM", 20,
+                "CAN SLIM",
+                20,
                 epsGrowth?.let { it >= 25 },
                 last >= 0.9 * highs.takeLast(250).max(),
                 volumes.takeLast(5).average() >= 1.4 * volumes.takeLast(50).average(),
-                inflow?.let { it.individualSellVolume > it.individualBuyVolume }
+                inflow?.let { it.individualSellVolume > it.individualBuyVolume },
             ),
-            part("پول حقیقی", 15, money, power)
+            part("پول حقیقی", 15, money, power),
         )
         val available = parts.filter { it.known > 0 }
         val weight = available.sumOf { it.weight }

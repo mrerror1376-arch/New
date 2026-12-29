@@ -6,7 +6,7 @@ data class PeakRadarReport(
     val price: Double,
     val levels: List<PeakLevel>,
     val support20: Double,
-    val volumeRatio: Double?
+    val volumeRatio: Double?,
 )
 
 /** Bourse-tab peak radar: resistance levels taken from sessions before the latest one. */
@@ -48,14 +48,18 @@ object PeakRadar {
             price = price,
             levels = levels,
             support20 = (history.size - 20..end).minOf { lows[it] },
-            volumeRatio = if (averageVolume > 0.0) latest.volume / averageVolume else null
+            volumeRatio = if (averageVolume > 0.0) latest.volume / averageVolume else null,
         )
     }
 }
 
 enum class AlertDirection { ABOVE, BELOW }
 
-fun priceAlertReached(price: Double, target: Double, direction: AlertDirection): Boolean =
+fun priceAlertReached(
+    price: Double,
+    target: Double,
+    direction: AlertDirection,
+): Boolean =
     price > 0.0 && target > 0.0 &&
         if (direction == AlertDirection.ABOVE) price >= target else price <= target
 
