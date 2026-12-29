@@ -183,16 +183,8 @@ fun NativeHunterScreen(
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     Text("شکار سهم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "سه مرحلهٔ شکار: ۱) غربال تکنیکال کل بازار، ۲) جریان پول حقیقی فقط برای نامزدها، " +
-                            "۳) تحلیل بنیادی هشت فصل Codal برای تمام نامزدهای مرحلهٔ دوم؛ بدون سقف ثابت ۳۵ نماد. " +
-                            "حداقل سابقهٔ کامل: کوتاه‌مدت ۱۵، میان‌مدت ۳۰ و بلندمدت ۶۱ کندل.",
-                        color = HunterMuted,
-                        fontSize = 11.sp,
-                        lineHeight = 19.sp,
-                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("فیلتر صنعت", color = HunterMuted, fontSize = 10.sp)
+                        Text("فیلتر صنعت", color = HunterMuted, fontSize = 12.sp)
                         Spacer(Modifier.padding(horizontal = 3.dp))
                         Box {
                             Button(
@@ -226,67 +218,51 @@ fun NativeHunterScreen(
                         Text(
                             if (industryIndices.isEmpty()) "فهرست صنعت در دسترس نیست" else "${industryIndices.size} شاخص",
                             color = HunterMuted,
-                            fontSize = 9.sp,
+                            fontSize = 13.sp,
                         )
                     }
-                    Text("افق شکار", color = HunterMuted, fontSize = 10.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(
+                    HunterDropdownSelector(
+                        title = "افق شکار",
+                        selectedLabel = listOf(
                             HunterHorizon.SHORT to "کوتاه‌مدت",
                             HunterHorizon.SWING to "میان‌مدت",
                             HunterHorizon.POSITIONAL to "بلندمدت",
-                        ).forEach { (value, label) ->
-                            Button(
-                                onClick = { selectedHorizon = value },
-                                colors =
-                                    ButtonDefaults.buttonColors(
-                                        containerColor = if (selectedHorizon == value) HunterAccent else Color(0xFF292929),
-                                    ),
-                            ) { Text(label, color = if (selectedHorizon == value) Color(0xFF08110E) else Color.White) }
-                        }
-                    }
-                    Text("ریسک", color = HunterMuted, fontSize = 10.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(
+                        ).first { it.first == selectedHorizon }.second,
+                        options = listOf(
+                            HunterHorizon.SHORT to "کوتاه‌مدت",
+                            HunterHorizon.SWING to "میان‌مدت",
+                            HunterHorizon.POSITIONAL to "بلندمدت",
+                        ),
+                        onSelected = { selectedHorizon = it },
+                    )
+                    HunterDropdownSelector(
+                        title = "ریسک",
+                        selectedLabel = listOf(
                             HunterRisk.LOW to "کم",
                             HunterRisk.MEDIUM to "متوسط",
                             HunterRisk.HIGH to "زیاد",
-                        ).forEach { (value, label) ->
-                            Button(
-                                onClick = { selectedRisk = value },
-                                colors =
-                                    ButtonDefaults.buttonColors(
-                                        containerColor = if (selectedRisk == value) HunterAccent else Color(0xFF292929),
-                                    ),
-                            ) { Text(label, color = if (selectedRisk == value) Color(0xFF08110E) else Color.White) }
-                        }
-                    }
-                    Text("سبک شکار", color = HunterMuted, fontSize = 10.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(
+                        ).first { it.first == selectedRisk }.second,
+                        options = listOf(
+                            HunterRisk.LOW to "کم",
+                            HunterRisk.MEDIUM to "متوسط",
+                            HunterRisk.HIGH to "زیاد",
+                        ),
+                        onSelected = { selectedRisk = it },
+                    )
+                    HunterDropdownSelector(
+                        title = "سبک شکار",
+                        selectedLabel = listOf(
                             HunterMode.ALL to "ترکیبی · کل بورس",
                             HunterMode.BELOW_PEAK_ZONE to "زیر قله",
                             HunterMode.ABOVE_PEAK to "بالای قله",
-                        ).forEach { (value, label) ->
-                            Button(
-                                onClick = { selectedMode = value },
-                                colors =
-                                    ButtonDefaults.buttonColors(
-                                        containerColor = if (selectedMode == value) HunterAccent else Color(0xFF292929),
-                                    ),
-                            ) { Text(label, color = if (selectedMode == value) Color(0xFF08110E) else Color.White) }
-                        }
-                    }
-                    if (selectedMode == HunterMode.ALL) {
-                        Text(
-                            "ترکیبی: تمام نمادهای واجد شرایط بورس اسکن می‌شوند؛ " +
-                                "سپس نامزدها با ترکیب شرایط تکنیکال و جریان پول حقیقی رتبه‌بندی می‌شوند. " +
-                                "محدودیت ثابت ۸ یا ۱۲ نماد برای اسکن روزانه وجود ندارد.",
-                            color = HunterMuted,
-                            fontSize = 10.sp,
-                            lineHeight = 17.sp,
-                        )
-                    }
+                        ).first { it.first == selectedMode }.second,
+                        options = listOf(
+                            HunterMode.ALL to "ترکیبی · کل بورس",
+                            HunterMode.BELOW_PEAK_ZONE to "زیر قله",
+                            HunterMode.ABOVE_PEAK to "بالای قله",
+                        ),
+                        onSelected = { selectedMode = it },
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
                             onClick = {
@@ -315,16 +291,16 @@ fun NativeHunterScreen(
                         Text(
                             if (state.loading) "در حال ارزیابی: $progress" else "ارزیابی: ${state.evaluatedCount} · رد: ${state.skippedCount}",
                             color = HunterMuted,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                     }
-                    state.error?.let { Text(it, color = HunterNegative, fontSize = 11.sp) }
+                    state.error?.let { Text(it, color = HunterNegative, fontSize = 13.sp) }
                     if (!state.loading) {
                         Text(
                             "مرحله ۱ تکنیکال: ${state.technicalCandidateCount} · " +
                                 "مرحله ۲ جریان پول: ${state.flowEvaluatedCount}",
                             color = HunterMuted,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                     }
                     if (!state.loading && fundamentalTargets.isNotEmpty()) {
@@ -335,18 +311,18 @@ fun NativeHunterScreen(
                         Text(
                             "مرحله ۳ · بنیادی Codal: $finished از ${fundamentalTargets.size} نماد",
                             color = if (finished == fundamentalTargets.size) HunterPositive else HunterMuted,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                     }
                     if (state.closedMarket) {
                         Text(
                             "امروز هنوز معامله‌ای نیست؛ نتایج بر اساس آخرین روز معاملاتی است.",
                             color = HunterMuted,
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                         )
                     }
                     state.receivedAt?.let {
-                        Text("زمان دریافت پیش‌اسکن: ${formatTimestamp(it)}", color = HunterMuted, fontSize = 10.sp)
+                        Text("زمان دریافت پیش‌اسکن: ${formatTimestamp(it)}", color = HunterMuted, fontSize = 12.sp)
                     }
                 }
             }
@@ -360,9 +336,9 @@ fun NativeHunterScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("نماد و امتیاز", color = HunterMuted, fontSize = 10.sp)
-                    Text("فاصله تا قله", color = HunterMuted, fontSize = 10.sp)
-                    Text("RSI", color = HunterMuted, fontSize = 10.sp)
+                    Text("نماد و امتیاز", color = HunterMuted, fontSize = 12.sp)
+                    Text("فاصله تا قله", color = HunterMuted, fontSize = 12.sp)
+                    Text("RSI", color = HunterMuted, fontSize = 12.sp)
                 }
             }
             items(state.candidates, key = { it.instrumentId.value }) { candidate ->
@@ -385,9 +361,41 @@ fun NativeHunterScreen(
                         "برای شروع، دکمه اسکن را بزن."
                     },
                     color = HunterMuted,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     modifier = Modifier.padding(8.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> HunterDropdownSelector(
+    title: String,
+    selectedLabel: String,
+    options: List<Pair<T, String>>,
+    onSelected: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, color = HunterMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Box {
+            Button(
+                onClick = { expanded = true },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292929)),
+            ) {
+                Text("$selectedLabel  ▾", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { (value, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+                        onClick = {
+                            onSelected(value)
+                            expanded = false
+                        },
+                    )
+                }
             }
         }
     }
@@ -414,12 +422,12 @@ private fun HunterCandidateRow(
                     Text(
                         if (candidate.validSignal) "تأیید شرایط شکست" else "نامزد؛ سیگنال تأیید نشده",
                         color = if (candidate.validSignal) HunterPositive else HunterMuted,
-                        fontSize = 9.sp,
+                        fontSize = 13.sp,
                     )
                 }
                 Text("امتیاز ${candidate.score}", color = HunterAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("  ${formatDecimal(candidate.gapToPeakPercent)}٪", color = Color.White, fontSize = 11.sp)
-                Text("  ${formatDecimal(candidate.rsi14)}", color = HunterMuted, fontSize = 11.sp)
+                Text("  ${formatDecimal(candidate.gapToPeakPercent)}٪", color = Color.White, fontSize = 13.sp)
+                Text("  ${formatDecimal(candidate.rsi14)}", color = HunterMuted, fontSize = 13.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Detail("قدرت خریدار", candidate.buyerPower?.let { formatDecimal(it) } ?: "—")
@@ -449,22 +457,22 @@ private fun HunterCandidateRow(
                 "ارزش معاملات: ${formatToman(candidate.turnoverRial)} تومان · " +
                     "پول حقیقی خالص: ${formatToman(candidate.netIndividualMoneyRial)} تومان",
                 color = HunterMuted,
-                fontSize = 9.sp,
+                fontSize = 13.sp,
             )
             candidate.provenance?.let { provenance ->
                 Text(
                     "دریافت بازار: ${formatTimestamp(provenance.marketWatchReceivedAt)} · " +
                         "کندل: ${formatTimestamp(provenance.candlesReceivedAt)}",
                     color = HunterMuted,
-                    fontSize = 9.sp,
+                    fontSize = 13.sp,
                 )
                 Text(
                     "جریان حقیقی: ${provenance.clientFlowTradingDate} · دریافت: ${formatTimestamp(provenance.clientFlowReceivedAt)}",
                     color = HunterMuted,
-                    fontSize = 9.sp,
+                    fontSize = 13.sp,
                 )
             }
-            Text("تحلیل مستقل درون‌روزی", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text("تحلیل مستقل درون‌روزی", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             listOf(
                 CandleInterval.FIVE_MINUTES to "۵ دقیقه · ۱ روز معاملاتی",
                 CandleInterval.ONE_HOUR to "۱ ساعت · ۲ روز معاملاتی",
@@ -487,16 +495,16 @@ private fun HunterCandidateRow(
                     Text(
                         "$label · $status",
                         color = if (summary?.sufficientHistory == true) HunterPositive else HunterMuted,
-                        fontSize = 9.sp,
+                        fontSize = 13.sp,
                     )
-                    Text(indicators, color = HunterMuted, fontSize = 9.sp)
+                    Text(indicators, color = HunterMuted, fontSize = 13.sp)
                     summary?.receivedAt?.let { Text("دریافت: ${formatTimestamp(it)}", color = HunterMuted, fontSize = 8.sp) }
                 }
             }
             Button(
                 onClick = onOpenDetails,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17382D)),
-            ) { Text("جزئیات کامل سهم", color = Color.White, fontSize = 10.sp) }
+            ) { Text("جزئیات کامل سهم", color = Color.White, fontSize = 12.sp) }
             Button(
                 onClick = onLoadQuarterly,
                 enabled = !quarterlyLoading,
@@ -518,10 +526,10 @@ private fun HunterCandidateRow(
                         "تحلیل بنیادی از کدال"
                     },
                     color = Color.White,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                 )
             }
-            quarterlyError?.let { Text("خطای کدال: $it", color = HunterNegative, fontSize = 9.sp) }
+            quarterlyError?.let { Text("خطای کدال: $it", color = HunterNegative, fontSize = 13.sp) }
             quarterlyHistory?.let { history ->
                 val analysis = history.analysis
                 val epsGrowth = analysis.latestEpsYearOverYearGrowthPercent
@@ -535,14 +543,14 @@ private fun HunterCandidateRow(
                     "بنیادی کدال · ${if (history.isComplete) "تاریخچهٔ ۸ فصل کامل" else "داده ناقص / نیازمند بررسی"} · " +
                         "${history.reports.size} گزارش",
                     color = if (history.isComplete) HunterPositive else HunterMuted,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
                     "آخرین دوره: ${history.displayReports.lastOrNull()?.periodEnd?.value ?: "—"} · " +
                         "دریافت: ${formatTimestamp(history.receivedAt)}",
                     color = HunterMuted,
-                    fontSize = 9.sp,
+                    fontSize = 13.sp,
                 )
                 Detail("رشد EPS فصل اخیر نسبت به سال قبل", epsGrowth?.let { "${formatDecimal(it.toDouble())}٪" } ?: "نامشخص")
                 Text(
@@ -553,15 +561,15 @@ private fun HunterCandidateRow(
                             false -> HunterNegative
                             null -> HunterMuted
                         },
-                    fontSize = 9.sp,
+                    fontSize = 13.sp,
                 )
                 Text(
                     "فصل‌های متوالی: ${analysis.consecutiveQuarterCount} · " +
                         "شیت ناموفق: ${history.failedSheetCount} · صفحات جست‌وجو: ${history.searchPagesRead}",
                     color = HunterMuted,
-                    fontSize = 9.sp,
+                    fontSize = 13.sp,
                 )
-                history.searchError?.let { Text("تکمیل جست‌وجو: $it", color = HunterNegative, fontSize = 9.sp) }
+                history.searchError?.let { Text("تکمیل جست‌وجو: $it", color = HunterNegative, fontSize = 13.sp) }
             }
         }
     }
@@ -574,8 +582,8 @@ private fun Detail(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, color = HunterMuted, fontSize = 9.sp)
-        Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = HunterMuted, fontSize = 13.sp)
+        Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 

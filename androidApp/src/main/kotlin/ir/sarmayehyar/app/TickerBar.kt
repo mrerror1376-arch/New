@@ -1,10 +1,12 @@
 package ir.sarmayehyar.app
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,18 +68,21 @@ private fun loadTicks(): List<Tick> {
         return Tick(title, price / divisor, percent)
     }
 
-    // شاخص کل: آخرین مقدار پایانی TSETMC (زنده نیست)
+    // آخرین مقدار منتشرشده شاخص از داده درون‌روزی TSETMC، نه تاریخچه روزانه.
     val index =
         runCatching {
             val rows =
-                getJson("https://cdn.tsetmc.com/api/Index/GetIndexB2History/32097828799138957")!!
-                    .getJSONArray("indexB2")
-            val sorted =
-                (0 until rows.length()).map { rows.getJSONObject(it) }
-                    .sortedByDescending { it.getInt("dEven") }
-            val last = sorted[0].getDouble("xNivInuClMresIbs")
-            val previous = sorted[1].getDouble("xNivInuClMresIbs")
-            Tick("شاخص (پایانی)", last, (last / previous - 1) * 100)
+                getJson("https://cdn.tsetmc.com/api/Index/GetIndexB1LastDay/32097828799138957")
+                    ?.optJSONArray("indexB1")
+                    ?: return@runCatching Tick("شاخص کل")
+            val latest =
+                (0 until rows.length())
+                    .map { rows.getJSONObject(it) }
+                    .maxByOrNull { it.optString("hEven").toIntOrNull() ?: 0 }
+                    ?: return@runCatching Tick("شاخص کل")
+            val value = latest.optDouble("xDrNivJIdx004", Double.NaN)
+            val percent = latest.optDouble("xVarIdxJRfV", Double.NaN)
+            if (!value.isFinite()) Tick("شاخص کل") else Tick("شاخص کل", value, percent.takeIf { it.isFinite() })
         }.getOrDefault(Tick("شاخص کل"))
 
     return listOf(
@@ -107,14 +112,23 @@ fun TickerBar() {
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, Color(0xFF262626)),
     ) {
-        Row(Modifier.padding(vertical = 8.dp)) {
-            ticks.forEach { tick ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tick.title, color = Color(0xFFF4F4F4), fontSize = 9.sp, maxLines = 1)
+        LazyRow(modifier = Modifier.padding(vertical = 9.dp, horizontal = 5.dp)) {
+            items(ticks) { tick ->
+                Column(
+                    modifier = Modifier.width(94.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        tick.title,
+                        color = Color(0xFFF4F4F4),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
                     Text(
                         tick.value?.let { format.format(it) } ?: "—",
                         color = Color(0xFFF4F4F4),
-                        fontSize = 10.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
@@ -123,7 +137,8 @@ fun TickerBar() {
                             (if (it < 0) "▼ " else "▲ ") + String.format(Locale.US, "%.2f%%", abs(it))
                         } ?: "",
                         color = if ((tick.percent ?: 0.0) < 0) Color(0xFFF04452) else Color(0xFF00C878),
-                        fontSize = 9.sp,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
                 }

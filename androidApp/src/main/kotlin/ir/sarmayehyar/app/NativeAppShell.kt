@@ -4,18 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,8 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,7 +48,12 @@ fun NativeAppShell(
 ) {
     var selectedTool by remember { mutableStateOf<String?>(null) }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    val baseDensity = LocalDensity.current
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalTextStyle provides MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+        LocalDensity provides Density(baseDensity.density, (baseDensity.fontScale * 1.12f).coerceAtMost(1.35f)),
+    ) {
         Column(Modifier.fillMaxSize().background(ShellBackground).statusBarsPadding().navigationBarsPadding()) {
             TickerBar()
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -130,7 +136,7 @@ private fun BourseHome(onOpenTool: (String) -> Unit) {
                 Text(
                     "برای ورود به هر ابزار، کارت مربوط را انتخاب کن.",
                     color = ShellMuted,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                 )
             }
         }
@@ -178,8 +184,8 @@ private fun ToolTile(
                     Text(item.icon, color = ShellText, fontSize = 20.sp)
                 }
             }
-            Text(item.title, color = ShellText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(item.subtitle, color = ShellMuted, fontSize = 9.sp, maxLines = 2, lineHeight = 13.sp)
+            Text(item.title, color = ShellText, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(item.subtitle, color = ShellMuted, fontSize = 13.sp, maxLines = 2, lineHeight = 13.sp)
         }
     }
 }
@@ -217,18 +223,6 @@ private fun ToolPanel(
             }
             Text(title, color = ShellText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
-        Surface(Modifier.fillMaxWidth(), color = ShellPanel, shape = RoundedCornerShape(10.dp)) {
-            Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(3.dp).fillMaxHeight().background(Color(0xFFD8B45A)))
-                Text(
-                    title,
-                    color = ShellText,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                )
-            }
-        }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
     }
 }
@@ -251,8 +245,8 @@ private fun FeatureContent(
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(title, color = ShellText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(description, color = ShellMuted, fontSize = 12.sp, lineHeight = 21.sp)
-                Text(status, color = ShellAccent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(description, color = ShellMuted, fontSize = 14.sp, lineHeight = 21.sp)
+                Text(status, color = ShellAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

@@ -97,19 +97,19 @@ fun NativeIndustryIndicesCard(gateway: TsetmcAndroidGateway) {
             modifier = Modifier.fillMaxWidth().padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("قدرت صنعت · شاخص‌های رسمی TSETMC", color = Color.White, fontSize = 14.sp)
+            Text("قدرت صنعت · شاخص‌های رسمی TSETMC", color = Color.White, fontSize = 16.sp)
             Text(
                 "فهرست خودکار شاخص‌های صنعتی و زیرصنعتی موجود در بورس و فرابورس؛ بدون محدودیت به ۱۰ گروه انتخابی.",
                 color = IndustryMuted,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
             )
             Button(onClick = { loadIndices() }, enabled = !loading) {
                 if (loading) CircularProgressIndicator(color = IndustryAccent, strokeWidth = 2.dp)
                 Text(if (loading) "در حال دریافت..." else "دریافت همه شاخص‌های صنعت")
             }
-            error?.let { Text(it, color = IndustryNegative, fontSize = 10.sp) }
+            error?.let { Text(it, color = IndustryNegative, fontSize = 12.sp) }
             if (indices.isNotEmpty()) {
-                Text("تعداد شاخص‌های صنعتی/زیرصنعتی: ${indices.size}", color = IndustryMuted, fontSize = 10.sp)
+                Text("تعداد شاخص‌های صنعتی/زیرصنعتی: ${indices.size}", color = IndustryMuted, fontSize = 12.sp)
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().height(220.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -120,14 +120,14 @@ fun NativeIndustryIndicesCard(gateway: TsetmcAndroidGateway) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text(index.name, color = Color.White, fontSize = 10.sp)
+                                Text(index.name, color = Color.White, fontSize = 12.sp)
                                 Text(
                                     index.changePercent?.let { formatIndustryPercent(it) } ?: "تغییر ناموجود",
                                     color =
                                         index.changePercent?.let {
                                             if (it.signum() >= 0) IndustryAccent else IndustryNegative
                                         } ?: IndustryMuted,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                 )
                             }
                         }
@@ -135,7 +135,7 @@ fun NativeIndustryIndicesCard(gateway: TsetmcAndroidGateway) {
                 }
             }
             selected?.let { index ->
-                Text("قدرت نسبی: ${index.name}", color = Color.White, fontSize = 11.sp)
+                Text("قدرت نسبی: ${index.name}", color = Color.White, fontSize = 13.sp)
                 if (historyLoading) {
                     CircularProgressIndicator(color = IndustryAccent, strokeWidth = 2.dp)
                 } else if (industryHistory.isNotEmpty() && benchmarkHistory.isNotEmpty()) {
@@ -151,16 +151,16 @@ fun NativeIndustryIndicesCard(gateway: TsetmcAndroidGateway) {
                         "قدرت نسبی = بازده شاخص صنعت منهای بازده شاخص کل همان بازار، بر حسب واحد درصد. " +
                             "در نبود سابقه کافی، مقدار نمایش داده نمی‌شود.",
                         color = IndustryMuted,
-                        fontSize = 9.sp,
+                        fontSize = 13.sp,
                     )
                 } else if (!historyLoading) {
-                    Text("برای این صنعت یا شاخص کل، تاریخچه معتبر کافی دریافت نشد.", color = IndustryMuted, fontSize = 9.sp)
+                    Text("برای این صنعت یا شاخص کل، تاریخچه معتبر کافی دریافت نشد.", color = IndustryMuted, fontSize = 13.sp)
                 }
             }
             Text(
                 "منبع قیمت و تاریخچه: TSETMC · جریان پول و breadth هنوز در این کارت محاسبه نشده‌اند.",
                 color = IndustryMuted,
-                fontSize = 9.sp,
+                fontSize = 13.sp,
             )
         }
     }
@@ -173,11 +173,11 @@ private fun IndustryPeriod(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, color = IndustryMuted, fontSize = 9.sp)
+        Text(label, color = IndustryMuted, fontSize = 13.sp)
         Text(
             value?.let { formatIndustryPercent(BigDecimal.valueOf(it)) } ?: "داده ناکافی",
             color = value?.let { if (it >= 0.0) IndustryAccent else IndustryNegative } ?: IndustryMuted,
-            fontSize = 11.sp,
+            fontSize = 13.sp,
         )
     }
 }

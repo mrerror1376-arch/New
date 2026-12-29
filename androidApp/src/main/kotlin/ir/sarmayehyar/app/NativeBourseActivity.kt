@@ -239,6 +239,32 @@ fun NativeBourseScreen(
 
     LaunchedEffect(Unit) { searchSymbols("فولاد") }
 
+    LaunchedEffect(selected?.instrumentId) {
+        val instrumentId = selected?.instrumentId ?: return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(30_000L)
+            gateway.fetchSnapshot(instrumentId) { response ->
+                if (selected?.instrumentId == instrumentId) {
+                    when (response) {
+                        is ProviderResult.Success -> {
+                            snapshot = response.value
+                            lastUpdated = response.value.receivedTime.toString()
+                        }
+                        is ProviderResult.Failure -> if (snapshot == null) error = response.error.message
+                    }
+                }
+            }
+            gateway.fetchTradingAssessment(instrumentId) { response ->
+                if (selected?.instrumentId == instrumentId) {
+                    when (response) {
+                        is ProviderResult.Success -> tradingAssessment = response.value
+                        is ProviderResult.Failure -> if (tradingAssessment == null) error = response.error.message
+                    }
+                }
+            }
+        }
+    }
+
     CompositionLocalProviderRtl {
         Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
             Column(
@@ -249,13 +275,13 @@ fun NativeBourseScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("سرمایه‌یار", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                        Text("بازار بورس · نسخه بومی اندروید", color = Muted, fontSize = 12.sp)
+                        Text("بازار بورس · نسخه بومی اندروید", color = Muted, fontSize = 14.sp)
                     }
                     Surface(color = PanelSoft, shape = CircleShape) {
                         Text(
                             "TSETMC DATA",
                             color = Mint,
-                            fontSize = 10.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
@@ -308,7 +334,7 @@ fun NativeBourseScreen(
                                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.symbol, color = Mint, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.weight(1f))
-                                    Text(item.fullName, color = Muted, fontSize = 12.sp, maxLines = 1)
+                                    Text(item.fullName, color = Muted, fontSize = 14.sp, maxLines = 1)
                                 }
                             }
                         }
@@ -321,13 +347,13 @@ fun NativeBourseScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(item.symbol, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                    Text(item.fullName, color = Muted, fontSize = 12.sp)
+                                    Text(item.fullName, color = Muted, fontSize = 14.sp)
                                 }
                                 Surface(color = PanelSoft, shape = RoundedCornerShape(10.dp)) {
                                     Text(
                                         item.marketTitle ?: "بازار",
                                         color = Muted,
-                                        fontSize = 11.sp,
+                                        fontSize = 13.sp,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                     )
                                 }
@@ -343,7 +369,7 @@ fun NativeBourseScreen(
                             if (loadingDetails) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp, color = Mint)
-                                    Text("در حال دریافت اطلاعات نماد…", color = Muted, fontSize = 11.sp)
+                                    Text("در حال دریافت اطلاعات نماد…", color = Muted, fontSize = 13.sp)
                                 }
                             }
                             Text("وضعیت معاملاتی نماد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -351,15 +377,15 @@ fun NativeBourseScreen(
                                 Text(
                                     tradingConditionLabel(assessment.condition),
                                     color = if (assessment.condition == InstrumentTradingCondition.TRADING) Mint else Muted,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
                                 )
-                                Text(assessment.reason, color = Muted, fontSize = 10.sp)
-                                Text("ارزیابی: ${assessment.assessedAt} · منبع: ${assessment.source}", color = Muted, fontSize = 9.sp)
-                            } ?: Text("وضعیت معاملاتی هنوز از TSETMC دریافت نشده است.", color = Muted, fontSize = 11.sp)
+                                Text(assessment.reason, color = Muted, fontSize = 14.sp)
+                                Text("ارزیابی: ${assessment.assessedAt} · منبع: ${assessment.source}", color = Muted, fontSize = 13.sp)
+                            } ?: Text("وضعیت معاملاتی هنوز از TSETMC دریافت نشده است.", color = Muted, fontSize = 13.sp)
                             Text("خرید و فروش حقیقی / حقوقی", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             if (flow == null) {
-                                Text("اطلاعات جریان حقیقی و حقوقی هنوز دریافت نشده است.", color = Muted, fontSize = 11.sp)
+                                Text("اطلاعات جریان حقیقی و حقوقی هنوز دریافت نشده است.", color = Muted, fontSize = 13.sp)
                             } else {
                                 val flowAgeDays =
                                     java.time.temporal.ChronoUnit.DAYS.between(
@@ -369,12 +395,12 @@ fun NativeBourseScreen(
                                 Text(
                                     "تاریخ داده: ${fa(flow!!.tradingDate.toString())} · قدمت: ${fa(flowAgeDays.toString())} روز تقویمی",
                                     color = Muted,
-                                    fontSize = 10.sp,
+                                    fontSize = 14.sp,
                                 )
                                 Text(
                                     "این اطلاعات تاریخچه روزانه است، نه جریان لحظه‌ای؛ برای تصمیم لحظه‌ای به‌تنهایی ملاک نیست.",
                                     color = if (flowAgeDays > 1) Danger else Muted,
-                                    fontSize = 10.sp,
+                                    fontSize = 14.sp,
                                 )
                                 FlowLine("حجم خرید حقیقی", flow!!.naturalBuyVolume)
                                 FlowLine("حجم فروش حقیقی", flow!!.naturalSellVolume)
@@ -389,9 +415,9 @@ fun NativeBourseScreen(
                                 FlowLine("خالص حجم حقیقی", flow!!.naturalNetVolume)
                                 FlowLine("خالص حجم حقوقی", flow!!.legalNetVolume)
                                 flow!!.naturalBuyerPower?.let { FlowLine("قدرت خریدار حقیقی", it) }
-                                    ?: Text("قدرت خریدار حقیقی: —", color = Muted, fontSize = 11.sp)
+                                    ?: Text("قدرت خریدار حقیقی: —", color = Muted, fontSize = 13.sp)
                             }
-                            lastUpdated?.let { Text("دریافت: $it", color = Muted, fontSize = 9.sp) }
+                            lastUpdated?.let { Text("دریافت: $it", color = Muted, fontSize = 13.sp) }
                             Spacer(Modifier.height(4.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -418,13 +444,13 @@ fun NativeBourseScreen(
                                     }
                                 }
                             }
-                            codalState.error?.let { Text(it, color = Danger, fontSize = 11.sp) }
+                            codalState.error?.let { Text(it, color = Danger, fontSize = 13.sp) }
                             if (codalState.total > 0) {
                                 Text(
                                     "نمایش ${fa(codalState.rows.size.toString())} از ${fa(codalState.total.toString())} اطلاعیه · " +
                                         "صفحه ${fa(codalState.page.toString())}",
                                     color = Muted,
-                                    fontSize = 10.sp,
+                                    fontSize = 14.sp,
                                 )
                             }
                             if (codalState.rows.isNotEmpty()) {
@@ -442,17 +468,17 @@ fun NativeBourseScreen(
                                                 Text(
                                                     filing.title,
                                                     color = Color(0xFFF4F4F4),
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold,
                                                     maxLines = 2,
                                                 )
                                                 Text(
                                                     "${filing.publishedDate.value}  ·  شماره پیگیری ${filing.tracingNumber}",
                                                     color = Muted,
-                                                    fontSize = 10.sp,
+                                                    fontSize = 14.sp,
                                                 )
                                                 if (documentUrl != null) {
-                                                    Text("مشاهده اطلاعیه", color = Mint, fontSize = 10.sp)
+                                                    Text("مشاهده اطلاعیه", color = Mint, fontSize = 14.sp)
                                                 }
                                             }
                                         }
@@ -499,7 +525,7 @@ fun NativeBourseScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("روند سودآوری · ۸ فصل", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                    Text("صورت‌های مالی میان‌دوره‌ای و سالانه کدال", color = Muted, fontSize = 10.sp)
+                                    Text("صورت‌های مالی میان‌دوره‌ای و سالانه کدال", color = Muted, fontSize = 14.sp)
                                 }
                                 Button(
                                     onClick = { loadQuarterlyFinancials(item.symbol) },
@@ -518,11 +544,11 @@ fun NativeBourseScreen(
                                     }
                                 }
                             }
-                            quarterlyError?.let { Text(it, color = Danger, fontSize = 11.sp) }
+                            quarterlyError?.let { Text(it, color = Danger, fontSize = 13.sp) }
                             if (quarterlyLoading) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp, color = Mint)
-                                    Text("در حال دریافت گزارش‌های فصلی از کدال…", color = Muted, fontSize = 11.sp)
+                                    Text("در حال دریافت گزارش‌های فصلی از کدال…", color = Muted, fontSize = 13.sp)
                                 }
                             }
                             quarterlyHistory?.let { history ->
@@ -532,7 +558,7 @@ fun NativeBourseScreen(
                                         fa(history.requestedQuarterCount.toString()) + " فصل · صفحات جست‌وجو: " +
                                         fa(history.searchPagesRead.toString()),
                                     color = Muted,
-                                    fontSize = 10.sp,
+                                    fontSize = 14.sp,
                                 )
                                 Text(
                                     "رشد سالانه درآمد فصل آخر: " +
@@ -542,7 +568,7 @@ fun NativeBourseScreen(
                                             } ?: "—"
                                         ),
                                     color = Color.White,
-                                    fontSize = 11.sp,
+                                    fontSize = 13.sp,
                                 )
                                 Text(
                                     "رشد سالانه سود عملیاتی فصل آخر: " +
@@ -552,7 +578,7 @@ fun NativeBourseScreen(
                                             } ?: "—"
                                         ),
                                     color = Color.White,
-                                    fontSize = 11.sp,
+                                    fontSize = 13.sp,
                                 )
                                 Text(
                                     "رشد سالانه سود خالص فصل آخر: " +
@@ -562,7 +588,7 @@ fun NativeBourseScreen(
                                             } ?: "—"
                                         ),
                                     color = Color.White,
-                                    fontSize = 11.sp,
+                                    fontSize = 13.sp,
                                 )
                                 Text(
                                     "رشد سالانه EPS فصل آخر: " +
@@ -572,7 +598,7 @@ fun NativeBourseScreen(
                                             } ?: "—"
                                         ),
                                     color = Color.White,
-                                    fontSize = 11.sp,
+                                    fontSize = 13.sp,
                                 )
                                 val canSlimText =
                                     when (if (history.isComplete) analysis.canSlimQuarterlyEpsGrowthPass else null) {
@@ -580,18 +606,18 @@ fun NativeBourseScreen(
                                         false -> "شرط C در CAN SLIM: رشد EPS فصلی کمتر از ۲۵٪"
                                         null -> "شرط C در CAN SLIM: نامشخص؛ دادهٔ کافی و قابل‌مقایسه موجود نیست"
                                     }
-                                Text(canSlimText, color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(canSlimText, color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 if (history.searchError != null) {
                                     Text(
                                         "جست‌وجوی کدال کامل نشد: ${history.searchError}",
                                         color = Danger,
-                                        fontSize = 10.sp,
+                                        fontSize = 14.sp,
                                     )
                                 } else if (!history.isComplete || !analysis.hasEightConsecutiveQuarters) {
                                     Text(
                                         "سری ۸ فصل کامل یا پیوسته نیست؛ امتیاز CAN SLIM قطعی محاسبه نمی‌شود.",
                                         color = Danger,
-                                        fontSize = 10.sp,
+                                        fontSize = 14.sp,
                                     )
                                 }
                                 history.displayReports.forEach { report ->
@@ -602,8 +628,8 @@ fun NativeBourseScreen(
                                                 fa(report.period.year.toString()) + " · فصل " +
                                                     fa(report.period.quarter.toString()) + " · " + report.periodEnd.value,
                                                 color = Mint,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
                                             )
                                             Text(
                                                 "سود خالص فصل: " +
@@ -619,9 +645,9 @@ fun NativeBourseScreen(
                                                         } ?: "—"
                                                     ),
                                                 color = Color.White,
-                                                fontSize = 10.sp,
+                                                fontSize = 14.sp,
                                             )
-                                            report.sheetFailure?.let { Text(it, color = Danger, fontSize = 9.sp) }
+                                            report.sheetFailure?.let { Text(it, color = Danger, fontSize = 13.sp) }
                                         }
                                     }
                                 }
@@ -631,13 +657,13 @@ fun NativeBourseScreen(
                 }
 
                 error?.let {
-                    Text(it, color = Danger, fontSize = 12.sp)
+                    Text(it, color = Danger, fontSize = 14.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
                     "داده‌ها مستقیماً از سرویس TSETMC دریافت می‌شوند؛ زمان دریافت با زمان معامله یکسان نیست.",
                     color = Muted,
-                    fontSize = 10.sp,
+                    fontSize = 14.sp,
                     modifier = Modifier.padding(bottom = 14.dp),
                 )
             }
@@ -673,7 +699,7 @@ private fun MetricTile(
         }
     Surface(modifier = modifier, color = PanelSoft, shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, color = Muted, fontSize = 10.sp)
+            Text(label, color = Muted, fontSize = 14.sp)
             Text(
                 usableValue?.let { fa(it.toPlainString()) + suffix } ?: "—",
                 color = Color.White,
@@ -692,7 +718,7 @@ private fun MetricTile(
                         } else {
                             Muted
                         },
-                    fontSize = 9.sp,
+                    fontSize = 13.sp,
                 )
             }
             observation?.takeIf { it.quality == DataQuality.VALID }?.eventTime?.let {
@@ -708,8 +734,8 @@ private fun FlowLine(
     value: BigDecimal,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        Text(fa(value.stripTrailingZeros().toPlainString()), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(fa(value.stripTrailingZeros().toPlainString()), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
