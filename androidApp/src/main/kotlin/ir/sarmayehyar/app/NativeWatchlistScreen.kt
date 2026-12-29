@@ -61,7 +61,7 @@ private fun loadWatch(context: Context): List<WatchItem> {
             )
         }
     }.getOrDefault(emptyList())
-  }
+}
 
 private fun saveWatch(context: Context, items: List<WatchItem>) {
     val array = JSONArray()

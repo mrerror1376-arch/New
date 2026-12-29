@@ -41,7 +41,7 @@ private fun watchSymbols(context: Context): List<String> {
         )
         List(array.length()) { array.getJSONObject(it).getString("symbol") }
     }.getOrDefault(emptyList())
-  }
+}
 
 @Composable
 fun NativeSuggestScreen(
