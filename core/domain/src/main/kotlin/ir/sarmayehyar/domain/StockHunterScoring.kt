@@ -15,9 +15,9 @@ import kotlin.math.roundToInt
  * metrics: those are separate analytics and must never affect hunter ranking.
  */
 enum class HunterHorizon(val resistanceLookback: Int, val minimumHistory: Int) {
-    SHORT(10, 61),
-    SWING(20, 61),
-    POSITIONAL(60, 65),
+    SHORT(10, 15),
+    SWING(20, 30),
+    POSITIONAL(60, 61),
 }
 
 enum class HunterMode { ALL, BELOW_PEAK_ZONE, ABOVE_PEAK }
@@ -311,7 +311,7 @@ object StockHunterScoring {
             }
         if (buyerPower != null) flowScore = clamp(flowScore + clamp((buyerPower - 1.0) * 12.0, -20.0, 20.0))
 
-        val volumeAverage = average(volume.subList(lastIndex - 20, lastIndex))
+        val volumeAverage = average(volume.subList(max(0, lastIndex - 20), lastIndex))
         val volumeRatio = if (volumeAverage > 0) volume[lastIndex] / volumeAverage else 0.0
         val returns1w = returnPercent(close, 5, last)
         val returns1m = returnPercent(close, 20, last)

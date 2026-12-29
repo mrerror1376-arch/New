@@ -38,6 +38,10 @@ class HunterScanControllerTest {
         assertEquals(24, states.last().universeCount)
         assertEquals(24, states.last().evaluatedCount)
         assertEquals(0, states.last().skippedCount)
+        assertEquals(
+            (1..24).map { "SYM" + ('A' + it) }.toSet(),
+            states.last().fundamentalSymbols.toSet(),
+        )
         assertTrue(gateway.detailsRequests.isEmpty())
         val provenance = states.last().candidates.first().provenance!!
         assertEquals(now, provenance.marketWatchReceivedAt)
@@ -1082,18 +1086,29 @@ class HunterScanControllerTest {
         }
 
     @Test
-    fun shortHorizonRequiresSixtyOneSessionsForScoring() {
-        val gateway = FakeHunterGateway()
-        gateway.candleOverride = { id -> ProviderResult.Success(candles(id).take(61), now) }
-        val states = mutableListOf<HunterScanUiState>()
-        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
-        controller.horizon = ir.sarmayehyar.domain.HunterHorizon.SHORT
-        controller.scan()
-        gateway.marketWatchCallback!!(
-            ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now),
-        )
-        assertEquals(1, gateway.flowRequests.size)
-        assertEquals(1, states.last().evaluatedCount)
-        assertEquals(0, states.last().skippedCount)
+    fun eachHorizonScansWithItsConfiguredMinimumHistory() {
+        val cases =
+            listOf(
+                ir.sarmayehyar.domain.HunterHorizon.SHORT to 15,
+                ir.sarmayehyar.domain.HunterHorizon.SWING to 30,
+                ir.sarmayehyar.domain.HunterHorizon.POSITIONAL to 61,
+            )
+        cases.forEach { (horizon, requiredCandles) ->
+            val gateway = FakeHunterGateway()
+            gateway.candleOverride = { id ->
+                ProviderResult.Success(candles(id).take(requiredCandles), now)
+            }
+            val states = mutableListOf<HunterScanUiState>()
+            val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+            controller.horizon = horizon
+            controller.scan()
+            gateway.marketWatchCallback!!(
+                ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now),
+            )
+            assertEquals(1, gateway.flowRequests.size)
+            assertEquals(1, states.last().evaluatedCount)
+            assertEquals(0, states.last().skippedCount)
+            assertEquals(1, states.last().fundamentalSymbols.size)
+        }
     }
 }

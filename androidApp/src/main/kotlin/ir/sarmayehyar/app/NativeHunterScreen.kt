@@ -129,11 +129,12 @@ fun NativeHunterScreen(
         }
     }
 
-    // Stage 3 (Accuracy): automatically run the eight-quarter Codal analysis
-    // for every final Hunter candidate, with bounded concurrency and no 35-symbol cap.
+    // Stage 3: retrieve eight-quarter Codal fundamentals for every symbol that
+    // survived the technical prefilter and reached Stage 2, not only final ranked rows.
+    // Requests remain bounded and there is no fixed 35-symbol cap.
     LaunchedEffect(
         state.loading,
-        state.candidates,
+        state.fundamentalSymbols,
         quarterlyBySymbol,
         quarterlyErrors,
         quarterlyLoadingSymbols,
@@ -143,7 +144,7 @@ fun NativeHunterScreen(
             fundamentalTargets = emptySet()
             fundamentalScanStartedFor = emptySet()
         } else {
-            val symbols = state.candidates.map { it.symbol }.filter(String::isNotBlank).toSet()
+            val symbols = state.fundamentalSymbols.filter(String::isNotBlank).toSet()
             fundamentalTargets = symbols
             val active = quarterlyLoadingSymbols.count { it in symbols }
             val capacity = (3 - active).coerceAtLeast(0)
@@ -183,8 +184,8 @@ fun NativeHunterScreen(
                 Text("شکار سهم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "سه مرحلهٔ شکار: ۱) غربال تکنیکال کل بازار، ۲) جریان پول حقیقی فقط برای نامزدها، " +
-                        "۳) تحلیل بنیادی هشت فصل Codal برای تمام نامزدهای نهایی؛ بدون سقف ثابت ۳۵ نماد. " +
-                        "حداقل سابقهٔ کامل: کوتاه‌مدت ۶۱، میان‌مدت ۶۱ و بلندمدت ۶۵ کندل.",
+                        "۳) تحلیل بنیادی هشت فصل Codal برای تمام نامزدهای مرحلهٔ دوم؛ بدون سقف ثابت ۳۵ نماد. " +
+                        "حداقل سابقهٔ کامل: کوتاه‌مدت ۱۵، میان‌مدت ۳۰ و بلندمدت ۶۱ کندل.",
                     color = HunterMuted,
                     fontSize = 11.sp,
                     lineHeight = 19.sp,
@@ -317,6 +318,14 @@ fun NativeHunterScreen(
                     )
                 }
                 state.error?.let { Text(it, color = HunterNegative, fontSize = 11.sp) }
+                if (!state.loading) {
+                    Text(
+                        "مرحله ۱ تکنیکال: ${state.technicalCandidateCount} · " +
+                            "مرحله ۲ جریان پول: ${state.flowEvaluatedCount}",
+                        color = HunterMuted,
+                        fontSize = 10.sp,
+                    )
+                }
                 if (!state.loading && fundamentalTargets.isNotEmpty()) {
                     val finished =
                         fundamentalTargets.count {

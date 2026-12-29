@@ -77,6 +77,28 @@ class StockHunterScoringTest {
         )
 
     @Test
+    fun eachHorizonScoresWithItsExactRequiredHistory() {
+        val cases =
+            listOf(
+                HunterHorizon.SHORT to 15,
+                HunterHorizon.SWING to 30,
+                HunterHorizon.POSITIONAL to 61,
+            )
+        cases.forEach { (horizon, requiredCandles) ->
+            assertEquals(requiredCandles, horizon.minimumHistory)
+            val base = input()
+            val candidate =
+                StockHunterScoring.evaluate(
+                    base.copy(
+                        candles = base.candles.takeLast(requiredCandles),
+                        horizon = horizon,
+                    ),
+                )
+            assertNotNull(candidate)
+        }
+    }
+
+    @Test
     fun liveMarketPriceOverridesLastCompletedCandleForCurrentSignalsAndReturns() {
         val base = input(mode = HunterMode.ALL)
         val live = StockHunterScoring.evaluate(base.copy(currentMarketPrice = 110.0))

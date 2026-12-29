@@ -188,6 +188,7 @@ data class HunterScanUiState(
     val error: String? = null,
     val receivedAt: Instant? = null,
     val closedMarket: Boolean = false,
+    val fundamentalSymbols: List<String> = emptyList(),
 )
 
 /**
@@ -380,6 +381,10 @@ class HunterScanController(
                                             skippedCount = skipped + raw.size - scored.size,
                                             technicalCandidateCount = technicalQualified,
                                             flowEvaluatedCount = raw.size,
+                                            fundamentalSymbols =
+                                                raw.map { it.quote.symbol }
+                                                    .filter(String::isNotBlank)
+                                                    .distinct(),
                                             error =
                                                 when {
                                                     scored.isNotEmpty() -> null
