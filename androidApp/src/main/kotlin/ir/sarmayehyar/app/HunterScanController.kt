@@ -290,6 +290,18 @@ class HunterScanController(
                                 }
                                 onProgress(completed, shortlist.size)
                                 if (completed == shortlist.size) {
+                                    val benchmarkReturns =
+                                        raw.mapNotNull { item ->
+                                            val marketPrice =
+                                                if (closedMarket) {
+                                                    null
+                                                } else {
+                                                    (item.quote.lastTradePrice ?: item.quote.closingPrice)?.toDouble()
+                                                }
+                                            StockHunterScoring.oneMonthReturnPercent(item.candles, marketPrice)
+                                        }
+                                    val marketAverageOneMonthReturnPercent =
+                                        benchmarkReturns.takeIf { it.isNotEmpty() }?.average()
                                     val scored =
                                         raw.mapNotNull { item ->
                                             val lastBar = item.candles.last()
@@ -334,7 +346,7 @@ class HunterScanController(
                                                         // Derive the baseline from qTotCap on the 20 latest completed sessions.
                                                         // The scorer keeps turnover neutral if any session value is missing.
                                                         averageDailyTurnoverRial20 = null,
-                                                        marketAverageOneMonthReturnPercent = null,
+                                                        marketAverageOneMonthReturnPercent = marketAverageOneMonthReturnPercent,
                                                         horizon = horizon,
                                                         risk = risk,
                                                         mode = mode,
@@ -668,6 +680,9 @@ class HunterScanController(
         value.trim()
             .replace("ي", "ی")
             .replace("ك", "ک")
+            .replace("شاخص", "")
+            .replace("گروه", "")
+            .replace("صنعت", "")
             .replace(Regex("\\s+"), "")
             .replace("‌", "")
 
@@ -811,9 +826,8 @@ class HunterScanController(
         }
 
     private companion object {
-        // Match Accuracy's 60-session horizon plus five warm-up sessions.
-        // Six-month return remains unavailable until 121 sessions exist.
-        const val DAILY_HISTORY_LOOKBACK_DAYS = 100L
+        // Fetch enough calendar days for 120 completed sessions plus holidays and data gaps.
+        const val DAILY_HISTORY_LOOKBACK_DAYS = 260L
         const val REQUEST_TIMEOUT_MILLIS = 25_000L
 
         // The provider's multi-day intraday batch has a 90-second total budget.

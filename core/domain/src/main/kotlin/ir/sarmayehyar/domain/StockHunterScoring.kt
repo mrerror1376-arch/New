@@ -136,6 +136,56 @@ data class HunterInput(
 object StockHunterScoring {
     private const val EPSILON = 1e-9
 
+    /**
+     * Calculates one symbol's one-month return on the same adjusted-price basis
+     * used by evaluate(). The controller averages these values to build a
+     * market-wide, equal-weight benchmark for relative-strength scoring.
+     */
+    fun oneMonthReturnPercent(
+        sourceCandles: List<MarketCandle>,
+        currentMarketPrice: Double? = null,
+    ): Double? {
+        if (currentMarketPrice?.let { !it.isFinite() || it <= 0.0 } == true) return null
+        val candles = sourceCandles.filter { it.volume > 0 }.sortedBy { it.closeTime }
+        if (candles.size <= 20) return null
+        val instrumentId = candles.first().instrumentId
+        if (candles.any { it.instrumentId != instrumentId || it.interval != CandleInterval.ONE_DAY }) return null
+        if (candles.zipWithNext().any { (previous, current) ->
+                !current.closeTime.isAfter(previous.closeTime) || current.openTime.isBefore(previous.closeTime)
+            }
+        ) {
+            return null
+        }
+        val rawClose = candles.map { it.close.toDouble() }
+        if (rawClose.any { !it.isFinite() || it <= 0.0 }) return null
+        val adjustedClose = MutableList(candles.size) { 0.0 }
+        var adjustmentFactor = 1.0
+        for (index in candles.indices.reversed()) {
+            adjustedClose[index] = rawClose[index] * adjustmentFactor
+            if (index > 0) {
+                val previousClose = candles[index].previousClose?.toDouble()
+                val priorRawClose = rawClose[index - 1]
+                if (previousClose != null && previousClose.isFinite() && previousClose > 0.0) {
+                    adjustmentFactor *= previousClose / priorRawClose
+                }
+            }
+        }
+        if (!adjustmentFactor.isFinite() || adjustedClose.any { !it.isFinite() || it <= 0.0 }) return null
+        val lastCandle = candles.last()
+        val reportedTradePrice = lastCandle.lastTradePrice?.toDouble()
+        if (reportedTradePrice != null && !reportedTradePrice.isFinite()) return null
+        val historicalTradePrice = reportedTradePrice?.takeIf { it > 0.0 }
+        if (historicalTradePrice != null &&
+            (historicalTradePrice < lastCandle.low.toDouble() || historicalTradePrice > lastCandle.high.toDouble())
+        ) {
+            return null
+        }
+        val current = currentMarketPrice ?: historicalTradePrice ?: adjustedClose.last()
+        val baseline = adjustedClose[adjustedClose.lastIndex - 20]
+        if (!current.isFinite() || current <= 0.0 || baseline <= 0.0) return null
+        return ((current / baseline) - 1.0).times(100.0).takeIf { it.isFinite() }
+    }
+
     fun evaluate(input: HunterInput): StockHunterCandidate? {
         // Never score malformed numeric inputs. BigDecimal.toDouble() can
         // overflow to Infinity, while NaN can silently bypass ordinary comparisons.

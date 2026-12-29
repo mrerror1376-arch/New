@@ -218,6 +218,18 @@ class StockHunterScoringTest {
     }
 
     @Test
+    fun oneMonthReturnHelperMatchesTheScorersAdjustedReturnAndRejectsShortHistory() {
+        val base = input()
+        val expected = StockHunterScoring.evaluate(base)?.returnOneMonthPercent
+        val actual = StockHunterScoring.oneMonthReturnPercent(base.candles)
+
+        assertNotNull(expected)
+        assertNotNull(actual)
+        assertEquals(expected, actual, 0.0001)
+        assertNull(StockHunterScoring.oneMonthReturnPercent(base.candles.take(20)))
+    }
+
+    @Test
     fun missingMarketBenchmarkKeepsRelativeStrengthNeutral() {
         val result = StockHunterScoring.evaluate(input().copy(marketAverageOneMonthReturnPercent = null))
         assertNotNull(result)

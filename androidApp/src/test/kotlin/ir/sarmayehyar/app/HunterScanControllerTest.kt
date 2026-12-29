@@ -63,7 +63,7 @@ class HunterScanControllerTest {
         }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
-        controller.selectedIndustryName = "محصولات شیمیایی"
+        controller.selectedIndustryName = "شاخص گروه محصولات شیمیایی"
         controller.scan()
         gateway.marketWatchCallback!!(
             ProviderResult.Success(
@@ -911,22 +911,22 @@ class HunterScanControllerTest {
         instrumentId: InstrumentId,
         sectorName: String,
     ) = InstrumentDetails(
-            instrumentId = instrumentId,
-            symbol = "SYM",
-            fullName = "Test symbol",
-            isin = null,
-            marketTitle = null,
-            marketFlow = null,
-            totalShares = null,
-            baseVolume = null,
-            eps = null,
-            sectorPe = null,
-            priceToSales = null,
-            sectorName = sectorName,
-            minimumPriceLimit = null,
-            maximumPriceLimit = null,
-            dataDate = null,
-        )
+        instrumentId = instrumentId,
+        symbol = "SYM",
+        fullName = "Test symbol",
+        isin = null,
+        marketTitle = null,
+        marketFlow = null,
+        totalShares = null,
+        baseVolume = null,
+        eps = null,
+        sectorPe = null,
+        priceToSales = null,
+        sectorName = sectorName,
+        minimumPriceLimit = null,
+        maximumPriceLimit = null,
+        dataDate = null,
+    )
 
     private fun quote(
         number: Int,

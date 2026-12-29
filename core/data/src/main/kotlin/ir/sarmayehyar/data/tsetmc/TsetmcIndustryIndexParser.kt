@@ -142,11 +142,11 @@ class TsetmcIndustryIndexParser(
         at: Instant,
         message: String,
     ) = ProviderResult.Failure(
-            ProviderFailure(
-                kind = ProviderFailureKind.INVALID_PAYLOAD,
-                message = message,
-                occurredAt = at,
-                retryable = false,
-            ),
-        )
+        ProviderFailure(
+            kind = ProviderFailureKind.INVALID_PAYLOAD,
+            message = message,
+            occurredAt = at,
+            retryable = false,
+        ),
+    )
 }
