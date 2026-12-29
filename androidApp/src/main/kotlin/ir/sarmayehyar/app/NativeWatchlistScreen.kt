@@ -37,13 +37,17 @@ import ir.sarmayehyar.domain.priceAlertReached
 import org.json.JSONArray
 import org.json.JSONObject
 
-private data class WatchItem(val symbol: String, val target: Double?, val direction: AlertDirection)
+private data class WatchItem(
+    val symbol: String,
+    val target: Double?,
+    val direction: AlertDirection,
+)
 
 private const val WATCH_PREFS = "watchlist"
 private const val WATCH_KEY = "items"
 
-private fun loadWatch(context: Context): List<WatchItem> =
-    runCatching {
+private fun loadWatch(context: Context): List<WatchItem> {
+    return runCatching {
         val array = JSONArray(
             context.getSharedPreferences(WATCH_PREFS, Context.MODE_PRIVATE)
                 .getString(WATCH_KEY, "[]"),
@@ -57,13 +61,15 @@ private fun loadWatch(context: Context): List<WatchItem> =
             )
         }
     }.getOrDefault(emptyList())
+  }
 
 private fun saveWatch(context: Context, items: List<WatchItem>) {
     val array = JSONArray()
     items.forEach { item ->
-        val json = JSONObject()
-            .put("symbol", item.symbol)
-            .put("direction", item.direction.name)
+        val json =
+            JSONObject()
+                .put("symbol", item.symbol)
+                .put("direction", item.direction.name)
         item.target?.let { json.put("target", it) }
         array.put(json)
     }
@@ -180,8 +186,9 @@ private fun WatchRow(
         mutableStateOf(item.target?.toBigDecimal()?.stripTrailingZeros()?.toPlainString() ?: "")
     }
     var direction by remember { mutableStateOf(item.direction) }
-    val reached = price != null && item.target != null &&
-        priceAlertReached(price, item.target, item.direction)
+    val reached =
+        price != null && item.target != null &&
+            priceAlertReached(price, item.target, item.direction)
 
     Surface(
         Modifier.fillMaxWidth(),
@@ -211,11 +218,12 @@ private fun WatchRow(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TextButton(
                     onClick = {
-                        direction = if (direction == AlertDirection.ABOVE) {
-                            AlertDirection.BELOW
-                        } else {
-                            AlertDirection.ABOVE
-                        }
+                        direction =
+                            if (direction == AlertDirection.ABOVE) {
+                                AlertDirection.BELOW
+                            } else {
+                                AlertDirection.ABOVE
+                            }
                     },
                 ) {
                     Text(if (direction == AlertDirection.ABOVE) "بالاتر از" else "پایین‌تر از")

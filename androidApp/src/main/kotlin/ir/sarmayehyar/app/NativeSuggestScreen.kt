@@ -33,14 +33,15 @@ import ir.sarmayehyar.domain.normalizeSymbol
 import org.json.JSONArray
 import java.time.Instant
 
-private fun watchSymbols(context: Context): List<String> =
-    runCatching {
+private fun watchSymbols(context: Context): List<String> {
+    return runCatching {
         val array = JSONArray(
             context.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
                 .getString("items", "[]"),
         )
         List(array.length()) { array.getJSONObject(it).getString("symbol") }
     }.getOrDefault(emptyList())
+  }
 
 @Composable
 fun NativeSuggestScreen(
@@ -57,7 +58,11 @@ fun NativeSuggestScreen(
         onDispose { alive[0] = false }
     }
 
-    fun analyze(quotes: List<MarketWatchQuote>, index: Int, skipped: Int) {
+    fun analyze(
+        quotes: List<MarketWatchQuote>,
+        index: Int,
+        skipped: Int,
+    ) {
         if (!alive[0]) return
         if (index >= quotes.size) {
             running = false
@@ -77,16 +82,18 @@ fun NativeSuggestScreen(
             } else {
                 gateway.fetchCurrentClientFlow(quote) { flow ->
                     codalGateway.loadQuarterlyFinancials(quote.symbol) { codal ->
-                        val history = (codal as? ProviderResult.Success)
-                            ?.value
-                            ?.takeIf { it.isComplete }
-                        val suggestion = SuggestionScoring.evaluate(
-                            quote.symbol,
-                            candles.value,
-                            (flow as? ProviderResult.Success)?.value,
-                            history?.analysis?.latestEpsYearOverYearGrowthPercent?.toDouble(),
-                            history?.analysis?.latestNetProfitYearOverYearGrowthPercent?.toDouble(),
-                        )
+                        val history =
+                            (codal as? ProviderResult.Success)
+                                ?.value
+                                ?.takeIf { it.isComplete }
+                        val suggestion =
+                            SuggestionScoring.evaluate(
+                                quote.symbol,
+                                candles.value,
+                                (flow as? ProviderResult.Success)?.value,
+                                history?.analysis?.latestEpsYearOverYearGrowthPercent?.toDouble(),
+                                history?.analysis?.latestNetProfitYearOverYearGrowthPercent?.toDouble(),
+                            )
                         if (suggestion != null) {
                             results = (results + suggestion).sortedByDescending { it.score }
                         }
@@ -102,11 +109,12 @@ fun NativeSuggestScreen(
     }
 
     fun start() {
-        val names = input.split('،', ',')
-            .map(::normalizeSymbol)
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .take(40)
+        val names =
+            input.split('،', ',')
+                .map(::normalizeSymbol)
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .take(40)
         if (names.isEmpty()) {
             status = "نمادها را وارد کنید"
             return

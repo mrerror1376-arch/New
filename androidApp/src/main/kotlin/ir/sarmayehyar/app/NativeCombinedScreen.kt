@@ -61,8 +61,9 @@ fun NativeCombinedScreen(
                 fundamentalStatus = "نماد تأیید نشد"
                 return@market
             }
-            val quote = (market as ProviderResult.Success).value
-                .singleOrNull { normalizeSymbol(it.symbol) == symbol }
+            val quote =
+                (market as ProviderResult.Success).value
+                    .singleOrNull { normalizeSymbol(it.symbol) == symbol }
             if (quote == null) {
                 radarStatus = "نماد دقیق پیدا نشد"
                 fundamentalStatus = null
@@ -78,11 +79,12 @@ fun NativeCombinedScreen(
                 when (result) {
                     is ProviderResult.Success -> {
                         radar = PeakRadar.evaluate(result.value)
-                        radarStatus = if (radar == null) {
-                            "سابقهٔ کافی (۶۱ جلسه) موجود نیست"
-                        } else {
-                            null
-                        }
+                        radarStatus =
+                            if (radar == null) {
+                                "سابقهٔ کافی (۶۱ جلسه) موجود نیست"
+                            } else {
+                                null
+                            }
                     }
 
                     is ProviderResult.Failure -> radarStatus = result.error.message
@@ -185,5 +187,6 @@ private fun Line(text: String) {
     Text(text, color = Color.White, fontSize = 12.sp)
 }
 
-private fun percent(value: BigDecimal?): String =
-    value?.let { it.stripTrailingZeros().toPlainString() + "%" } ?: "—"
+private fun percent(value: BigDecimal?): String {
+    return value?.let { it.stripTrailingZeros().toPlainString() + "%" } ?: "—"
+  }
