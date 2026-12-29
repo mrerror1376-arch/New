@@ -882,7 +882,7 @@ class HunterScanControllerTest {
         volume: Long = 1_000L,
     ) = MarketWatchQuote(
         instrumentId = InstrumentId("INS$number"),
-        symbol = "SYM$number",
+        symbol = "SYM" + ('A' + number),
         fullName = "Symbol $number",
         marketFlow = null,
         lastTradePrice = null,
