@@ -272,7 +272,7 @@ class StockHunterScoringTest {
 
     @Test
     fun insufficientHistoryIsRejected() {
-        assertNull(StockHunterScoring.evaluate(input().copy(candles = input().candles.take(40))))
+        assertNull(StockHunterScoring.evaluate(input().copy(candles = input().candles.take(29))))
     }
 
     @Test
@@ -283,8 +283,23 @@ class StockHunterScoringTest {
     }
 
     @Test
-    fun fewerThanSixtyOneSessionsAreRejected() {
-        assertNull(StockHunterScoring.evaluate(input().copy(candles = input().candles.take(60))))
+    fun fewerThanEachHorizonsMinimumSessionsAreRejected() {
+        val cases =
+            listOf(
+                HunterHorizon.SHORT to 14,
+                HunterHorizon.SWING to 29,
+                HunterHorizon.POSITIONAL to 60,
+            )
+        cases.forEach { (horizon, availableCandles) ->
+            val result =
+                StockHunterScoring.evaluate(
+                    input().copy(
+                        candles = input().candles.take(availableCandles),
+                        horizon = horizon,
+                    ),
+                )
+            assertNull(result)
+        }
     }
 
     @Test

@@ -397,6 +397,7 @@ class HunterScanControllerTest {
         }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.horizon = ir.sarmayehyar.domain.HunterHorizon.POSITIONAL
         controller.scan()
         gateway.marketWatchCallback!!(ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now))
 
