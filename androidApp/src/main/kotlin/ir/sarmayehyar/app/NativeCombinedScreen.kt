@@ -189,4 +189,4 @@ private fun Line(text: String) {
 
 private fun percent(value: BigDecimal?): String {
     return value?.let { it.stripTrailingZeros().toPlainString() + "%" } ?: "—"
-  }
+}

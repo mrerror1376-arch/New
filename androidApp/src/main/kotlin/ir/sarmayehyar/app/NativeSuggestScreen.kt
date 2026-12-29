@@ -35,10 +35,11 @@ import java.time.Instant
 
 private fun watchSymbols(context: Context): List<String> {
     return runCatching {
-        val array = JSONArray(
-            context.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
-                .getString("items", "[]"),
-        )
+        val array =
+            JSONArray(
+                context.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
+                    .getString("items", "[]"),
+            )
         List(array.length()) { array.getJSONObject(it).getString("symbol") }
     }.getOrDefault(emptyList())
 }

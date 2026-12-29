@@ -48,10 +48,11 @@ private const val WATCH_KEY = "items"
 
 private fun loadWatch(context: Context): List<WatchItem> {
     return runCatching {
-        val array = JSONArray(
-            context.getSharedPreferences(WATCH_PREFS, Context.MODE_PRIVATE)
-                .getString(WATCH_KEY, "[]"),
-        )
+        val array =
+            JSONArray(
+                context.getSharedPreferences(WATCH_PREFS, Context.MODE_PRIVATE)
+                    .getString(WATCH_KEY, "[]"),
+            )
         List(array.length()) { index ->
             val json = array.getJSONObject(index)
             WatchItem(
@@ -63,7 +64,10 @@ private fun loadWatch(context: Context): List<WatchItem> {
     }.getOrDefault(emptyList())
 }
 
-private fun saveWatch(context: Context, items: List<WatchItem>) {
+private fun saveWatch(
+    context: Context,
+    items: List<WatchItem>,
+) {
     val array = JSONArray()
     items.forEach { item ->
         val json =
