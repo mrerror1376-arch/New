@@ -325,7 +325,11 @@ private fun stockRsi(
     return 100.0 * gains / (gains + losses)
 }
 
-private fun stockScore(value: Double, weight: Int): String = "${(value * weight / 100.0).toInt()} از $weight"
+private fun stockScore(
+    value: Double,
+    weight: Int,
+): String =
+    "${(value * weight / 100.0).toInt()} از $weight"
 
 private fun stockNumber(value: BigDecimal): String = java.text.DecimalFormat("#,##0.##").format(value)
 
