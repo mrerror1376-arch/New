@@ -180,7 +180,7 @@ fun NativeStockDetailsScreen(
             Detail("میانگین ۲۰ جلسه قبل", averageVolume20?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
             Detail("حجم امروز نسبت به میانگین", volumeRatio?.let { "${"%.2f".format(java.util.Locale.US, it)} برابر" } ?: "داده ناکافی")
         }
-        StockDetailCard("حقیقی و حقوقی") {
+        StockDetailCard("جریان پول حقیقی و حقوقی · منبع TSETMC") {
             if (recentFlow == null) {
                 Text("تاریخچه جریان حقیقی و حقوقی در دسترس نیست.", color = StockDetailMuted, fontSize = 11.sp)
             } else {
@@ -210,10 +210,12 @@ fun NativeStockDetailsScreen(
         StockDetailCard("پرونده تحلیلی شکار · سناریوها و شروط") {
             val current = candidate.lastPrice.takeIf { it.isFinite() && it > 0.0 }
             val stop = candidate.suggestedStopPrice.takeIf { it.isFinite() && it > 0.0 }
+
             val resistanceTarget = candidate.resistance.takeIf { it.isFinite() && it > (current ?: 0.0) }
             val yearlyTarget = peakYear?.toDouble()?.takeIf { it.isFinite() && it > (current ?: 0.0) }
             val bullishTarget = yearlyTarget ?: resistanceTarget
             val neutralTarget = resistanceTarget
+
             fun scenarioReturn(target: Double?): String =
                 if (current != null && target != null) {
                     stockPercent((target / current - 1.0) * 100.0)
@@ -221,7 +223,9 @@ fun NativeStockDetailsScreen(
                     "سطح معتبر کافی نیست"
                 }
             fun riskReward(target: Double?): String {
-                if (current == null || stop == null || target == null || current <= stop) return "قابل محاسبه نیست"
+                if (current == null || stop == null || target == null || current <= stop) {
+                    return "قابل محاسبه نیست"
+                }
                 val risk = current - stop
                 if (risk <= 0.0) return "قابل محاسبه نیست"
                 return String.format(java.util.Locale.US, "%.2f", (target - current) / risk)
@@ -231,13 +235,29 @@ fun NativeStockDetailsScreen(
                 color = StockDetailMuted,
                 fontSize = 10.sp,
             )
-            Detail("سناریوی صعودی · هدف تکنیکال", bullishTarget?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
+            Detail(
+                "سناریوی صعودی · هدف تکنیکال",
+                bullishTarget?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی",
+            )
             Detail("بازده تا هدف صعودی", scenarioReturn(bullishTarget))
             Detail("نسبت بازده به ریسک صعودی", riskReward(bullishTarget))
-            Detail("سناریوی خنثی · مقاومت نزدیک", neutralTarget?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "مقاومت بالاتر معتبری موجود نیست")
+            Detail(
+                "سناریوی خنثی · مقاومت نزدیک",
+                neutralTarget?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "مقاومت بالاتر معتبری موجود نیست",
+            )
             Detail("بازده تا مقاومت", scenarioReturn(neutralTarget))
-            Detail("سناریوی نزولی · سطح کنترل ریسک", stop?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "حد ریسک موجود نیست")
-            Detail("فاصله تا سطح کنترل ریسک", if (current != null && stop != null) stockPercent((stop / current - 1.0) * 100.0) else "داده ناکافی")
+            Detail(
+                "سناریوی نزولی · سطح کنترل ریسک",
+                stop?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "حد ریسک موجود نیست",
+            )
+            Detail(
+                "فاصله تا سطح کنترل ریسک",
+                if (current != null && stop != null) {
+                    stockPercent((stop / current - 1.0) * 100.0)
+                } else {
+                    "داده ناکافی"
+                },
+            )
             Detail(
                 "شرط تأیید صعود",
                 if (candidate.breakoutConfirmed && candidate.compressedBelowResistance) {
