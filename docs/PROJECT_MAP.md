@@ -41,7 +41,10 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │       │       ├── NativeBourseActivity.kt
 │       │       ├── NativeAppShell.kt
 │       │       ├── NativeHunterScreen.kt
+│       │       ├── NativeSuggestScreen.kt
+│       │       ├── NativeWatchlistScreen.kt
 │       │       ├── NativeAperScreen.kt
+│       │       ├── NativeCombinedScreen.kt
 │       │       ├── HunterScanController.kt
 │       │       ├── CodalSearchController.kt
 │       │       ├── TsetmcAndroidGateway.kt
@@ -63,9 +66,11 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │   │       │   ├── MarketCandle.kt
 │   │       │   ├── MarketObservation.kt
 │   │       │   ├── MarketSnapshot.kt
+│   │       │   ├── PeakRadar.kt
 │   │       │   ├── OrderBook.kt
 │   │       │   ├── QuarterlyProfitabilityAnalyzer.kt
 │   │       │   ├── StockHunterScoring.kt
+│   │       │   ├── SuggestionScoring.kt
 │   │       │   ├── TechnicalIndicators.kt
 │   │       │   └── TradingDay.kt
 │   │       └── test/kotlin/ir/sarmayehyar/domain/
@@ -75,6 +80,7 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │   │           ├── MarketCandleTest.kt
 │   │           ├── MarketObservationTest.kt
 │   │           ├── MarketSnapshotTest.kt
+│   │           ├── PeakRadarTest.kt
 │   │           ├── OrderBookReconstructorTest.kt
 │   │           ├── QuarterlyProfitabilityAnalyzerTest.kt
 │   │           ├── StockHunterScoringTest.kt
@@ -165,6 +171,8 @@ The tree above groups the repetitive test inventory by package. The authoritativ
 |---|---|---|
 | Android app lifecycle / root screen | `NativeBourseActivity.kt` | Compose entry and gateway lifecycle |
 | Navigation / app shell | `NativeAppShell.kt` | Bourse-only screen composition |
+| Combined symbol analysis | `NativeCombinedScreen.kt` | Codal quarterly fundamentals plus peak radar |
+| Suggestions / watchlist | `NativeSuggestScreen.kt`, `NativeWatchlistScreen.kt` | Bourse suggestions and persisted price alerts |
 | Market overview / symbol detail | `NativeBourseActivity.kt`, `TsetmcAndroidGateway.kt` | UI calls gateway; parsing stays in data |
 | TSETMC transport and endpoints | `TsetmcUrlConnectionTransport.kt`, `TsetmcEndpoints.kt`, `TsetmcRawClient.kt` | HTTP, timeout/size policy, endpoint access |
 | TSETMC parsing/providers | `core/data/.../tsetmc/` | Convert provider payloads to validated domain/data contracts |
@@ -173,6 +181,7 @@ The tree above groups the repetitive test inventory by package. The authoritativ
 | Android Codal integration | `CodalAndroidGateway.kt`, `CodalSearchController.kt` | Android threading and UI orchestration |
 | Stock Hunter orchestration | `HunterScanController.kt`, `NativeHunterScreen.kt` | Scan stages, request lifecycle, display state |
 | Hunter algorithm | `StockHunterScoring.kt` | Domain scoring; do not change without explicit approval |
+| Peak radar / suggestions | `PeakRadar.kt`, `SuggestionScoring.kt` | Deterministic domain analytics and weighted suggestion score |
 | Aper algorithm | `AperPeakScanner.kt`, `NativeAperScreen.kt` | Peak/breakout rules and presentation; preserve baseline |
 | Indicators | `TechnicalIndicators.kt` | Deterministic calculations |
 | Backtesting | `BacktestEngine.kt`, `docs/BACKTESTING.md` | Point-in-time execution simulation and validation |
