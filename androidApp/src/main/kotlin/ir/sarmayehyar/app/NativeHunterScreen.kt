@@ -318,9 +318,10 @@ fun NativeHunterScreen(
                 }
                 state.error?.let { Text(it, color = HunterNegative, fontSize = 11.sp) }
                 if (!state.loading && fundamentalTargets.isNotEmpty()) {
-                    val finished = fundamentalTargets.count {
-                        it in quarterlyBySymbol || it in quarterlyErrors
-                    }
+                    val finished =
+                        fundamentalTargets.count {
+                            it in quarterlyBySymbol || it in quarterlyErrors
+                        }
                     Text(
                         "مرحله ۳ · بنیادی Codal: $finished از ${fundamentalTargets.size} نماد",
                         color = if (finished == fundamentalTargets.size) HunterPositive else HunterMuted,
