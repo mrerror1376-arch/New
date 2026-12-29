@@ -35,11 +35,12 @@ object SuggestionScoring {
         val ma20 = closes.takeLast(20).average()
         val ma50 = closes.takeLast(50).average()
 
-        fun mid(size: Int, end: Int) =
-            (
-                (end - size until end).maxOf { highs[it] } +
-                    (end - size until end).minOf { lows[it] }
-                ) / 2
+        fun mid(size: Int, end: Int): Double {
+            val range = end - size until end
+            val high = range.maxOf { highs[it] }
+            val low = range.minOf { lows[it] }
+            return (high + low) / 2.0
+        }
 
         val cloudEnd = history.size - 26
         val cloud = maxOf((mid(9, cloudEnd) + mid(26, cloudEnd)) / 2, mid(52, cloudEnd))
