@@ -225,48 +225,48 @@ fun NativeHunterScreen(
                         title = "افق شکار",
                         selectedLabel =
                             listOf(
-                            HunterHorizon.SHORT to "کوتاه‌مدت",
-                            HunterHorizon.SWING to "میان‌مدت",
-                            HunterHorizon.POSITIONAL to "بلندمدت",
-                        ).first { it.first == selectedHorizon }.second,
+                                HunterHorizon.SHORT to "کوتاه‌مدت",
+                                HunterHorizon.SWING to "میان‌مدت",
+                                HunterHorizon.POSITIONAL to "بلندمدت",
+                            ).first { it.first == selectedHorizon }.second,
                         options =
                             listOf(
-                            HunterHorizon.SHORT to "کوتاه‌مدت",
-                            HunterHorizon.SWING to "میان‌مدت",
-                            HunterHorizon.POSITIONAL to "بلندمدت",
-                        ),
+                                HunterHorizon.SHORT to "کوتاه‌مدت",
+                                HunterHorizon.SWING to "میان‌مدت",
+                                HunterHorizon.POSITIONAL to "بلندمدت",
+                            ),
                         onSelected = { selectedHorizon = it },
                     )
                     HunterDropdownSelector(
                         title = "ریسک",
                         selectedLabel =
                             listOf(
-                            HunterRisk.LOW to "کم",
-                            HunterRisk.MEDIUM to "متوسط",
-                            HunterRisk.HIGH to "زیاد",
-                        ).first { it.first == selectedRisk }.second,
+                                HunterRisk.LOW to "کم",
+                                HunterRisk.MEDIUM to "متوسط",
+                                HunterRisk.HIGH to "زیاد",
+                            ).first { it.first == selectedRisk }.second,
                         options =
                             listOf(
-                            HunterRisk.LOW to "کم",
-                            HunterRisk.MEDIUM to "متوسط",
-                            HunterRisk.HIGH to "زیاد",
-                        ),
+                                HunterRisk.LOW to "کم",
+                                HunterRisk.MEDIUM to "متوسط",
+                                HunterRisk.HIGH to "زیاد",
+                            ),
                         onSelected = { selectedRisk = it },
                     )
                     HunterDropdownSelector(
                         title = "سبک شکار",
                         selectedLabel =
                             listOf(
-                            HunterMode.ALL to "ترکیبی · کل بورس",
-                            HunterMode.BELOW_PEAK_ZONE to "زیر قله",
-                            HunterMode.ABOVE_PEAK to "بالای قله",
-                        ).first { it.first == selectedMode }.second,
+                                HunterMode.ALL to "ترکیبی · کل بورس",
+                                HunterMode.BELOW_PEAK_ZONE to "زیر قله",
+                                HunterMode.ABOVE_PEAK to "بالای قله",
+                            ).first { it.first == selectedMode }.second,
                         options =
                             listOf(
-                            HunterMode.ALL to "ترکیبی · کل بورس",
-                            HunterMode.BELOW_PEAK_ZONE to "زیر قله",
-                            HunterMode.ABOVE_PEAK to "بالای قله",
-                        ),
+                                HunterMode.ALL to "ترکیبی · کل بورس",
+                                HunterMode.BELOW_PEAK_ZONE to "زیر قله",
+                                HunterMode.ABOVE_PEAK to "بالای قله",
+                            ),
                         onSelected = { selectedMode = it },
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
