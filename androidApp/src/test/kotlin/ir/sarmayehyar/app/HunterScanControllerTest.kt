@@ -217,6 +217,21 @@ class HunterScanControllerTest {
     }
 
     @Test
+    fun mostTradedSymbolsAreScannedFirst() {
+        val gateway = FakeHunterGateway()
+        val controller = HunterScanController(gateway, {}, FakeTimeoutScheduler())
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(quote(1, 100, volume = 10), quote(2, 100, volume = 500)),
+                now,
+            ),
+        )
+
+        assertEquals("INS2", gateway.candleRequests.first().value)
+    }
+
+    @Test
     fun zeroVolumeQuotesAreExcludedButZeroLiveTurnoverIsResolvedFromHistory() {
         val gateway = FakeHunterGateway()
         val states = mutableListOf<HunterScanUiState>()

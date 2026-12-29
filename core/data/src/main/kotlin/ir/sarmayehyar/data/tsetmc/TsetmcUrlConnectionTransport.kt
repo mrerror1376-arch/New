@@ -40,14 +40,33 @@ class TsetmcUrlConnectionTransport(
         val parsed = URI(url)
         require(isAllowedRedirectTarget(parsed)) { "TSETMC transport requires an allowed HTTPS CDN URL" }
         val deadlineNanos = monotonicTimeNanos() + requestTimeoutMillis.toLong() * NANOS_PER_MILLI
-        return try {
-            execute(parsed.toURL(), deadlineNanos, browserProfile = false)
+        var response = fetch(parsed.toURL(), deadlineNanos)
+        var retries = 0
+        // Like Accuracy: the CDN's gateway errors are usually transient.
+        while (response.statusCode in 502..504 && retries < MAX_GATEWAY_RETRIES) {
+            retries++
+            try {
+                Thread.sleep(GATEWAY_RETRY_DELAY_MILLIS * retries)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+            response = fetch(parsed.toURL(), deadlineNanos)
+        }
+        return response
+    }
+
+    private fun fetch(
+        url: URL,
+        deadlineNanos: Long,
+    ): TsetmcHttpResponse =
+        try {
+            execute(url, deadlineNanos, browserProfile = false)
         } catch (error: IOException) {
             // A second profile is useful only for connection-level failures.
             // Never retry an HTTP response or a validation/parsing failure.
-            execute(parsed.toURL(), deadlineNanos, browserProfile = true)
+            execute(url, deadlineNanos, browserProfile = true)
         }
-    }
 
     private fun execute(
         initialUrl: URL,
@@ -157,6 +176,8 @@ class TsetmcUrlConnectionTransport(
         const val DEFAULT_READ_TIMEOUT_MILLIS = 12_000
         const val DEFAULT_REQUEST_TIMEOUT_MILLIS = 20_000
         const val DEFAULT_MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+        const val MAX_GATEWAY_RETRIES = 2
+        const val GATEWAY_RETRY_DELAY_MILLIS = 700L
         const val MAX_REDIRECTS = 3
         const val NANOS_PER_MILLI = 1_000_000L
         const val DEFAULT_USER_AGENT =

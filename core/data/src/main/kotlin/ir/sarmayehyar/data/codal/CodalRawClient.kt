@@ -93,7 +93,8 @@ class CodalRawClient(
                     url,
                     mapOf(
                         "Accept" to "application/json",
-                        "User-Agent" to "Mozilla/5.0 (compatible; Sarmayehyar/1.0)",
+                        "User-Agent" to
+                            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
                     ),
                 )
             when (response.statusCode) {

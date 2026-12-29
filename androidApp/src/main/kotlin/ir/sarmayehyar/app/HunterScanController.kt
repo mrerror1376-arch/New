@@ -225,6 +225,8 @@ class HunterScanController(
                             result.value.asSequence()
                                 .filter { it.symbol.isNotBlank() }
                                 .distinctBy { it.instrumentId.value }
+                                // Most traded first, as in Accuracy; the intraday limit applies to these.
+                                .sortedByDescending { it.tradedVolume ?: BigDecimal.ZERO }
                                 .toList()
                         // Match Accuracy's market universe: traded volume determines eligibility.
                         // qTotCap is optional in some market-watch payload variants; resolve turnover
