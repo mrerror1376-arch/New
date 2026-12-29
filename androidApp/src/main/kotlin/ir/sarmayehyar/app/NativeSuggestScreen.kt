@@ -1,6 +1,5 @@
 package ir.sarmayehyar.app
 
-import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.sarmayehyar.data.provider.MarketWatchQuery
@@ -30,27 +28,16 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.Suggestion
 import ir.sarmayehyar.domain.SuggestionScoring
 import ir.sarmayehyar.domain.normalizeSymbol
-import org.json.JSONArray
 import java.time.Instant
 
-private fun watchSymbols(context: Context): List<String> {
-    return runCatching {
-        val array =
-            JSONArray(
-                context.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
-                    .getString("items", "[]"),
-            )
-        List(array.length()) { array.getJSONObject(it).getString("symbol") }
-    }.getOrDefault(emptyList())
-}
+private const val MAX_PARALLEL_SYMBOLS = 4
 
 @Composable
 fun NativeSuggestScreen(
     gateway: TsetmcAndroidGateway,
     codalGateway: CodalAndroidGateway,
 ) {
-    val context = LocalContext.current
-    var input by remember { mutableStateOf(watchSymbols(context).joinToString("،")) }
+    var input by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Suggestion>>(emptyList()) }
     var status by remember { mutableStateOf<String?>(null) }
     var running by remember { mutableStateOf(false) }
@@ -59,30 +46,52 @@ fun NativeSuggestScreen(
         onDispose { alive[0] = false }
     }
 
-    fun analyze(
-        quotes: List<MarketWatchQuote>,
-        index: Int,
-        skipped: Int,
-    ) {
-        if (!alive[0]) return
-        if (index >= quotes.size) {
+    fun analyzeAll(quotes: List<MarketWatchQuote>) {
+        if (quotes.isEmpty()) {
             running = false
-            status = "تمام شد. بررسی‌نشده: $skipped"
+            status = "نماد واجد شرایطی برای تحلیل پیدا نشد"
             return
         }
-        val quote = quotes[index]
-        status = "تحلیل ${index + 1} از ${quotes.size}: ${quote.symbol}"
-        val now = Instant.now()
-        gateway.fetchDailyCandles(
-            quote.instrumentId,
-            now.minusSeconds(430L * 86_400L),
-            now,
-        ) { candles ->
-            if (candles !is ProviderResult.Success) {
-                analyze(quotes, index + 1, skipped + 1)
+        var nextIndex = 0
+        var completed = 0
+        var active = 0
+        var skipped = 0
+        var launchNext: () -> Unit = {}
+
+        fun finish(suggestion: Suggestion?) {
+            if (!alive[0]) return
+            if (suggestion != null) {
+                results = (results + suggestion).sortedByDescending { it.score }
             } else {
-                gateway.fetchCurrentClientFlow(quote) { flow ->
-                    codalGateway.loadQuarterlyFinancials(quote.symbol) { codal ->
+                skipped++
+            }
+            completed++
+            active--
+            status = "تحلیل $completed از ${quotes.size}"
+            if (completed >= quotes.size) {
+                running = false
+                status = "تمام شد. بررسی‌نشده: $skipped"
+            } else {
+                launchNext()
+            }
+        }
+
+        fun process(quote: MarketWatchQuote) {
+            val now = Instant.now()
+            gateway.fetchDailyCandles(
+                quote.instrumentId,
+                now.minusSeconds(430L * 86_400L),
+                now,
+            ) candles@{ candles ->
+                if (!alive[0]) return@candles
+                if (candles !is ProviderResult.Success) {
+                    finish(null)
+                    return@candles
+                }
+                gateway.fetchCurrentClientFlow(quote) flow@{ flow ->
+                    if (!alive[0]) return@flow
+                    codalGateway.loadQuarterlyFinancials(quote.symbol) codal@{ codal ->
+                        if (!alive[0]) return@codal
                         val history =
                             (codal as? ProviderResult.Success)
                                 ?.value
@@ -95,18 +104,20 @@ fun NativeSuggestScreen(
                                 history?.analysis?.latestEpsYearOverYearGrowthPercent?.toDouble(),
                                 history?.analysis?.latestNetProfitYearOverYearGrowthPercent?.toDouble(),
                             )
-                        if (suggestion != null) {
-                            results = (results + suggestion).sortedByDescending { it.score }
-                        }
-                        analyze(
-                            quotes,
-                            index + 1,
-                            if (suggestion == null) skipped + 1 else skipped,
-                        )
+                        finish(suggestion)
                     }
                 }
             }
         }
+
+        launchNext = {
+            while (alive[0] && active < MAX_PARALLEL_SYMBOLS && nextIndex < quotes.size) {
+                val quote = quotes[nextIndex++]
+                active++
+                process(quote)
+            }
+        }
+        launchNext()
     }
 
     fun start() {
@@ -115,22 +126,22 @@ fun NativeSuggestScreen(
                 .map(::normalizeSymbol)
                 .filter { it.isNotEmpty() }
                 .distinct()
-                .take(40)
-        if (names.isEmpty()) {
-            status = "نمادها را وارد کنید"
-            return
-        }
         running = true
         results = emptyList()
         status = "در حال دریافت تابلو..."
-        gateway.fetchMarketWatch(MarketWatchQuery(showTraded = false)) { market ->
+        gateway.fetchMarketWatch(MarketWatchQuery(showTraded = false)) market@{ market ->
+            if (!alive[0]) return@market
             when (market) {
                 is ProviderResult.Success -> {
-                    analyze(
-                        market.value.filter { normalizeSymbol(it.symbol) in names },
-                        0,
-                        0,
-                    )
+                    val quotes =
+                        market.value.asSequence()
+                            .filter { it.symbol.isNotBlank() && (it.tradedVolume ?: java.math.BigDecimal.ZERO).signum() > 0 }
+                            .filter { names.isEmpty() || normalizeSymbol(it.symbol) in names }
+                            .distinctBy { it.instrumentId.value }
+                            .sortedByDescending { it.tradedVolume ?: java.math.BigDecimal.ZERO }
+                            .toList()
+                    status = "شروع تحلیل ${quotes.size} نماد واجد شرایط"
+                    analyzeAll(quotes)
                 }
 
                 is ProviderResult.Failure -> {
@@ -148,11 +159,11 @@ fun NativeSuggestScreen(
         OutlinedTextField(
             value = input,
             onValueChange = { input = it },
-            label = { Text("نمادها (با ویرگول)") },
+            label = { Text("فیلتر اختیاری نمادها؛ خالی = کل بازار") },
             modifier = Modifier.fillMaxWidth(),
         )
         Button(onClick = ::start, enabled = !running) {
-            Text("ساخت پیشنهادها")
+            Text("شروع تحلیل بنیادی کل بازار")
         }
         status?.let { Text(it, color = Color.Gray, fontSize = 11.sp) }
         Text(

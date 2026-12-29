@@ -152,7 +152,17 @@ class CodalAndroidGateway(
         CodalQuarterlyFinancialsClient(
             search = search,
             sheets = CodalStatementSheetLoader { url, sheetId -> statementSheets.loadSheet(url, sheetId) },
+            maxSearchPages = 100,
+            parallelSheets = 3,
         )
+    private data class CachedQuarterlyHistory(
+        val value: CodalQuarterlyFinancialHistory,
+        val expiresAt: Instant,
+    )
+    private val quarterlyLock = Any()
+    private val quarterlyCache = ConcurrentHashMap<String, CachedQuarterlyHistory>()
+    private val quarterlyInFlight =
+        mutableMapOf<String, MutableList<(ProviderResult<CodalQuarterlyFinancialHistory>) -> Unit>>()
     private val closed = AtomicBoolean(false)
     private val requestSequence = AtomicLong(0L)
     private val pendingCancellations = ConcurrentHashMap<Long, () -> Unit>()
@@ -181,10 +191,60 @@ class CodalAndroidGateway(
         callback: (ProviderResult<CodalStatementSheet>) -> Unit,
     ) = submit(callback) { statementSheets.loadSheet(url, sheetId) }
 
+    /**
+     * Shares one in-flight eight-quarter request per symbol and caches only complete
+     * histories. Partial/error results remain visible to callers but are never
+     * cached as if they were a complete fundamental snapshot.
+     */
     fun loadQuarterlyFinancials(
         symbol: String,
         callback: (ProviderResult<CodalQuarterlyFinancialHistory>) -> Unit,
-    ) = submit(callback) { quarterlyFinancials.loadEightQuarters(symbol) }
+    ) {
+        val normalized = symbol.trim()
+        if (normalized.isEmpty()) {
+            submit(callback) { quarterlyFinancials.loadEightQuarters(normalized) }
+            return
+        }
+        val key = normalized.uppercase(java.util.Locale.ROOT)
+        var cached: CachedQuarterlyHistory? = null
+        var shouldStart = false
+        synchronized(quarterlyLock) {
+            val existing = quarterlyCache[key]
+            if (existing != null && Instant.now().isBefore(existing.expiresAt)) {
+                cached = existing
+            } else {
+                quarterlyCache.remove(key)
+                val callbacks = quarterlyInFlight[key]
+                if (callbacks != null) {
+                    callbacks += callback
+                } else {
+                    quarterlyInFlight[key] = mutableListOf(callback)
+                    shouldStart = true
+                }
+            }
+        }
+        cached?.let { entry ->
+            callbackDispatcher(Runnable {
+                callback(ProviderResult.Success(entry.value, entry.value.receivedAt))
+            })
+            return
+        }
+        if (!shouldStart) return
+        submit({ result ->
+            val callbacks =
+                synchronized(quarterlyLock) {
+                    if (result is ProviderResult.Success && result.value.isComplete) {
+                        quarterlyCache[key] =
+                            CachedQuarterlyHistory(
+                                result.value,
+                                Instant.now().plusSeconds(QUARTERLY_CACHE_TTL_SECONDS),
+                            )
+                    }
+                    quarterlyInFlight.remove(key).orEmpty().toList()
+                }
+            callbacks.forEach { it(result) }
+        }) { quarterlyFinancials.loadEightQuarters(normalized) }
+    }
 
     fun loadCompanies(callback: (ProviderResult<List<CodalReferenceEntry>>) -> Unit) = submit(callback) { referenceData.companies() }
 
@@ -276,6 +336,10 @@ class CodalAndroidGateway(
         ProviderResult.Failure(
             ProviderFailure(ProviderFailureKind.UNKNOWN, message, Instant.now(), retryable = false),
         )
+
+    private companion object {
+        const val QUARTERLY_CACHE_TTL_SECONDS = 900L
+    }
 
     override fun close() {
         if (closed.compareAndSet(false, true)) {

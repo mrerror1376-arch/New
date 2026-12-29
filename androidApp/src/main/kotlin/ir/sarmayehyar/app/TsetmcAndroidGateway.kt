@@ -70,6 +70,12 @@ class TsetmcAndroidGateway(
     private val marketWatchProvider: MarketWatchProvider = TsetmcMarketWatchProvider(client)
     private val tradingStatusProvider = TsetmcTradingStatusProvider(client)
     private val industryIndexProvider = TsetmcIndustryIndexProvider(client)
+    private data class CachedInstrumentDetails(
+        val value: InstrumentDetails,
+        val receivedAt: Instant,
+        val expiresAt: Instant,
+    )
+    private val instrumentDetailsCache = ConcurrentHashMap<String, CachedInstrumentDetails>()
     private val closed = AtomicBoolean(false)
     private val requestSequence = AtomicLong(0L)
     private val pendingCancellations = ConcurrentHashMap<Long, () -> Unit>()
@@ -79,10 +85,31 @@ class TsetmcAndroidGateway(
         callback: (ProviderResult<List<InstrumentSearchResult>>) -> Unit,
     ) = submit(callback) { searchProvider.search(InstrumentSearchQuery(text)) }
 
-    fun fetchInstrumentDetails(
+    override fun fetchInstrumentDetails(
         instrumentId: InstrumentId,
         callback: (ProviderResult<InstrumentDetails>) -> Unit,
-    ) = submit(callback) { instrumentDetailsProvider.fetchDetails(instrumentId) }
+    ) {
+        val key = instrumentId.value
+        val cached = instrumentDetailsCache[key]
+        if (cached != null && Instant.now().isBefore(cached.expiresAt)) {
+            callbackDispatcher(Runnable {
+                callback(ProviderResult.Success(cached.value, cached.receivedAt))
+            })
+            return
+        }
+        instrumentDetailsCache.remove(key)
+        submit({ result ->
+            if (result is ProviderResult.Success) {
+                instrumentDetailsCache[key] =
+                    CachedInstrumentDetails(
+                        value = result.value,
+                        receivedAt = result.receivedAt,
+                        expiresAt = Instant.now().plusSeconds(INSTRUMENT_DETAILS_CACHE_TTL_SECONDS),
+                    )
+            }
+            callback(result)
+        }) { instrumentDetailsProvider.fetchDetails(instrumentId) }
+    }
 
     override fun fetchDailyCandles(
         instrumentId: InstrumentId,
@@ -284,6 +311,10 @@ class TsetmcAndroidGateway(
         ProviderResult.Failure(
             ProviderFailure(kind, message, Instant.now(), retryable),
         )
+
+    private companion object {
+        const val INSTRUMENT_DETAILS_CACHE_TTL_SECONDS = 86_400L
+    }
 
     override fun close() {
         if (closed.compareAndSet(false, true)) {

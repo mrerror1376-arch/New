@@ -94,7 +94,7 @@ data class CodalQuarterlyFinancialHistory(
 class CodalQuarterlyFinancialsClient(
     private val search: CodalDisclosureSearchPageProvider,
     private val sheets: CodalStatementSheetLoader,
-    private val maxSearchPages: Int = 20,
+    private val maxSearchPages: Int = 100,
     private val sheetId: Int = 1,
     private val clock: () -> Instant = Instant::now,
     private val monotonicTimeMillis: () -> Long = { System.nanoTime() / 1_000_000L },

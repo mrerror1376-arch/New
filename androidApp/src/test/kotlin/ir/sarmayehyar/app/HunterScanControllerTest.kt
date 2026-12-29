@@ -1,6 +1,7 @@
 package ir.sarmayehyar.app
 
 import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
+import ir.sarmayehyar.data.provider.InstrumentDetails
 import ir.sarmayehyar.data.provider.MarketWatchQuery
 import ir.sarmayehyar.data.provider.MarketWatchQuote
 import ir.sarmayehyar.data.provider.ProviderFailure
@@ -37,6 +38,7 @@ class HunterScanControllerTest {
         assertEquals(24, states.last().universeCount)
         assertEquals(24, states.last().evaluatedCount)
         assertEquals(0, states.last().skippedCount)
+        assertTrue(gateway.detailsRequests.isEmpty())
         val provenance = states.last().candidates.first().provenance!!
         assertEquals(now, provenance.marketWatchReceivedAt)
         assertEquals(20261223, provenance.marketWatchEventDate)
@@ -44,6 +46,35 @@ class HunterScanControllerTest {
         assertEquals(now, provenance.candlesReceivedAt)
         assertEquals(now, provenance.clientFlowReceivedAt)
         assertNull(provenance.clientFlowTradingDate)
+        assertFalse(states.last().loading)
+    }
+
+    @Test
+    fun selectedIndustryLoadsDetailsLazilyAndFiltersScoredCandidates() {
+        val gateway = FakeHunterGateway()
+        gateway.detailsOverride = { id ->
+            ProviderResult.Success(
+                instrumentDetails(
+                    id,
+                    if (id.value == "INS1") "محصولات شیمیایی" else "فلزات اساسی",
+                ),
+                now,
+            )
+        }
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.selectedIndustryName = "محصولات شیمیایی"
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(quote(1, 60_000_000_000L), quote(2, 60_000_000_000L)),
+                now,
+            ),
+        )
+
+        assertEquals(listOf("INS1", "INS2"), gateway.detailsRequests.map { it.value })
+        assertEquals(listOf("SYMB"), states.last().candidates.map { it.symbol })
+        assertEquals(1, states.last().skippedCount)
         assertFalse(states.last().loading)
     }
 
@@ -876,6 +907,25 @@ class HunterScanControllerTest {
             naturalBuyCount = 10, legalBuyCount = 0, naturalSellCount = 10, legalSellCount = 0,
         )
 
+    private fun instrumentDetails(instrumentId: InstrumentId, sectorName: String) =
+        InstrumentDetails(
+            instrumentId = instrumentId,
+            symbol = "SYM",
+            fullName = "Test symbol",
+            isin = null,
+            marketTitle = null,
+            marketFlow = null,
+            totalShares = null,
+            baseVolume = null,
+            eps = null,
+            sectorPe = null,
+            priceToSales = null,
+            sectorName = sectorName,
+            minimumPriceLimit = null,
+            maximumPriceLimit = null,
+            dataDate = null,
+        )
+
     private fun quote(
         number: Int,
         value: Long,
@@ -915,9 +965,24 @@ class HunterScanControllerTest {
         var throwCandles = false
         var throwFlow = false
         val intradayRequests = mutableListOf<InstrumentId>()
+        val detailsRequests = mutableListOf<InstrumentId>()
+        var detailsOverride: ((InstrumentId) -> ProviderResult<InstrumentDetails>)? = null
         var intradayOverride: ProviderResult<Map<CandleInterval, List<MarketCandle>>>? = null
         var deferIntraday = false
         val pendingIntradayCallbacks = mutableListOf<(ProviderResult<Map<CandleInterval, List<MarketCandle>>>) -> Unit>()
+
+        override fun fetchInstrumentDetails(
+            instrumentId: InstrumentId,
+            callback: (ProviderResult<InstrumentDetails>) -> Unit,
+        ) {
+            detailsRequests += instrumentId
+            callback(
+                detailsOverride?.invoke(instrumentId)
+                    ?: ProviderResult.Failure(
+                        ProviderFailure(ProviderFailureKind.NOT_FOUND, "details unavailable", now, false),
+                    ),
+            )
+        }
 
         override fun fetchMarketWatch(
             query: MarketWatchQuery,

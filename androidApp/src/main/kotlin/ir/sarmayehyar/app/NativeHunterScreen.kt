@@ -1,6 +1,7 @@
 package ir.sarmayehyar.app
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,9 +16,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
+import ir.sarmayehyar.data.provider.MarketIndustryIndex
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.HunterHorizon
@@ -57,6 +62,9 @@ fun NativeHunterScreen(
     var selectedHorizon by remember { mutableStateOf(HunterHorizon.SWING) }
     var selectedRisk by remember { mutableStateOf(HunterRisk.MEDIUM) }
     var selectedMode by remember { mutableStateOf(HunterMode.ALL) }
+    var industryIndices by remember { mutableStateOf<List<MarketIndustryIndex>>(emptyList()) }
+    var selectedIndustryName by remember { mutableStateOf<String?>(null) }
+    var industryMenuExpanded by remember { mutableStateOf(false) }
     var quarterlyBySymbol by remember { mutableStateOf<Map<String, CodalQuarterlyFinancialHistory>>(emptyMap()) }
     var quarterlyLoadingSymbols by remember { mutableStateOf<Set<String>>(emptySet()) }
     var quarterlyErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -100,6 +108,14 @@ fun NativeHunterScreen(
                     it.allowClosedMarket = true
                 }
         }
+    LaunchedEffect(gateway) {
+        gateway.fetchIndustryIndices { result ->
+            if (result is ProviderResult.Success) {
+                industryIndices = result.value.distinctBy { it.name }.sortedBy { it.name }
+            }
+        }
+    }
+
     DisposableEffect(controller) {
         screenGeneration += 1
         screenActive = true
@@ -142,6 +158,44 @@ fun NativeHunterScreen(
                     fontSize = 11.sp,
                     lineHeight = 19.sp,
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("فیلتر صنعت", color = HunterMuted, fontSize = 10.sp)
+                    Spacer(Modifier.padding(horizontal = 3.dp))
+                    Box {
+                        Button(
+                            onClick = { industryMenuExpanded = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292929)),
+                        ) {
+                            Text(selectedIndustryName ?: "همه صنایع", color = Color.White)
+                        }
+                        DropdownMenu(
+                            expanded = industryMenuExpanded,
+                            onDismissRequest = { industryMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("همه صنایع") },
+                                onClick = {
+                                    selectedIndustryName = null
+                                    industryMenuExpanded = false
+                                },
+                            )
+                            industryIndices.forEach { industry ->
+                                DropdownMenuItem(
+                                    text = { Text(industry.name) },
+                                    onClick = {
+                                        selectedIndustryName = industry.name
+                                        industryMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        if (industryIndices.isEmpty()) "فهرست صنعت در دسترس نیست" else "${industryIndices.size} شاخص",
+                        color = HunterMuted,
+                        fontSize = 9.sp,
+                    )
+                }
                 Text("افق شکار", color = HunterMuted, fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf(
@@ -201,6 +255,7 @@ fun NativeHunterScreen(
                             controller.horizon = selectedHorizon
                             controller.risk = selectedRisk
                             controller.mode = selectedMode
+                            controller.selectedIndustryName = selectedIndustryName
                             controller.scan()
                         },
                         enabled = !state.loading,

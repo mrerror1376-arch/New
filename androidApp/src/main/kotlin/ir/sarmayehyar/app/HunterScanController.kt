@@ -3,6 +3,7 @@ package ir.sarmayehyar.app
 import android.os.Handler
 import android.os.Looper
 import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
+import ir.sarmayehyar.data.provider.InstrumentDetails
 import ir.sarmayehyar.data.provider.MarketWatchQuery
 import ir.sarmayehyar.data.provider.MarketWatchQuote
 import ir.sarmayehyar.data.provider.ProviderFailure
@@ -61,6 +62,22 @@ private class MainThreadHunterScanTimeoutScheduler : HunterScanTimeoutScheduler 
 }
 
 interface HunterScanGateway {
+    fun fetchInstrumentDetails(
+        instrumentId: InstrumentId,
+        callback: (ProviderResult<InstrumentDetails>) -> Unit,
+    ) {
+        callback(
+            ProviderResult.Failure(
+                ProviderFailure(
+                    ProviderFailureKind.PROVIDER_UNAVAILABLE,
+                    "Instrument details are not supported by this gateway",
+                    Instant.now(),
+                    false,
+                ),
+            ),
+        )
+    }
+
     fun fetchMarketWatch(
         query: MarketWatchQuery = MarketWatchQuery(),
         callback: (ProviderResult<List<MarketWatchQuote>>) -> Unit,
@@ -203,6 +220,9 @@ class HunterScanController(
     /** اگر امروز معامله‌ای نبود، با آخرین روز معاملاتی اسکن شود. */
     var allowClosedMarket: Boolean = false
 
+    /** Null means all industries. Details are fetched only after scoring and only for candidates. */
+    var selectedIndustryName: String? = null
+
     private var generation = 0
     private var state = HunterScanUiState()
     private var disposed = false
@@ -336,7 +356,7 @@ class HunterScanController(
                                             compareByDescending<StockHunterCandidate> { it.score }
                                                 .thenByDescending { it.turnoverRial },
                                         )
-                                    publish(
+                                    val completedState =
                                         HunterScanUiState(
                                             candidates = scored,
                                             intradayByInstrument = intradayByInstrument.toMap(),
@@ -351,8 +371,13 @@ class HunterScanController(
                                                 },
                                             receivedAt = now,
                                             closedMarket = closedMarket,
-                                        ),
-                                    )
+                                        )
+                                    val industry = selectedIndustryName?.trim()?.takeIf { it.isNotEmpty() }
+                                    if (industry == null || scored.isEmpty()) {
+                                        publish(completedState)
+                                    } else {
+                                        filterCandidatesByIndustry(token, industry, scored, completedState)
+                                    }
                                     return
                                 }
                                 if (nextIndex >= shortlist.size) return
@@ -567,6 +592,83 @@ class HunterScanController(
             if (finishMarketWatch()) publish(HunterScanUiState(error = "دریافت اطلاعات بازار ناموفق بود"))
         }
     }
+
+    /**
+     * Industry metadata is deliberately lazy: the market-wide scan and the
+     * default "all industries" mode never request instrument details.
+     * Only already-scored candidates are resolved, with bounded concurrency.
+     */
+    private fun filterCandidatesByIndustry(
+        token: Int,
+        industryName: String,
+        candidates: List<StockHunterCandidate>,
+        baseState: HunterScanUiState,
+    ) {
+        val normalizedTarget = normalizeIndustryName(industryName)
+        if (normalizedTarget.isEmpty()) {
+            publish(baseState.copy(error = "نام صنعت معتبر نیست"))
+            return
+        }
+        val matches = mutableListOf<StockHunterCandidate>()
+        var nextIndex = 0
+        var completed = 0
+        val parallelism = 4
+        var launchNext: () -> Unit = {}
+
+        fun finish() {
+            if (disposed || token != generation) return
+            completed++
+            if (completed == candidates.size) {
+                val filtered = matches.toList().sortedWith(
+                    compareByDescending<StockHunterCandidate> { it.score }
+                        .thenByDescending { it.turnoverRial },
+                )
+                publish(
+                    baseState.copy(
+                        candidates = filtered,
+                        skippedCount = baseState.skippedCount + candidates.size - filtered.size,
+                        error = if (filtered.isEmpty()) "در صنعت انتخاب‌شده نامزد معتبر پیدا نشد" else null,
+                    ),
+                )
+                return
+            }
+            launchNext()
+        }
+
+        fun request(candidate: StockHunterCandidate) {
+            try {
+                gateway.fetchInstrumentDetails(candidate.instrumentId) { result ->
+                    if (disposed || token != generation) return@fetchInstrumentDetails
+                    val details = (result as? ProviderResult.Success)?.value
+                    if (details != null &&
+                        details.instrumentId == candidate.instrumentId &&
+                        normalizeIndustryName(details.sectorName.orEmpty()) == normalizedTarget
+                    ) {
+                        matches += candidate
+                    }
+                    finish()
+                }
+            } catch (_: Exception) {
+                finish()
+            }
+        }
+
+        launchNext = {
+            if (!disposed && token == generation) {
+                while (nextIndex < candidates.size && nextIndex - completed < parallelism) {
+                    request(candidates[nextIndex++])
+                }
+            }
+        }
+        launchNext()
+    }
+
+    private fun normalizeIndustryName(value: String): String =
+        value.trim()
+            .replace("ي", "ی")
+            .replace("ك", "ک")
+            .replace(Regex("\\s+"), "")
+            .replace("‌", "")
 
     fun invalidate() {
         if (!disposed) {
