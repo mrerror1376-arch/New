@@ -19,12 +19,12 @@ class FinancialHealthScoringTest {
         val result =
             FinancialHealthScoring.evaluate(
                 healthyInput().copy(
-                operatingCashFlow = null,
-                currentLiabilities = null,
-                retainedEarnings = null,
-                priorRevenue = null,
-            ),
-        )
+                    operatingCashFlow = null,
+                    currentLiabilities = null,
+                    retainedEarnings = null,
+                    priorRevenue = null,
+                ),
+            )
         assertEquals(3, result.piotroskiKnown)
         assertNull(result.piotroskiSignals[1])
         assertNull(result.piotroskiSignals[3])
@@ -45,11 +45,11 @@ class FinancialHealthScoringTest {
 
     private fun healthyInput() =
         FinancialHealthInput(
-        currentAssets = 80.0, currentLiabilities = 40.0, retainedEarnings = 30.0,
-        operatingIncome = 20.0, totalAssets = 100.0, totalEquity = 50.0,
-        totalLiabilities = 50.0, netIncome = 15.0, operatingCashFlow = 18.0,
-        grossProfit = 40.0, revenue = 100.0, priorTotalAssets = 90.0,
-        priorTotalLiabilities = 60.0, priorNetIncome = 8.0, priorGrossProfit = 30.0,
-        priorRevenue = 80.0, priorCurrentAssets = 60.0, priorCurrentLiabilities = 40.0,
-    )
+            currentAssets = 80.0, currentLiabilities = 40.0, retainedEarnings = 30.0,
+            operatingIncome = 20.0, totalAssets = 100.0, totalEquity = 50.0,
+            totalLiabilities = 50.0, netIncome = 15.0, operatingCashFlow = 18.0,
+            grossProfit = 40.0, revenue = 100.0, priorTotalAssets = 90.0,
+            priorTotalLiabilities = 60.0, priorNetIncome = 8.0, priorGrossProfit = 30.0,
+            priorRevenue = 80.0, priorCurrentAssets = 60.0, priorCurrentLiabilities = 40.0,
+        )
 }
