@@ -76,10 +76,14 @@ fun NativeHunterScreen(
     var selectedForDetails by remember { mutableStateOf<StockHunterCandidate?>(null) }
     var screenActive by remember { mutableStateOf(true) }
     var screenGeneration by remember { mutableStateOf(0L) }
+    // Codal responses belong to one scan only; late responses from an older scan must not
+    // populate the next scan or silently become its fundamental score.
+    var fundamentalDataGeneration by remember { mutableStateOf(0L) }
 
     fun loadQuarterlyFinancials(symbol: String) {
         if (!screenActive || symbol in quarterlyLoadingSymbols) return
-        val requestGeneration = screenGeneration
+        val lifecycleGeneration = screenGeneration
+        val requestGeneration = fundamentalDataGeneration
         quarterlyLoadingSymbols = quarterlyLoadingSymbols + symbol
         quarterlyErrors = quarterlyErrors - symbol
         // Never leave an older fundamental snapshot visible as if it were the result
@@ -89,7 +93,9 @@ fun NativeHunterScreen(
             codalGateway.loadQuarterlyFinancials(symbol) { response ->
                 // A callback from a previous screen lifecycle must not overwrite
                 // state after this screen has been disposed and later re-entered.
-                if (screenActive && screenGeneration == requestGeneration) {
+                if (screenActive && screenGeneration == lifecycleGeneration &&
+                    fundamentalDataGeneration == requestGeneration
+                ) {
                     quarterlyLoadingSymbols = quarterlyLoadingSymbols - symbol
                     when (response) {
                         is ProviderResult.Success -> {
@@ -118,7 +124,9 @@ fun NativeHunterScreen(
                 }
             }
         } catch (_: Exception) {
-            if (screenActive && screenGeneration == requestGeneration) {
+            if (screenActive && screenGeneration == lifecycleGeneration &&
+                fundamentalDataGeneration == requestGeneration
+            ) {
                 quarterlyLoadingSymbols = quarterlyLoadingSymbols - symbol
                 quarterlyErrors = quarterlyErrors + (symbol to "شروع درخواست کدال ناموفق بود")
             }
@@ -308,6 +316,14 @@ fun NativeHunterScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
                             onClick = {
+                                // A new scan must not reuse Codal data or errors from a prior run.
+                                // Increment first so any in-flight callbacks from the old scan are ignored.
+                                fundamentalDataGeneration++
+                                quarterlyBySymbol = emptyMap()
+                                quarterlyLoadingSymbols = emptySet()
+                                quarterlyErrors = emptyMap()
+                                fundamentalTargets = emptySet()
+                                fundamentalScanStartedFor = emptySet()
                                 controller.horizon = selectedHorizon
                                 controller.risk = selectedRisk
                                 controller.mode = selectedMode
