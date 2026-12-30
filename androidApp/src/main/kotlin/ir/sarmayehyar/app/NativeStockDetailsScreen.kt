@@ -145,7 +145,8 @@ fun NativeStockDetailsScreen(
     val averageVolume20 = volumes.dropLast(1).takeLast(20).takeIf { it.size == 20 }?.average()
     val volumeRatio = if (averageVolume20 != null && averageVolume20 > 0 && volumes.isNotEmpty()) volumes.last() / averageVolume20 else null
     val recentFlow = clientHistory?.lastOrNull()
-    val monthFlow = clientHistory?.takeLast(20)?.fold(BigDecimal.ZERO) { acc, item -> acc + item.naturalNetValue }
+    val recentFlowHistory = clientHistory?.takeLast(20).orEmpty()
+    val monthFlow = recentFlowHistory.fold(BigDecimal.ZERO) { acc, item -> acc + item.naturalNetValue }
     val monthLegalFlow = clientHistory?.takeLast(20)?.fold(BigDecimal.ZERO) { acc, item -> acc + item.legalNetValue }
 
     Column(
@@ -238,8 +239,12 @@ fun NativeStockDetailsScreen(
                 Detail("حجم فروش حقوقی", stockNumber(recentFlow.legalSellVolume))
                 Detail("تعداد خریدار / فروشنده حقوقی", "${recentFlow.legalBuyCount} / ${recentFlow.legalSellCount}")
                 Detail("خالص خرید حقوقی", stockMoney(recentFlow.legalNetValue))
-                Detail("جریان حقیقی ۲۰ جلسه اخیر", monthFlow?.let(::stockMoney) ?: "ناموجود")
-                Detail("جریان حقوقی ۲۰ جلسه اخیر", monthLegalFlow?.let(::stockMoney) ?: "ناموجود")
+                Detail("خالص پول حقیقی · ۲۰ جلسه اخیر", stockMoney(monthFlow))
+                Detail("جریان حقوقی · ۲۰ جلسه اخیر", monthLegalFlow?.let(::stockMoney) ?: "ناموجود")
+                if (recentFlowHistory.isNotEmpty()) {
+                    Text("روند خالص پول حقیقی در ۲۰ جلسه اخیر", color = StockDetailMuted, fontSize = 11.sp)
+                    StockFlowChart(recentFlowHistory.map { it.naturalNetValue })
+                }
             }
         }
         StockDetailCard("عرضه و تقاضا · داده خام Best Limits از TSETMC") {
@@ -287,6 +292,36 @@ fun NativeStockDetailsScreen(
                 val sellQueue = levels.mapNotNull { it.sellVolume }.fold(BigDecimal.ZERO, BigDecimal::add)
                 Detail("مجموع حجم سطوح خرید برگشتی", stockNumber(buyQueue))
                 Detail("مجموع حجم سطوح فروش برگشتی", stockNumber(sellQueue))
+                val upperLimit = instrument?.maximumPriceLimit
+                val lowerLimit = instrument?.minimumPriceLimit
+                val buyQueueLevels = levels.filter { level ->
+                    upperLimit != null && level.buyPrice?.compareTo(upperLimit) == 0
+                }
+                val sellQueueLevels = levels.filter { level ->
+                    lowerLimit != null && level.sellPrice?.compareTo(lowerLimit) == 0
+                }
+                val buyQueueAtLimit =
+                    buyQueueLevels.mapNotNull { it.buyVolume }.fold(BigDecimal.ZERO, BigDecimal::add)
+                val sellQueueAtLimit =
+                    sellQueueLevels.mapNotNull { it.sellVolume }.fold(BigDecimal.ZERO, BigDecimal::add)
+                val buyQueueOrders = buyQueueLevels.sumOf { it.buyOrderCount ?: 0 }
+                val sellQueueOrders = sellQueueLevels.sumOf { it.sellOrderCount ?: 0 }
+                Detail(
+                    "صف خرید در سقف مجاز",
+                    if (upperLimit == null) "دامنه قیمت ناموجود" else stockNumber(buyQueueAtLimit),
+                )
+                Detail(
+                    "تعداد سفارش‌های صف خرید",
+                    if (upperLimit == null) "نامشخص" else buyQueueOrders.toString(),
+                )
+                Detail(
+                    "صف فروش در کف مجاز",
+                    if (lowerLimit == null) "دامنه قیمت ناموجود" else stockNumber(sellQueueAtLimit),
+                )
+                Detail(
+                    "تعداد سفارش‌های صف فروش",
+                    if (lowerLimit == null) "نامشخص" else sellQueueOrders.toString(),
+                )
             }
         }
         StockDetailCard("بنیادی · کدال") {
@@ -363,6 +398,36 @@ private fun Detail(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, modifier = Modifier.weight(1f), color = StockDetailMuted, fontSize = 13.sp)
         Text(value, color = Color.White, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun StockFlowChart(values: List<BigDecimal>) {
+    Canvas(Modifier.fillMaxWidth().height(100.dp)) {
+        val numericValues = values.map { it.toDouble() }
+        val maximum = numericValues.filter { it.isFinite() }.maxOfOrNull { kotlin.math.abs(it) }
+            ?.takeIf { it > 0.0 } ?: return@Canvas
+        val zeroY = size.height / 2f
+        drawRect(
+            color = StockDetailMuted.copy(alpha = 0.45f),
+            topLeft = Offset(0f, zeroY),
+            size = Size(size.width, 1f),
+        )
+        val gap = 3.dp.toPx()
+        val barWidth = ((size.width - gap * (numericValues.size - 1)) / numericValues.size).coerceAtLeast(1f)
+        numericValues.forEachIndexed { index, value ->
+            if (!value.isFinite() || value == 0.0) return@forEachIndexed
+            val barHeight = (size.height * 0.44f * (kotlin.math.abs(value) / maximum).toFloat())
+                .coerceIn(1f, size.height * 0.44f)
+            drawRect(
+                color = if (value > 0.0) StockDetailAccent else Color(0xFFF04452),
+                topLeft = Offset(
+                    index * (barWidth + gap),
+                    if (value > 0.0) zeroY - barHeight else zeroY,
+                ),
+                size = Size(barWidth, barHeight),
+            )
+        }
     }
 }
 
