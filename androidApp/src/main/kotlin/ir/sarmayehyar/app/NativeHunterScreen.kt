@@ -256,12 +256,17 @@ fun NativeHunterScreen(
                                     if (screenActive && token == fundamentalFirstGeneration) {
                                         active--
                                         completed++
-                                        when (history?.let(::classifyFundamentalHistory) ?: FundamentalScreenResult.BORDERLINE) {
+                                        val screeningResult =
+                                            history?.let(::classifyFundamentalHistory)
+                                                ?: FundamentalScreenResult.BORDERLINE
+                                        when (screeningResult) {
                                             FundamentalScreenResult.ACCEPTED -> { accepted++; allowed.add(symbol) }
                                             FundamentalScreenResult.BORDERLINE -> { borderline++; allowed.add(symbol) }
                                             FundamentalScreenResult.REJECTED -> rejected++
                                         }
-                                        fundamentalFirstProgress = "غربال بنیادی: " + completed + " از " + symbols.size + " · قبول " + accepted + " · مرزی " + borderline + " · رد " + rejected
+                                        fundamentalFirstProgress =
+                                            "غربال بنیادی: $completed از ${symbols.size} · " +
+                                            "قبول $accepted · مرزی $borderline · رد $rejected"
                                         if (completed == symbols.size && active == 0) {
                                             preparingFundamentalFirst = false
                                             beginTechnicalScan(allowed)
@@ -445,7 +450,8 @@ fun NativeHunterScreen(
                     )
                     HunterDropdownSelector(
                         title = "ترتیب اجرا",
-                        selectedLabel = if (selectedScanOrder == HunterScanOrder.TECHNICAL_FIRST) "تکنیکال‌اول" else "بنیادی‌اول",
+                        selectedLabel =
+                            if (selectedScanOrder == HunterScanOrder.TECHNICAL_FIRST) "تکنیکال‌اول" else "بنیادی‌اول",
                         options = listOf(
                             HunterScanOrder.TECHNICAL_FIRST to "تکنیکال‌اول",
                             HunterScanOrder.FUNDAMENTAL_FIRST to "بنیادی‌اول",
