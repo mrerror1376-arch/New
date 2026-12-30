@@ -40,6 +40,7 @@ import ir.sarmayehyar.domain.HunterHorizon
 import ir.sarmayehyar.domain.HunterMode
 import ir.sarmayehyar.domain.HunterRisk
 import ir.sarmayehyar.domain.StockHunterCandidate
+import ir.sarmayehyar.domain.StockHunterScoring
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -91,7 +92,27 @@ fun NativeHunterScreen(
                 if (screenActive && screenGeneration == requestGeneration) {
                     quarterlyLoadingSymbols = quarterlyLoadingSymbols - symbol
                     when (response) {
-                        is ProviderResult.Success -> quarterlyBySymbol = quarterlyBySymbol + (symbol to response.value)
+                        is ProviderResult.Success -> {
+                            val history = response.value
+                            quarterlyBySymbol = quarterlyBySymbol + (symbol to history)
+                            val epsGrowth =
+                                history.takeIf { it.isComplete }
+                                    ?.analysis
+                                    ?.latestEpsYearOverYearGrowthPercent
+                                    ?.toDouble()
+                            val rescored =
+                                state.candidates.map { candidate ->
+                                    if (candidate.symbol == symbol) {
+                                        StockHunterScoring.applyFundamentalScore(candidate, epsGrowth)
+                                    } else {
+                                        candidate
+                                    }
+                                }.sortedWith(
+                                    compareByDescending<StockHunterCandidate> { it.score }
+                                        .thenByDescending { it.turnoverRial },
+                                )
+                            state = state.copy(candidates = rescored)
+                        }
                         is ProviderResult.Failure -> quarterlyErrors = quarterlyErrors + (symbol to response.error.message)
                     }
                 }
@@ -459,7 +480,7 @@ private fun HunterCandidateRow(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Detail("قدرت خریدار", candidate.buyerPower?.let { formatDecimal(it) } ?: "—")
                 Detail("حجم نسبی", formatDecimal(candidate.volumeRatio))
-                Detail("RSI ۱۴", formatDecimal(candidate.rsi14))
+                Detail("امتیاز بنیادی · ۲۵٪", formatDecimal(candidate.breakdown.fundamentalNeutral))
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),

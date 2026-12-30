@@ -69,17 +69,20 @@ data class HunterScoreBreakdown(
     val turnover: Double,
     val fundamentalNeutral: Double = 50.0,
 ) {
-    fun weightedTotal(): Int =
-        (
-            flow * 0.25 +
-                volume * 0.12 +
-                relativeStrength * 0.12 +
-                breakout * 0.12 +
-                rsiMacd * 0.12 +
-                ichimoku * 0.10 +
-                turnover * 0.10 +
-                fundamentalNeutral * 0.07
+    fun weightedTotal(): Int {
+        // Preserve the relative technical weights while assigning Codal fundamentals 25%.
+        val technicalScale = 0.75 / 0.93
+        return (
+            flow * 0.25 * technicalScale +
+                volume * 0.12 * technicalScale +
+                relativeStrength * 0.12 * technicalScale +
+                breakout * 0.12 * technicalScale +
+                rsiMacd * 0.12 * technicalScale +
+                ichimoku * 0.10 * technicalScale +
+                turnover * 0.10 * technicalScale +
+                fundamentalNeutral * 0.25
         ).roundToInt().coerceIn(0, 100)
+    }
 }
 
 data class HunterDataProvenance(
@@ -135,6 +138,32 @@ data class HunterInput(
 
 object StockHunterScoring {
     private const val EPSILON = 1e-9
+
+    /**
+     * CAN SLIM's 25% quarterly EPS growth threshold maps to 75/100.
+     * Missing or unverified Codal growth stays neutral at 50; it is never
+     * interpreted as zero growth or as a failed fundamental result.
+     */
+    fun fundamentalScoreFromEpsGrowth(growthPercent: Double?): Double =
+        growthPercent
+            ?.takeIf { it.isFinite() }
+            ?.let { (50.0 + it).coerceIn(0.0, 100.0) }
+            ?: 50.0
+
+    /** Applies a verified Codal EPS growth result and recalculates the total score. */
+    fun applyFundamentalScore(
+        candidate: StockHunterCandidate,
+        epsGrowthPercent: Double?,
+    ): StockHunterCandidate {
+        val updatedBreakdown =
+            candidate.breakdown.copy(
+                fundamentalNeutral = fundamentalScoreFromEpsGrowth(epsGrowthPercent),
+            )
+        return candidate.copy(
+            breakdown = updatedBreakdown,
+            score = updatedBreakdown.weightedTotal(),
+        )
+    }
 
     /**
      * Calculates one symbol's one-month return on the same adjusted-price basis

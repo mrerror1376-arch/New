@@ -163,6 +163,26 @@ class StockHunterScoringTest {
     }
 
     @Test
+    fun verifiedCodalEpsGrowthControlsTwentyFivePercentOfHunterScore() {
+        val candidate = StockHunterScoring.evaluate(input())
+        assertNotNull(candidate)
+
+        assertEquals(50.0, StockHunterScoring.fundamentalScoreFromEpsGrowth(null), 0.0001)
+        assertEquals(75.0, StockHunterScoring.fundamentalScoreFromEpsGrowth(25.0), 0.0001)
+        assertEquals(0.0, StockHunterScoring.fundamentalScoreFromEpsGrowth(-100.0), 0.0001)
+        assertEquals(100.0, StockHunterScoring.fundamentalScoreFromEpsGrowth(100.0), 0.0001)
+
+        val neutral = StockHunterScoring.applyFundamentalScore(candidate, null)
+        val canSlimPass = StockHunterScoring.applyFundamentalScore(candidate, 25.0)
+        val negativeGrowth = StockHunterScoring.applyFundamentalScore(candidate, -25.0)
+
+        assertEquals(50.0, neutral.breakdown.fundamentalNeutral, 0.0001)
+        assertEquals(75.0, canSlimPass.breakdown.fundamentalNeutral, 0.0001)
+        assertEquals(25.0, negativeGrowth.breakdown.fundamentalNeutral, 0.0001)
+        assertTrue(canSlimPass.score - negativeGrowth.score in 12..13)
+    }
+
+    @Test
     fun latestReportedTradePriceOverridesClosingPriceForLiveMetrics() {
         val base = input()
         val lastCandle = base.candles.last().copy(lastTradePrice = BigDecimal("96"))

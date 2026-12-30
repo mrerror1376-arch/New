@@ -173,14 +173,14 @@ fun NativeStockDetailsScreen(
         }
         StockDetailCard("امتیاز شکار · تفکیک ۸ مؤلفه") {
             Detail("امتیاز کل", "${candidate.score} از ۱۰۰")
-            Detail("جریان پول حقیقی · ۲۵٪", stockScore(candidate.breakdown.flow, 25))
-            Detail("قدرت حجم · ۱۲٪", stockScore(candidate.breakdown.volume, 12))
-            Detail("قدرت نسبی · ۱۲٪", stockScore(candidate.breakdown.relativeStrength, 12))
-            Detail("کیفیت شکست · ۱۲٪", stockScore(candidate.breakdown.breakout, 12))
-            Detail("مومنتوم RSI و MACD · ۱۲٪", stockScore(candidate.breakdown.rsiMacd, 12))
-            Detail("ایچیموکو · ۱۰٪", stockScore(candidate.breakdown.ichimoku, 10))
-            Detail("ارزش معاملات · ۱۰٪", stockScore(candidate.breakdown.turnover, 10))
-            Detail("بنیادی خنثی · ۷٪", stockScore(candidate.breakdown.fundamentalNeutral, 7))
+            Detail("جریان پول حقیقی · ۲۰٫۲٪", stockScore(candidate.breakdown.flow, 20.2))
+            Detail("قدرت حجم · ۹٫۷٪", stockScore(candidate.breakdown.volume, 9.7))
+            Detail("قدرت نسبی · ۹٫۷٪", stockScore(candidate.breakdown.relativeStrength, 9.7))
+            Detail("کیفیت شکست · ۹٫۷٪", stockScore(candidate.breakdown.breakout, 9.7))
+            Detail("مومنتوم RSI و MACD · ۹٫۷٪", stockScore(candidate.breakdown.rsiMacd, 9.7))
+            Detail("ایچیموکو · ۸٫۱٪", stockScore(candidate.breakdown.ichimoku, 8.1))
+            Detail("ارزش معاملات · ۸٫۱٪", stockScore(candidate.breakdown.turnover, 8.1))
+            Detail("بنیادی کدال · ۲۵٪", stockScore(candidate.breakdown.fundamentalNeutral, 25))
         }
         StockDetailCard("بازده و ریسک قیمت") {
             Detail("بازده ۱ هفته", returnAt(5)?.let { stockPercent(it) } ?: "داده ناکافی")

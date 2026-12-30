@@ -56,3 +56,15 @@ statement lines, periods, units or audit metadata must never be treated as
 zero. Codal-derived analytics remain independent of Hunter/Aper weights and
 ranking. Accuracy is a read-only reference; all changes belong in
 Sarmayehyar-NEW.
+
+
+## Hunter scoring connection
+
+The Hunter screen requests Codal eight-quarter histories for technical/flow
+survivors. Only a complete, verified history with a calculable latest
+year-over-year standalone EPS growth updates the candidate's fundamental
+component and triggers a score re-rank. Missing, incomplete, failed or
+non-comparable Codal data remains neutral (50/100), never a fabricated zero.
+The fundamental component is 25% of the total score; the existing technical
+component ratios are preserved within the remaining 75%. CAN SLIM's 25% EPS
+growth threshold maps to a fundamental component score of 75/100.
