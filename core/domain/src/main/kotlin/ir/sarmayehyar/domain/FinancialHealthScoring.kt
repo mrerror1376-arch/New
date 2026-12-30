@@ -27,6 +27,7 @@ data class FinancialHealthInput(
 )
 
 enum class AltmanZone { SAFE, GREY, DISTRESS, UNAVAILABLE }
+
 data class FinancialHealthResult(
     val piotroskiScore: Int,
     val piotroskiKnown: Int,
