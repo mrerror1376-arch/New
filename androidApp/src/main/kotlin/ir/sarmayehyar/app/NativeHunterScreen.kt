@@ -420,9 +420,9 @@ fun NativeHunterScreen(
                         candidate
                     }
                 }.sortedWith(
-                compareByDescending<StockHunterCandidate> { it.score }
-                    .thenByDescending { it.turnoverRial },
-            )
+                    compareByDescending<StockHunterCandidate> { it.score }
+                        .thenByDescending { it.turnoverRial },
+                )
             if (rescored != state.candidates) state = state.copy(candidates = rescored)
         }
     }
