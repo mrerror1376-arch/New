@@ -216,8 +216,14 @@ fun NativeStockDetailsScreen(
         }
         StockDetailCard("حجم معاملات · ۱۲۰ جلسه") {
             StockDetailRow("حجم آخرین جلسه", latest?.volume?.toString() ?: "ناموجود")
-            StockDetailRow("میانگین ۲۰ جلسه قبل", averageVolume20?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
-            StockDetailRow("حجم امروز نسبت به میانگین", volumeRatio?.let { "${"%.2f".format(java.util.Locale.US, it)} برابر" } ?: "داده ناکافی")
+            StockDetailRow(
+                "میانگین ۲۰ جلسه قبل",
+                averageVolume20?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی",
+            )
+            StockDetailRow(
+                "حجم امروز نسبت به میانگین",
+                volumeRatio?.let { "${"%.2f".format(java.util.Locale.US, it)} برابر" } ?: "داده ناکافی",
+            )
             StockDetailRow("قدرت حجم در امتیاز شکار", stockScore(candidate.breakdown.volume, 12))
             if (volumes.size >= 2) {
                 StockVolumeChart(volumes.takeLast(120))
@@ -339,7 +345,7 @@ fun NativeStockDetailsScreen(
                         ?.let { stockPercent(it.toDouble()) } ?: "نامشخص",
                 )
                 StockDetailRow("تعداد فصل‌های متوالی", quarterly!!.analysis.consecutiveQuarterCount.toString())
-                quarterly!!.financialHealthResult()?.let { health ->
+                quarterly!!.financialHealth?.let { health ->
                     StockDetailRow("پیوتروسکی", "${health.piotroskiScore} از ${health.piotroskiKnown} شاخص قابل محاسبه")
                     StockDetailRow(
                         "آلتمن Z″",
@@ -355,7 +361,7 @@ fun NativeStockDetailsScreen(
                             AltmanZone.UNAVAILABLE -> "داده کافی نیست"
                         },
                     )
-                    StockDetailRow("سال مالی تحلیل‌شده", quarterly!!.financialHealthPeriodValue()?.value ?: "نامشخص")
+                    StockDetailRow("سال مالی تحلیل‌شده", quarterly!!.financialHealthPeriod?.value ?: "نامشخص")
                 }
                 quarterly!!.searchError?.let { Text("خطای تکمیل جست‌وجو: $it", color = Color(0xFFF04452), fontSize = 10.sp) }
             }
@@ -409,7 +415,8 @@ private fun StockFlowChart(values: List<BigDecimal>) {
         val numericValues = values.map { it.toDouble() }
         val maximum =
             numericValues.filter { it.isFinite() }.maxOfOrNull { kotlin.math.abs(it) }
-                ?.takeIf { it > 0.0 } ?: return@Canvas
+                ?.takeIf { it > 0.0 }
+                ?: return@Canvas
         val zeroY = size.height / 2f
         drawRect(
             color = StockDetailMuted.copy(alpha = 0.45f),

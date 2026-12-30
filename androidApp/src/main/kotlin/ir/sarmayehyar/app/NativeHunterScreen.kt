@@ -611,7 +611,7 @@ private fun HunterCandidateRow(
                         },
                     fontSize = 13.sp,
                 )
-                history.financialHealthResult()?.let { health ->
+                history.financialHealth?.let { health ->
                     Detail("پیوتروسکی", "${health.piotroskiScore} از ${health.piotroskiKnown}")
                     Detail(
                         "آلتمن Z″",

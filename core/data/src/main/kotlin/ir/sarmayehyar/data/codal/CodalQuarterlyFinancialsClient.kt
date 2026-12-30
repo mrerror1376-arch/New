@@ -261,6 +261,7 @@ class CodalQuarterlyFinancialsClient(
                     pool.shutdownNow()
                 }
             }
+        val loadedQuarterlySheets = mutableMapOf<String, CodalStatementSheet>()
         val reports =
             filings.map { (period, pair) ->
                 val (periodEnd, filing) = pair
@@ -306,6 +307,7 @@ class CodalQuarterlyFinancialsClient(
                                     sheet.error.message,
                                 )
                             is ProviderResult.Success -> {
+                                loadedQuarterlySheets[url] = sheet.value
                                 receivedAt = maxOf(receivedAt, sheet.receivedAt)
                                 val unit = detectAmountUnit(sheet.value)
                                 val financials =
@@ -349,6 +351,12 @@ class CodalQuarterlyFinancialsClient(
         if (!annualUrl.isNullOrBlank()) {
             for (annualSheetId in listOf(0, 1, 9)) {
                 if (timeBudgetExceeded()) break
+                val cachedQuarterlySheet =
+                    if (annualSheetId == sheetId) loadedQuarterlySheets[annualUrl] else null
+                if (cachedQuarterlySheet != null) {
+                    annualSheets[annualSheetId] = cachedQuarterlySheet
+                    continue
+                }
                 when (val loaded = safeLoadSheet(annualUrl, annualSheetId)) {
                     is ProviderResult.Success -> {
                         annualSheets[annualSheetId] = loaded.value
@@ -367,12 +375,15 @@ class CodalQuarterlyFinancialsClient(
         fun annualValue(
             sheetId: Int,
             label: Regex,
-        ): Double? = annualValues(sheetId, label).firstOrNull()
+        ): Double? =
+            annualValues(sheetId, label).firstOrNull()
 
         fun priorAnnualValue(
             sheetId: Int,
             label: Regex,
-        ): Double? = annualValues(sheetId, label).getOrNull(1)
+        ): Double? =
+            annualValues(sheetId, label).getOrNull(1)
+
         val annualFinancialHealth =
             if (annualSheets.isEmpty()) {
                 null
