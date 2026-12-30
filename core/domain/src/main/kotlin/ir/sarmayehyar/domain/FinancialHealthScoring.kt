@@ -27,7 +27,6 @@ data class FinancialHealthInput(
 )
 
 enum class AltmanZone { SAFE, GREY, DISTRESS, UNAVAILABLE }
-
 data class FinancialHealthResult(
     val piotroskiScore: Int,
     val piotroskiKnown: Int,
@@ -51,23 +50,25 @@ object FinancialHealthScoring {
         val priorAssetTurnover = ratio(input.priorRevenue, input.priorTotalAssets)
         val signals =
             listOf(
-            input.netIncome?.let { it.isFinite() && it > 0.0 && input.totalAssets?.let { a -> a > 0.0 } == true },
-            input.operatingCashFlow?.let { it.isFinite() && it > 0.0 },
-            compare(currentRoa, priorRoa),
-            compare(input.operatingCashFlow, input.netIncome),
-            compare(priorLeverage, currentLeverage),
-            compare(currentLiquidity, priorLiquidity),
-            compare(currentGrossMargin, priorGrossMargin),
-            compare(currentAssetTurnover, priorAssetTurnover),
-        )
+                input.netIncome?.let {
+                    it.isFinite() && it > 0.0 && input.totalAssets?.let { a -> a > 0.0 } == true
+                },
+                input.operatingCashFlow?.let { it.isFinite() && it > 0.0 },
+                compare(currentRoa, priorRoa),
+                compare(input.operatingCashFlow, input.netIncome),
+                compare(priorLeverage, currentLeverage),
+                compare(currentLiquidity, priorLiquidity),
+                compare(currentGrossMargin, priorGrossMargin),
+                compare(currentAssetTurnover, priorAssetTurnover),
+            )
         val z = altmanZDoublePrime(input)
         val zone =
             when {
-            z == null -> AltmanZone.UNAVAILABLE
-            z > 2.6 -> AltmanZone.SAFE
-            z < 1.1 -> AltmanZone.DISTRESS
-            else -> AltmanZone.GREY
-        }
+                z == null -> AltmanZone.UNAVAILABLE
+                z > 2.6 -> AltmanZone.SAFE
+                z < 1.1 -> AltmanZone.DISTRESS
+                else -> AltmanZone.GREY
+            }
         return FinancialHealthResult(signals.count { it == true }, signals.count { it != null }, signals, z, zone)
     }
 
