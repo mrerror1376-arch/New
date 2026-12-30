@@ -348,12 +348,13 @@ class HunterScanController(
                                             val historicalTurnover =
                                                 lastTradedBar.tradedValueRial?.toDouble()
                                                     ?.takeIf { it.isFinite() && it > 0.0 }
+                                            val estimatedTurnover = lastTradedBar.close.toDouble() * lastTradedBar.volume
                                             val liveTurnover =
                                                 item.quote.tradedValueRial?.toDouble()
                                                     ?.takeIf { it.isFinite() && it > 0.0 }
                                             val turnover =
                                                 if (closedMarket) {
-                                                    historicalTurnover ?: (lastTradedBar.close.toDouble() * lastTradedBar.volume)
+                                                    historicalTurnover ?: estimatedTurnover
                                                 } else {
                                                     // Accuracy uses qTotCap from daily history. A missing live
                                                     // market-watch qTotCap must not erase a valid historical value.
@@ -611,12 +612,13 @@ class HunterScanController(
                                         val historicalTurnover =
                                             lastTradedBar.tradedValueRial?.toDouble()
                                                 ?.takeIf { it.isFinite() && it > 0.0 }
+                                        val estimatedTurnover = lastTradedBar.close.toDouble() * lastTradedBar.volume
                                         val liveTurnover =
                                             quote.tradedValueRial?.toDouble()
                                                 ?.takeIf { it.isFinite() && it > 0.0 }
                                         val preliminaryTurnover =
                                             if (closedMarket) {
-                                                historicalTurnover ?: (lastTradedBar.close.toDouble() * lastTradedBar.volume)
+                                                historicalTurnover ?: estimatedTurnover
                                             } else {
                                                 liveTurnover ?: historicalTurnover ?: 0.0
                                             }
