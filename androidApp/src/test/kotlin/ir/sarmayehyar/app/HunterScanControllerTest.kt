@@ -930,7 +930,7 @@ class HunterScanControllerTest {
         assertFalse(states.last().loading)
         assertTrue(
             states.last().error == "مهلت دریافت اطلاعات بازار به پایان رسید" ||
-                states.last().error == "نماد دارای معامله و ارزش معاملات معتبر پیدا نشد",
+                states.last().error == "در گروه انتخاب‌شده نماد دارای معامله و ارزش معاملات معتبر پیدا نشد",
         )
         assertTrue(gateway.candleRequests.isEmpty())
     }

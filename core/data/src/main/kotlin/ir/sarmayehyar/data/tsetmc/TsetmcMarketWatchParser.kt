@@ -111,9 +111,10 @@ class TsetmcMarketWatchParser(
                 eventDate = row.optionalEventDate("dEven", "DEven"),
                 eventTime = row.optionalEventTime("hEven", "HEven"),
                 receivedAt = receivedAt,
-                instrumentTypeCode = row.optionalLong("yVal", "yval")
-                    ?.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }
-                    ?.toInt(),
+                instrumentTypeCode =
+                    row.optionalLong("yVal", "yval")
+                        ?.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }
+                        ?.toInt(),
             )
         } catch (_: Exception) {
             // Invalid identity/required fields reject this row only.
