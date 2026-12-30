@@ -73,9 +73,9 @@ internal fun classifyFundamentalGrowth(
         return FundamentalScreenResult.REJECTED
     }
     return if (
-        (eps >= QuarterlyProfitabilityAnalyzer.CAN_SLIM_MINIMUM_EPS_GROWTH_PERCENT &&
-            revenue.signum() > 0) ||
-        (eps.signum() > 0 && revenue.signum() > 0 && netProfit.signum() > 0)
+        eps >= QuarterlyProfitabilityAnalyzer.CAN_SLIM_MINIMUM_EPS_GROWTH_PERCENT &&
+            revenue.signum() > 0 ||
+            eps.signum() > 0 && revenue.signum() > 0 && netProfit.signum() > 0
     ) {
         FundamentalScreenResult.ACCEPTED
     } else {
@@ -263,7 +263,8 @@ fun NativeHunterScreen(
         fundamentalFirstProgress = "دریافت فهرست کامل نمادهای بازار..."
         val requestCompleted = AtomicBoolean(false)
         lateinit var marketWatchTimeout: Runnable
-        marketWatchTimeout = Runnable {
+        marketWatchTimeout =
+            Runnable {
             if (requestCompleted.compareAndSet(false, true) &&
                 screenActive && token == fundamentalFirstGeneration
             ) {
@@ -334,7 +335,7 @@ fun NativeHunterScreen(
                                             }
                                             fundamentalFirstProgress =
                                                 "غربال بنیادی: $completed از ${symbols.size} · " +
-                                                    "قبول $accepted · مرزی $borderline · رد $rejected"
+                                                "قبول $accepted · مرزی $borderline · رد $rejected"
                                             if (completed == symbols.size && active == 0) {
                                                 preparingFundamentalFirst = false
                                                 beginTechnicalScan(allowed)
@@ -409,8 +410,9 @@ fun NativeHunterScreen(
         if (state.candidates.isNotEmpty() && quarterlyBySymbol.isNotEmpty()) {
             val rescored =
                 state.candidates.map { candidate ->
-                    val epsGrowth = quarterlyBySymbol[candidate.symbol]
-                        ?.takeIf { it.isComplete }
+                    val epsGrowth =
+                        quarterlyBySymbol[candidate.symbol]
+                            ?.takeIf { it.isComplete }
                         ?.analysis
                         ?.latestEpsYearOverYearGrowthPercent
                         ?.toDouble()
