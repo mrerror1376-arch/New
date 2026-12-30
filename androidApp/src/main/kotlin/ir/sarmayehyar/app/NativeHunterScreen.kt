@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.provider.MarketIndustryIndex
+import ir.sarmayehyar.data.provider.MarketWatchQuery
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.HunterFlowSource
@@ -49,6 +50,25 @@ import java.text.DecimalFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+private enum class HunterScanOrder { TECHNICAL_FIRST, FUNDAMENTAL_FIRST }
+
+private enum class FundamentalScreenResult { ACCEPTED, BORDERLINE, REJECTED }
+
+private fun classifyFundamentalHistory(history: CodalQuarterlyFinancialHistory): FundamentalScreenResult {
+    if (!history.isComplete) return FundamentalScreenResult.BORDERLINE
+    val analysis = history.analysis
+    val eps = analysis.latestEpsYearOverYearGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
+    val revenue = analysis.latestRevenueYearOverYearGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
+    val netProfit = analysis.latestNetProfitYearOverYearGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
+    if (eps.signum() < 0 && revenue.signum() <= 0 && netProfit.signum() < 0) {
+        return FundamentalScreenResult.REJECTED
+    }
+    return if (
+        (eps >= BigDecimal("25") && revenue.signum() > 0) ||
+        (eps.signum() > 0 && revenue.signum() > 0 && netProfit.signum() > 0)
+    ) FundamentalScreenResult.ACCEPTED else FundamentalScreenResult.BORDERLINE
+}
 
 private val HunterPanel = Color(0xFF101010)
 private val HunterMuted = Color(0xFF929292)
@@ -81,6 +101,11 @@ fun NativeHunterScreen(
     var selectedHorizon by remember { mutableStateOf(HunterHorizon.SWING) }
     var selectedRisk by remember { mutableStateOf(HunterRisk.MEDIUM) }
     var selectedMode by remember { mutableStateOf(HunterMode.ALL) }
+    var selectedScanOrder by remember { mutableStateOf(HunterScanOrder.TECHNICAL_FIRST) }
+    var preparingFundamentalFirst by remember { mutableStateOf(false) }
+    var fundamentalFirstProgress by remember { mutableStateOf("") }
+    var fundamentalFirstError by remember { mutableStateOf<String?>(null) }
+    var fundamentalFirstGeneration by remember { mutableStateOf(0L) }
     var industryIndices by remember { mutableStateOf<List<MarketIndustryIndex>>(emptyList()) }
     var selectedIndustryName by remember { mutableStateOf<String?>(null) }
     var industryMenuExpanded by remember { mutableStateOf(false) }
