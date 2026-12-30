@@ -108,6 +108,28 @@ class HunterScanControllerTest {
     }
 
     @Test
+    fun codalFundamentalUniverseIncludesSymbolsWithoutCurrentTurnover() {
+        val gateway = FakeHunterGateway()
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(
+                    quote(1, 60_000_000_000L),
+                    quote(2, 0L, volume = 0L),
+                ),
+                now,
+            ),
+        )
+
+        assertEquals(1, gateway.candleRequests.size)
+        assertEquals("INS1", gateway.candleRequests.single().value)
+        assertEquals(2, states.last().universeCount)
+        assertEquals(setOf("SYMA", "SYMB"), states.last().fundamentalSymbols.toSet())
+    }
+
+    @Test
     fun clientFlowTradingDateComesFromItsDailyRowNotMarketWatchEventDate() {
         val gateway =
             FakeHunterGateway().apply {

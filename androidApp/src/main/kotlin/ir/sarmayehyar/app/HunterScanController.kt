@@ -403,10 +403,15 @@ class HunterScanController(
                                                     it.tradingAssessment == null ||
                                                         it.tradingAssessment.condition != InstrumentTradingCondition.TRADING
                                                 },
+                                            // Codal coverage follows the complete market-watch universe, not only
+                                            // the technical/flow shortlist. Symbols without today's
+                                            // turnover still receive a fundamental assessment.
                                             fundamentalSymbols =
-                                                raw.map { it.quote.symbol }
+                                                eligibleUniverse.asSequence()
+                                                    .map { it.symbol.trim() }
                                                     .filter(String::isNotBlank)
-                                                    .distinct(),
+                                                    .distinct()
+                                                    .toList(),
                                             error =
                                                 when {
                                                     scored.isNotEmpty() -> null
