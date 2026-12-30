@@ -43,6 +43,12 @@ fun interface HunterScanTimeoutScheduler {
 
 private fun neutralHunterFlow() = HunterFlow(0L, 0L, 0, 0)
 
+/** TSETMC market-watch event date is the trading date of its current client-flow snapshot. */
+private fun MarketWatchQuote.eventTradingDate(): LocalDate? {
+    val raw = eventDate ?: return null
+    return runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
+}
+
 private fun Long.toIntExact(): Int {
     if (this < 0L || this > Int.MAX_VALUE) throw ArithmeticException("Count outside Int range")
     return toInt()
@@ -527,9 +533,7 @@ class HunterScanController(
                                                         quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
                                                         candlesReceivedAt = candleResult.receivedAt,
                                                         flowReceivedAt = now,
-                                                        flowTradingDate = quote.eventDate?.let { raw ->
-                                                            runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
-                                                        },
+                                                        flowTradingDate = quote.eventTradingDate(),
                                                     )
                                                 step(true)
                                             }
@@ -551,9 +555,7 @@ class HunterScanController(
                                                     RawCandidate(
                                                         quote = quote, candles = completedCandles, flow = flow,
                                                         candlesReceivedAt = candleResult.receivedAt,
-                                                        flowReceivedAt = flowReceivedAt, flowTradingDate = quote.eventDate?.let { raw ->
-                                                            runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
-                                                        },
+                                                        flowReceivedAt = flowReceivedAt, flowTradingDate = quote.eventTradingDate(),
                                                     )
                                                 // Accuracy does not discard the symbol when this snapshot is unavailable.
                                                 if (flowResult is ProviderResult.Failure || index >= INTRADAY_SYMBOL_LIMIT) {
@@ -629,9 +631,7 @@ class HunterScanController(
                                                         quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
                                                         candlesReceivedAt = candleResult.receivedAt,
                                                         flowReceivedAt = now,
-                                                        flowTradingDate = quote.eventDate?.let { raw ->
-                                                            runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
-                                                        },
+                                                        flowTradingDate = quote.eventTradingDate(),
                                                     )
                                                 step(true)
                                             }
