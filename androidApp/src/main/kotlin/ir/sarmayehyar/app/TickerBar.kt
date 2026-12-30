@@ -34,7 +34,7 @@ import kotlin.math.abs
 
 private data class Tick(val title: String, val value: Double? = null, val percent: Double? = null)
 
-private val emptyTicks = listOf("دلار", "طلای ۱۸ عیار", "سکه امامی", "انس جهانی", "شاخص کل").map { Tick(it) }
+private val emptyTicks = listOf("دلار", "طلای ۱۸ عیار", "انس جهانی", "شاخص کل").map { Tick(it) }
 
 private fun getJson(address: String): JSONObject? =
     runCatching {
@@ -88,7 +88,6 @@ private fun loadTicks(): List<Tick> {
     return listOf(
         tgju("دلار", "price_dollar_rl", 10.0),
         tgju("طلای ۱۸ عیار", "geram18", 10.0),
-        tgju("سکه امامی", "sekee", 10.0),
         tgju("انس جهانی", "ons", 1.0),
         index,
     )

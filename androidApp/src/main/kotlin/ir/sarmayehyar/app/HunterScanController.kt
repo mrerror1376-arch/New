@@ -252,12 +252,13 @@ class HunterScanController(
                 when (result) {
                     is ProviderResult.Failure -> publish(HunterScanUiState(error = result.error.message))
                     is ProviderResult.Success -> {
-                        // Keep every named market-watch instrument. A symbol suffix is not
-                        // a reliable instrument-type classifier: valid listed instruments can end
-                        // in digits. Halted/no-trade symbols are excluded by traded-volume policy below.
+                        // Numeric symbol codes (including Persian and Latin digits) are
+                        // not eligible for the share hunter. Halted/no-trade symbols are filtered below.
                         val eligibleUniverse =
                             result.value.asSequence()
-                                .filter { it.symbol.isNotBlank() }
+                                .filter { quote ->
+                                    quote.symbol.isNotBlank() && quote.symbol.none { it.isDigit() }
+                                }
                                 .distinctBy { it.instrumentId.value }
                                 // Most traded first, as in Accuracy; the intraday limit applies to these.
                                 .sortedByDescending { it.tradedVolume ?: BigDecimal.ZERO }

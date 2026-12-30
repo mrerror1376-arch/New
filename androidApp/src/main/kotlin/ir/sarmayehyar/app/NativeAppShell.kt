@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -57,14 +58,17 @@ fun NativeAppShell(
         Column(Modifier.fillMaxSize().background(ShellBackground).statusBarsPadding().navigationBarsPadding()) {
             TickerBar()
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                NativeHunterScreen(
+                    gateway = gateway,
+                    codalGateway = codalGateway,
+                    modifier = if (selectedTool == "hunt") Modifier.fillMaxSize() else Modifier.size(0.dp),
+                    onBack = { selectedTool = null },
+                )
                 when (selectedTool) {
+                    "hunt" -> Unit
                     "analysis" ->
                         ToolPanel("تحلیل نماد", onBack = { selectedTool = null }) {
                             NativeBourseScreen(gateway, codalGateway)
-                        }
-                    "hunt" ->
-                        ToolPanel("شکار سهم", onBack = { selectedTool = null }) {
-                            NativeHunterScreen(gateway, codalGateway)
                         }
                     "suggest" ->
                         ToolPanel("پیشنهادها", onBack = { selectedTool = null }) {
@@ -92,11 +96,7 @@ fun NativeAppShell(
                         }
                     "combined" ->
                         ToolPanel("تحلیل ترکیبی نماد", onBack = { selectedTool = null }) {
-                            FeatureContent(
-                                "بنیاد + رادار سقف",
-                                "نمای یکپارچه تحلیل بنیادی و مقاومت‌های قیمتی برای نماد انتخابی.",
-                                "مرحله توسعه",
-                            )
+                            NativeCombinedScreen(gateway, codalGateway)
                         }
                     else -> BourseHome(onOpenTool = { selectedTool = it })
                 }

@@ -286,18 +286,22 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun marketSymbolsEndingInDigitsAreNotExcludedByNameHeuristic() {
+    fun marketSymbolsContainingLatinOrPersianDigitsAreExcluded() {
         val gateway = FakeHunterGateway()
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
-        val numericSuffix = quote(1, 60_000_000_000L).copy(symbol = "FUND123")
+        val latinDigits = quote(1, 60_000_000_000L).copy(symbol = "FUND123")
+        val persianDigits = quote(2, 60_000_000_000L).copy(symbol = "اخزا۱۴۰۶")
+        val ordinarySymbol = quote(3, 60_000_000_000L).copy(symbol = "FUND")
         controller.scan()
-        gateway.marketWatchCallback!!(ProviderResult.Success(listOf(numericSuffix), now))
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(listOf(latinDigits, persianDigits, ordinarySymbol), now),
+        )
 
-        assertEquals(listOf(InstrumentId("INS1")), gateway.candleRequests)
+        assertEquals(listOf(InstrumentId("INS3")), gateway.candleRequests)
         assertEquals(1, states.last().universeCount)
         assertEquals(1, states.last().evaluatedCount)
-        assertEquals("FUND123", states.last().candidates.single().symbol)
+        assertEquals("FUND", states.last().candidates.single().symbol)
     }
 
     @Test

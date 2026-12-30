@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
@@ -192,7 +194,7 @@ fun NativeStockDetailsScreen(
         }
         StockDetailCard("نمودار قیمت · ۱۲۰ جلسه") {
             if (closes.size >= 2) {
-                StockPriceChart(history.takeLast(120).map { it.close.toFloat() })
+                StockPriceChart(adjustedCloses.takeLast(120).map { it.toFloat() })
             } else {
                 Text("برای رسم نمودار، تاریخچه معتبر کافی دریافت نشد.", color = StockDetailMuted, fontSize = 11.sp)
             }
@@ -202,11 +204,16 @@ fun NativeStockDetailsScreen(
                 fontSize = 9.sp,
             )
         }
-        StockDetailCard("حجم معاملات") {
+        StockDetailCard("حجم معاملات · ۱۲۰ جلسه") {
             Detail("حجم آخرین جلسه", latest?.volume?.toString() ?: "ناموجود")
             Detail("میانگین ۲۰ جلسه قبل", averageVolume20?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
             Detail("حجم امروز نسبت به میانگین", volumeRatio?.let { "${"%.2f".format(java.util.Locale.US, it)} برابر" } ?: "داده ناکافی")
             Detail("قدرت حجم در امتیاز شکار", stockScore(candidate.breakdown.volume, 12))
+            if (volumes.size >= 2) {
+                StockVolumeChart(volumes.takeLast(120))
+            } else {
+                Text("برای رسم نمودار حجم، تاریخچه معتبر کافی دریافت نشد.", color = StockDetailMuted, fontSize = 11.sp)
+            }
         }
         StockDetailCard("جریان پول حقیقی و حقوقی · منبع TSETMC") {
             if (recentFlow == null) {
@@ -282,6 +289,24 @@ private fun Detail(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, modifier = Modifier.weight(1f), color = StockDetailMuted, fontSize = 13.sp)
         Text(value, color = Color.White, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun StockVolumeChart(values: List<Double>) {
+    Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+        val maximum = values.maxOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: return@Canvas
+        val gap = 2.dp.toPx()
+        val barWidth = ((size.width - gap * (values.size - 1)) / values.size).coerceAtLeast(1f)
+        values.forEachIndexed { index, value ->
+            if (!value.isFinite() || value <= 0.0) return@forEachIndexed
+            val barHeight = (size.height * (value / maximum).toFloat()).coerceIn(1f, size.height)
+            drawRect(
+                color = StockDetailAccent.copy(alpha = 0.72f),
+                topLeft = Offset(index * (barWidth + gap), size.height - barHeight),
+                size = Size(barWidth, barHeight),
+            )
+        }
     }
 }
 

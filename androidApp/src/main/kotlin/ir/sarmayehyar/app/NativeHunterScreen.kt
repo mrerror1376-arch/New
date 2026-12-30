@@ -57,10 +57,13 @@ private val HunterNegative = Color(0xFFF04452)
 fun NativeHunterScreen(
     gateway: TsetmcAndroidGateway,
     codalGateway: CodalAndroidGateway,
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
 ) {
     var state by remember { mutableStateOf(HunterScanUiState()) }
     var selectedHorizon by remember { mutableStateOf(HunterHorizon.SWING) }
     var selectedRisk by remember { mutableStateOf(HunterRisk.MEDIUM) }
+    var selectedMode by remember { mutableStateOf(HunterMode.ALL) }
     var industryIndices by remember { mutableStateOf<List<MarketIndustryIndex>>(emptyList()) }
     var selectedIndustryName by remember { mutableStateOf<String?>(null) }
     var industryMenuExpanded by remember { mutableStateOf(false) }
@@ -169,9 +172,24 @@ fun NativeHunterScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
+                    onClick = onBack,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF262626)),
+                ) {
+                    Text("بازگشت", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Text("شکار سهم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = HunterPanel),
@@ -252,12 +270,28 @@ fun NativeHunterScreen(
                             ),
                         onSelected = { selectedRisk = it },
                     )
+                    HunterDropdownSelector(
+                        title = "نوع شکار",
+                        selectedLabel =
+                            listOf(
+                                HunterMode.ALL to "ترکیبی · همه نمادها",
+                                HunterMode.BELOW_PEAK_ZONE to "پایین قله",
+                                HunterMode.ABOVE_PEAK to "بالای قله",
+                            ).first { it.first == selectedMode }.second,
+                        options =
+                            listOf(
+                                HunterMode.ALL to "ترکیبی · همه نمادها",
+                                HunterMode.BELOW_PEAK_ZONE to "پایین قله",
+                                HunterMode.ABOVE_PEAK to "بالای قله",
+                            ),
+                        onSelected = { selectedMode = it },
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
                             onClick = {
                                 controller.horizon = selectedHorizon
                                 controller.risk = selectedRisk
-                                controller.mode = HunterMode.ALL
+                                controller.mode = selectedMode
                                 controller.selectedIndustryName = selectedIndustryName
                                 controller.scan()
                             },
