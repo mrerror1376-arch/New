@@ -1187,6 +1187,7 @@ class HunterScanControllerTest {
         eventDate = 20261223,
         eventTime = 123045,
         receivedAt = now,
+        instrumentTypeCode = 300,
     )
 
     private inner class FakeHunterGateway : HunterScanGateway {

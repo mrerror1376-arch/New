@@ -121,7 +121,10 @@ class TsetmcMarketWatchParser(
         }
     }
 
-    private fun JsonObject.firstValue(vararg keys: String) = keys.firstNotNullOfOrNull { key -> this[key]?.takeUnless { it == JsonNull } }
+    private fun JsonObject.firstValue(vararg keys: String) =
+        keys.firstNotNullOfOrNull { key ->
+            this[key]?.takeUnless { it == JsonNull }
+        }
 
     private fun JsonObject.requiredText(vararg keys: String): String =
         optionalText(*keys)?.takeIf { it.isNotBlank() }

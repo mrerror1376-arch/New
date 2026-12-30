@@ -428,11 +428,15 @@ class HunterScanController(
                                             // the technical/flow shortlist. Symbols without today's
                                             // turnover still receive a fundamental assessment.
                                             fundamentalSymbols =
-                                                if (selectedInstrumentKind == MarketInstrumentKind.COMMON_STOCK) eligibleUniverse.asSequence()
-                                                    .map { it.symbol.trim() }
-                                                    .filter(String::isNotBlank)
-                                                    .distinct()
-                                                    .toList() else emptyList(),
+                                                if (selectedInstrumentKind == MarketInstrumentKind.COMMON_STOCK) {
+                                                    eligibleUniverse.asSequence()
+                                                        .map { it.symbol.trim() }
+                                                        .filter(String::isNotBlank)
+                                                        .distinct()
+                                                        .toList()
+                                                } else {
+                                                    emptyList()
+                                                },
                                             availableInstrumentCounts = availableInstrumentCounts,
                                             error =
                                                 when {

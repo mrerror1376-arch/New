@@ -517,19 +517,27 @@ fun NativeHunterScreen(
                     }
                     HunterDropdownSelector(
                         title = "گروه ابزار",
-                        selectedLabel = when (selectedInstrumentKind) {
+                        selectedLabel =
+                            when (selectedInstrumentKind) {
                             MarketInstrumentKind.COMMON_STOCK -> "سهام عادی"
                             MarketInstrumentKind.OPTION -> "اختیار معامله"
                             MarketInstrumentKind.PREEMPTIVE_RIGHT -> "حق‌تقدم"
                             MarketInstrumentKind.OTHER -> "سایر"
                         },
-                        options = buildList {
+                        options =
+                            buildList {
                             add(MarketInstrumentKind.COMMON_STOCK to "سهام عادی")
                             if ((state.availableInstrumentCounts[MarketInstrumentKind.OPTION] ?: 0) > 0) {
-                                add(MarketInstrumentKind.OPTION to "اختیار معامله (${state.availableInstrumentCounts[MarketInstrumentKind.OPTION]})")
+                                add(
+                                    MarketInstrumentKind.OPTION to
+                                        "اختیار معامله (${state.availableInstrumentCounts[MarketInstrumentKind.OPTION]})",
+                                )
                             }
                             if ((state.availableInstrumentCounts[MarketInstrumentKind.PREEMPTIVE_RIGHT] ?: 0) > 0) {
-                                add(MarketInstrumentKind.PREEMPTIVE_RIGHT to "حق‌تقدم (${state.availableInstrumentCounts[MarketInstrumentKind.PREEMPTIVE_RIGHT]})")
+                                add(
+                                    MarketInstrumentKind.PREEMPTIVE_RIGHT to
+                                        "حق‌تقدم (${state.availableInstrumentCounts[MarketInstrumentKind.PREEMPTIVE_RIGHT]})",
+                                )
                             }
                         },
                         onSelected = { selectedInstrumentKind = it },
