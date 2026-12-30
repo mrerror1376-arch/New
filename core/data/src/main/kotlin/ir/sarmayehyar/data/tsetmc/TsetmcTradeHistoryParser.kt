@@ -1,5 +1,11 @@
 package ir.sarmayehyar.data.tsetmc
 
+import ir.sarmayehyar.data.provider.ProviderFailure
+import ir.sarmayehyar.data.provider.ProviderFailureKind
+import ir.sarmayehyar.data.provider.ProviderResult
+import ir.sarmayehyar.domain.CandleInterval
+import ir.sarmayehyar.domain.InstrumentId
+import ir.sarmayehyar.domain.MarketCandle
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
@@ -7,12 +13,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import ir.sarmayehyar.data.provider.ProviderFailure
-import ir.sarmayehyar.data.provider.ProviderFailureKind
-import ir.sarmayehyar.data.provider.ProviderResult
-import ir.sarmayehyar.domain.CandleInterval
-import ir.sarmayehyar.domain.InstrumentId
-import ir.sarmayehyar.domain.MarketCandle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -146,8 +146,8 @@ class TsetmcTradeHistoryParser(
      * validation so a schema change cannot silently contaminate OHLCV.
      */
     private fun JsonObject.nullableBoolean(key: String): Boolean {
-        val raw =
-            this[key] ?: throw IllegalArgumentException("Missing boolean field: $key")
+        val raw = this[key]
+            ?: throw IllegalArgumentException("Missing boolean field: $key")
         if (raw == JsonNull) return false
         val value = raw as? JsonPrimitive
             ?: throw IllegalArgumentException("Invalid boolean field: $key")
