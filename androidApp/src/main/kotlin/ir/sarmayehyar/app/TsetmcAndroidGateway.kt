@@ -19,6 +19,7 @@ import ir.sarmayehyar.data.provider.MarketWatchQuote
 import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
+import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcClientTypeHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcCurrentClientTypeProvider
@@ -60,6 +61,7 @@ class TsetmcAndroidGateway(
         Handler(Looper.getMainLooper()).post(command)
     },
 ) : AutoCloseable, HunterScanGateway {
+    private val bestLimitsProvider = TsetmcBestLimitsProvider(client)
     private val searchProvider = TsetmcInstrumentSearchProvider(client)
     private val instrumentDetailsProvider = TsetmcInstrumentDetailsProvider(client)
     private val candleHistoryProvider: CandleHistoryProvider = TsetmcCandleHistoryProvider(client)
@@ -160,6 +162,12 @@ class TsetmcAndroidGateway(
         instrumentCode: String,
         callback: (ProviderResult<List<MarketIndustryIndexPoint>>) -> Unit,
     ) = submit(callback, maxAttempts = 1) { industryIndexProvider.fetchHistory(instrumentCode) }
+
+    /** Raw best-limits updates from TSETMC; not represented as a reconstructed full order book. */
+    fun fetchBestLimits(
+        instrumentId: InstrumentId,
+        callback: (ProviderResult<ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsFeed>) -> Unit,
+    ) = submit(callback, maxAttempts = 1) { bestLimitsProvider.fetchBestLimits(instrumentId) }
 
     fun fetchSnapshot(
         instrumentId: InstrumentId,
