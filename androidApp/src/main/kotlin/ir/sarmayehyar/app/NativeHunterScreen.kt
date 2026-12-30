@@ -121,7 +121,7 @@ fun NativeHunterScreen(
     // populate the next scan or silently become its fundamental score.
     var fundamentalDataGeneration by remember { mutableStateOf(0L) }
 
-    fun loadQuarterlyFinancials(symbol: String) {
+    fun loadQuarterlyFinancials(symbol: String, onFinished: (CodalQuarterlyFinancialHistory?) -> Unit = {}) {
         if (!screenActive || symbol in quarterlyLoadingSymbols) return
         val lifecycleGeneration = screenGeneration
         val requestGeneration = fundamentalDataGeneration
@@ -142,6 +142,7 @@ fun NativeHunterScreen(
                         is ProviderResult.Success -> {
                             val history = response.value
                             quarterlyBySymbol = quarterlyBySymbol + (symbol to history)
+                            onFinished(history)
                             val epsGrowth =
                                 history.takeIf { it.isComplete }
                                     ?.analysis
@@ -160,7 +161,10 @@ fun NativeHunterScreen(
                                 )
                             state = state.copy(candidates = rescored)
                         }
-                        is ProviderResult.Failure -> quarterlyErrors = quarterlyErrors + (symbol to response.error.message)
+                        is ProviderResult.Failure -> {
+                            quarterlyErrors = quarterlyErrors + (symbol to response.error.message)
+                            onFinished(null)
+                        }
                     }
                 }
             }
@@ -170,6 +174,7 @@ fun NativeHunterScreen(
             ) {
                 quarterlyLoadingSymbols = quarterlyLoadingSymbols - symbol
                 quarterlyErrors = quarterlyErrors + (symbol to "شروع درخواست کدال ناموفق بود")
+                onFinished(null)
             }
         }
     }
