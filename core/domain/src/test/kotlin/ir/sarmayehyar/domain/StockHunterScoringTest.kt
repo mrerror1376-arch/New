@@ -163,7 +163,7 @@ class StockHunterScoringTest {
     }
 
     @Test
-    fun verifiedCodalEpsGrowthControlsSevenPercentOfHunterScore() {
+    fun verifiedCodalEpsGrowthControlsTwentyFivePercentOfHunterScore() {
         val candidate = StockHunterScoring.evaluate(input())
         assertNotNull(candidate)
 
@@ -179,7 +179,9 @@ class StockHunterScoringTest {
         assertEquals(50.0, neutral.breakdown.fundamentalNeutral, 0.0001)
         assertEquals(75.0, canSlimPass.breakdown.fundamentalNeutral, 0.0001)
         assertEquals(25.0, negativeGrowth.breakdown.fundamentalNeutral, 0.0001)
-        assertTrue(canSlimPass.score - negativeGrowth.score in 3..4)
+        assertTrue(canSlimPass.score - neutral.score in 6..7)
+        assertTrue(neutral.score - negativeGrowth.score in 6..7)
+        assertTrue(canSlimPass.score - negativeGrowth.score in 12..13)
     }
 
     @Test
