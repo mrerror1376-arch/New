@@ -77,6 +77,26 @@ class HunterScanControllerTest {
     }
 
     @Test
+    fun fundamentalFirstFilterLimitsTechnicalAndFlowStagesButKeepsFullCodalUniverse() {
+        val gateway = FakeHunterGateway()
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.fundamentalFirstAllowedSymbols = setOf("SYMB")
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                (1..3).map { quote(it, it.toLong() * 60_000_000_000L) },
+                now,
+            ),
+        )
+
+        assertEquals(listOf("INS1"), gateway.candleRequests.map { it.value })
+        assertEquals(listOf("INS1"), gateway.flowRequests.map { it.value })
+        assertEquals(3, states.last().universeCount)
+        assertEquals(setOf("SYMB", "SYMC", "SYMD"), states.last().fundamentalSymbols.toSet())
+    }
+
+    @Test
     fun scanEvaluatesEveryEligibleMarketSymbolWithoutAnEightSymbolCap() {
         val gateway = FakeHunterGateway()
         val states = mutableListOf<HunterScanUiState>()
