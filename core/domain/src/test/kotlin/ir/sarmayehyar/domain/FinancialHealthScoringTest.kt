@@ -16,8 +16,9 @@ class FinancialHealthScoringTest {
 
     @Test
     fun missingRowsRemainUnknownAndDoNotBecomeZero() {
-        val result = FinancialHealthScoring.evaluate(
-            healthyInput().copy(
+        val result =
+            FinancialHealthScoring.evaluate(
+                healthyInput().copy(
                 operatingCashFlow = null,
                 currentLiabilities = null,
                 retainedEarnings = null,
@@ -36,12 +37,14 @@ class FinancialHealthScoringTest {
 
     @Test
     fun altmanIsUnavailableWhenTotalAssetsAreNotPositive() {
-        val result = FinancialHealthScoring.evaluate(healthyInput().copy(totalAssets = 0.0))
+        val result =
+            FinancialHealthScoring.evaluate(healthyInput().copy(totalAssets = 0.0))
         assertNull(result.altmanZDoublePrime)
         assertEquals(AltmanZone.UNAVAILABLE, result.altmanZone)
     }
 
-    private fun healthyInput() = FinancialHealthInput(
+    private fun healthyInput() =
+        FinancialHealthInput(
         currentAssets = 80.0, currentLiabilities = 40.0, retainedEarnings = 30.0,
         operatingIncome = 20.0, totalAssets = 100.0, totalEquity = 50.0,
         totalLiabilities = 50.0, netIncome = 15.0, operatingCashFlow = 18.0,

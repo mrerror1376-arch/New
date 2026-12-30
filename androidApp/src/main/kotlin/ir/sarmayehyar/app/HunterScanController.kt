@@ -252,8 +252,8 @@ class HunterScanController(
                 when (result) {
                     is ProviderResult.Failure -> publish(HunterScanUiState(error = result.error.message))
                     is ProviderResult.Success -> {
-                        // Numeric symbol codes (including Persian and Latin digits) are
-                        // not eligible for the share hunter. Halted/no-trade symbols are filtered below.
+                        // Keep digit-bearing symbols; only blank, duplicate, halted and no-trade
+                        // instruments are excluded from the share hunter universe.
                         val eligibleUniverse =
                             result.value.asSequence()
                                 .filter { quote -> quote.symbol.isNotBlank() }

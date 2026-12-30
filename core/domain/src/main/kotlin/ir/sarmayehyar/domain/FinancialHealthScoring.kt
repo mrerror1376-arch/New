@@ -49,7 +49,8 @@ object FinancialHealthScoring {
         val priorGrossMargin = ratio(input.priorGrossProfit, input.priorRevenue)
         val currentAssetTurnover = ratio(input.revenue, input.totalAssets)
         val priorAssetTurnover = ratio(input.priorRevenue, input.priorTotalAssets)
-        val signals = listOf(
+        val signals =
+            listOf(
             input.netIncome?.let { it.isFinite() && it > 0.0 && input.totalAssets?.let { a -> a > 0.0 } == true },
             input.operatingCashFlow?.let { it.isFinite() && it > 0.0 },
             compare(currentRoa, priorRoa),
@@ -60,7 +61,8 @@ object FinancialHealthScoring {
             compare(currentAssetTurnover, priorAssetTurnover),
         )
         val z = altmanZDoublePrime(input)
-        val zone = when {
+        val zone =
+            when {
             z == null -> AltmanZone.UNAVAILABLE
             z > 2.6 -> AltmanZone.SAFE
             z < 1.1 -> AltmanZone.DISTRESS
@@ -81,13 +83,19 @@ object FinancialHealthScoring {
             .takeIf { it.isFinite() }
     }
 
-    private fun ratio(numerator: Double?, denominator: Double?): Double? {
+    private fun ratio(
+        numerator: Double?,
+        denominator: Double?,
+    ): Double? {
         val top = numerator?.takeIf { it.isFinite() } ?: return null
         val bottom = denominator?.takeIf { it.isFinite() && it > 0.0 } ?: return null
         return (top / bottom).takeIf { it.isFinite() }
     }
 
-    private fun compare(left: Double?, right: Double?): Boolean? {
+    private fun compare(
+        left: Double?,
+        right: Double?,
+    ): Boolean? {
         val a = left?.takeIf { it.isFinite() } ?: return null
         val b = right?.takeIf { it.isFinite() } ?: return null
         return a > b

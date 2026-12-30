@@ -286,7 +286,7 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun marketSymbolsContainingLatinOrPersianDigitsAreExcluded() {
+    fun marketSymbolsContainingLatinOrPersianDigitsRemainEligible() {
         val gateway = FakeHunterGateway()
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
@@ -298,10 +298,16 @@ class HunterScanControllerTest {
             ProviderResult.Success(listOf(latinDigits, persianDigits, ordinarySymbol), now),
         )
 
-        assertEquals(listOf(InstrumentId("INS3")), gateway.candleRequests)
-        assertEquals(1, states.last().universeCount)
-        assertEquals(1, states.last().evaluatedCount)
-        assertEquals("FUND", states.last().candidates.single().symbol)
+        assertEquals(
+            setOf("INS1", "INS2", "INS3"),
+            gateway.candleRequests.map { it.value }.toSet(),
+        )
+        assertEquals(3, states.last().universeCount)
+        assertEquals(3, states.last().evaluatedCount)
+        assertEquals(
+            setOf("FUND123", "اخزا۱۴۰۶", "FUND"),
+            states.last().candidates.map { it.symbol }.toSet(),
+        )
     }
 
     @Test
