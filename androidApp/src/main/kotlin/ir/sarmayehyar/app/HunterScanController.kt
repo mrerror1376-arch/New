@@ -413,6 +413,7 @@ class HunterScanController(
                                     } else {
                                         var intradayRemaining = intradayCandidates.size
                                         val intradayLock = Any()
+
                                         fun finishIntraday() {
                                             val allFinished =
                                                 synchronized(intradayLock) {
