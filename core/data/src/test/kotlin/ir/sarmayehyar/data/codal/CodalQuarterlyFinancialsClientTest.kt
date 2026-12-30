@@ -109,10 +109,16 @@ class CodalQuarterlyFinancialsClientTest {
         var sheetIndex = 0
         val loader =
             CodalStatementSheetLoader { url, sheetId ->
-                loadedUrls += url
-                assertEquals(1, sheetId)
-                val index = sheetIndex++
-                ProviderResult.Success(sheet(cumulativeNet[index], cumulativeEps[index], if (index >= 6) "90" else "100"), at)
+                if (sheetId != 1) {
+                    ProviderResult.Success(CodalStatementSheet(sheetId, emptyList()), at)
+                } else {
+                    loadedUrls += url
+                    val index = sheetIndex++
+                    ProviderResult.Success(
+                        sheet(cumulativeNet[index], cumulativeEps[index], if (index >= 6) "90" else "100"),
+                        at,
+                    )
+                }
             }
 
         val result =
@@ -128,6 +134,7 @@ class CodalQuarterlyFinancialsClientTest {
         assertEquals(9, history.reports.size)
         assertEquals(8, history.displayReports.size)
         assertEquals(9, loadedUrls.size)
+        assertEquals(9, sheetIndex)
         assertTrue(history.hasRequestedConsecutivePeriods)
         assertTrue(history.isComplete)
         assertEquals(9, history.analysis.consecutiveQuarterCount)
@@ -310,7 +317,7 @@ class CodalQuarterlyFinancialsClientTest {
                 ).loadEightQuarters("فولاد"),
             ).value
 
-        assertEquals(9, sheetIndex)
+        assertEquals(12, sheetIndex)
         assertEquals(FiscalQuarter(1405, 1), history.analysis.points.last().period)
         assertEquals(
             BigDecimal("1"),

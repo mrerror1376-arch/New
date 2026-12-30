@@ -88,6 +88,10 @@ data class CodalQuarterlyFinancialHistory(
                 }
         }
 
+    fun financialHealthResult(): FinancialHealthResult? = financialHealth
+
+    fun financialHealthPeriodValue(): CodalJalaliDate? = financialHealthPeriod
+
     val failedSheetCount: Int get() = reports.count { it.sheetFailure != null }
 }
 
@@ -336,9 +340,10 @@ class CodalQuarterlyFinancialsClient(
         // Accuracy reads the latest annual filing's balance sheet, income statement,
         // and cash-flow statement (sheets 0, 1, and 9). Comparative columns in
         // those sheets supply prior-year values; absent rows remain null.
-        val annualFiling = periodCandidates
-            .filter { it.second == 12 }
-            .maxByOrNull { it.first }
+        val annualFiling =
+            periodCandidates
+                .filter { it.second == 12 }
+                .maxByOrNull { it.first }
         val annualSheets = linkedMapOf<Int, CodalStatementSheet>()
         val annualUrl = annualFiling?.third?.url
         if (!annualUrl.isNullOrBlank()) {
@@ -353,10 +358,21 @@ class CodalQuarterlyFinancialsClient(
                 }
             }
         }
-        fun annualValues(sheetId: Int, label: Regex): List<Double?> =
+        fun annualValues(
+            sheetId: Int,
+            label: Regex,
+        ): List<Double?> =
             annualSheets[sheetId]?.findNumericValues(label)?.take(2)?.map { it.toDouble() }.orEmpty()
-        fun annualValue(sheetId: Int, label: Regex): Double? = annualValues(sheetId, label).firstOrNull()
-        fun priorAnnualValue(sheetId: Int, label: Regex): Double? = annualValues(sheetId, label).getOrNull(1)
+
+        fun annualValue(
+            sheetId: Int,
+            label: Regex,
+        ): Double? = annualValues(sheetId, label).firstOrNull()
+
+        fun priorAnnualValue(
+            sheetId: Int,
+            label: Regex,
+        ): Double? = annualValues(sheetId, label).getOrNull(1)
         val annualFinancialHealth =
             if (annualSheets.isEmpty()) {
                 null

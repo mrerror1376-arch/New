@@ -160,18 +160,18 @@ fun NativeStockDetailsScreen(
         Text(instrument?.fullName ?: "مشخصات کامل نماد از TSETMC", color = StockDetailMuted, fontSize = 11.sp)
         if (loading) CircularProgressIndicator(color = StockDetailAccent)
         StockDetailCard("قیمت و مشخصات") {
-            Detail("قیمت آخرین معامله", price?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "ناموجود")
-            Detail("قیمت پایانی", latest?.close?.let(::stockNumber) ?: "ناموجود")
-            Detail("قله ۵۰ جلسه قبل", peak50?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
-            Detail("بیشترین قیمت یک‌سال", peakYear?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
-            Detail("تعداد سهام", instrument?.totalShares?.let(::stockNumber) ?: "ناموجود")
-            Detail("حجم مبنا", instrument?.baseVolume?.toString() ?: "ناموجود")
-            Detail("گروه صنعت", instrument?.sectorName ?: "ناموجود")
-            Detail("بازار", instrument?.marketTitle ?: "ناموجود")
-            Detail("EPS", instrument?.eps?.let(::stockNumber) ?: "ناموجود")
-            Detail("P/E صنعت", instrument?.sectorPe?.let(::stockNumber) ?: "ناموجود")
-            Detail("P/S", instrument?.priceToSales?.let(::stockNumber) ?: "ناموجود")
-            Detail(
+            StockDetailRow("قیمت آخرین معامله", price?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "ناموجود")
+            StockDetailRow("قیمت پایانی", latest?.close?.let(::stockNumber) ?: "ناموجود")
+            StockDetailRow("قله ۵۰ جلسه قبل", peak50?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
+            StockDetailRow("بیشترین قیمت یک‌سال", peakYear?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
+            StockDetailRow("تعداد سهام", instrument?.totalShares?.let(::stockNumber) ?: "ناموجود")
+            StockDetailRow("حجم مبنا", instrument?.baseVolume?.toString() ?: "ناموجود")
+            StockDetailRow("گروه صنعت", instrument?.sectorName ?: "ناموجود")
+            StockDetailRow("بازار", instrument?.marketTitle ?: "ناموجود")
+            StockDetailRow("EPS", instrument?.eps?.let(::stockNumber) ?: "ناموجود")
+            StockDetailRow("P/E صنعت", instrument?.sectorPe?.let(::stockNumber) ?: "ناموجود")
+            StockDetailRow("P/S", instrument?.priceToSales?.let(::stockNumber) ?: "ناموجود")
+            StockDetailRow(
                 "دامنه مجاز",
                 if (instrument?.minimumPriceLimit != null && instrument?.maximumPriceLimit != null) {
                     "${stockNumber(instrument!!.minimumPriceLimit!!)} تا ${stockNumber(instrument!!.maximumPriceLimit!!)}"
@@ -179,28 +179,28 @@ fun NativeStockDetailsScreen(
                     "ناموجود"
                 },
             )
-            Detail("شناسه ISIN", instrument?.isin ?: "ناموجود")
+            StockDetailRow("شناسه ISIN", instrument?.isin ?: "ناموجود")
         }
         StockDetailCard("امتیاز شکار · تفکیک ۸ مؤلفه") {
-            Detail("امتیاز کل", "${candidate.score} از ۱۰۰")
-            Detail("جریان پول حقیقی · ۲۵٪", stockScore(candidate.breakdown.flow, 25))
-            Detail("قدرت حجم · ۱۲٪", stockScore(candidate.breakdown.volume, 12))
-            Detail("قدرت نسبی · ۱۲٪", stockScore(candidate.breakdown.relativeStrength, 12))
-            Detail("کیفیت شکست · ۱۲٪", stockScore(candidate.breakdown.breakout, 12))
-            Detail("مومنتوم RSI و MACD · ۱۲٪", stockScore(candidate.breakdown.rsiMacd, 12))
-            Detail("ایچیموکو · ۱۰٪", stockScore(candidate.breakdown.ichimoku, 10))
-            Detail("ارزش معاملات · ۱۰٪", stockScore(candidate.breakdown.turnover, 10))
-            Detail("بنیادی کدال · ۷٪", stockScore(candidate.breakdown.fundamentalNeutral, 7))
+            StockDetailRow("امتیاز کل", "${candidate.score} از ۱۰۰")
+            StockDetailRow("جریان پول حقیقی · ۲۵٪", stockScore(candidate.breakdown.flow, 25))
+            StockDetailRow("قدرت حجم · ۱۲٪", stockScore(candidate.breakdown.volume, 12))
+            StockDetailRow("قدرت نسبی · ۱۲٪", stockScore(candidate.breakdown.relativeStrength, 12))
+            StockDetailRow("کیفیت شکست · ۱۲٪", stockScore(candidate.breakdown.breakout, 12))
+            StockDetailRow("مومنتوم RSI و MACD · ۱۲٪", stockScore(candidate.breakdown.rsiMacd, 12))
+            StockDetailRow("ایچیموکو · ۱۰٪", stockScore(candidate.breakdown.ichimoku, 10))
+            StockDetailRow("ارزش معاملات · ۱۰٪", stockScore(candidate.breakdown.turnover, 10))
+            StockDetailRow("بنیادی کدال · ۷٪", stockScore(candidate.breakdown.fundamentalNeutral, 7))
         }
         StockDetailCard("بازده و ریسک قیمت") {
-            Detail("بازده ۱ هفته", returnAt(5)?.let { stockPercent(it) } ?: "داده ناکافی")
-            Detail("بازده ۱ ماه", returnAt(20)?.let { stockPercent(it) } ?: "داده ناکافی")
-            Detail("بازده ۳ ماه", returnAt(60)?.let { stockPercent(it) } ?: "داده ناکافی")
-            Detail("بازده ۶ ماه", returnAt(120)?.let { stockPercent(it) } ?: "داده ناکافی")
-            Detail("بازده ۱ سال", returnAt(240)?.let { stockPercent(it) } ?: "داده ناکافی")
-            Detail("نوسان سالانه‌شده (۶۰ جلسه)", volatility?.let { stockPercent(it) } ?: "داده ناکافی")
-            Detail("بیشترین افت از قله (۱ سال)", if (closes.size >= 20) stockPercent(maxDrawdown * 100.0) else "داده ناکافی")
-            Detail("RSI (۱۴)", rsi?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
+            StockDetailRow("بازده ۱ هفته", returnAt(5)?.let { stockPercent(it) } ?: "داده ناکافی")
+            StockDetailRow("بازده ۱ ماه", returnAt(20)?.let { stockPercent(it) } ?: "داده ناکافی")
+            StockDetailRow("بازده ۳ ماه", returnAt(60)?.let { stockPercent(it) } ?: "داده ناکافی")
+            StockDetailRow("بازده ۶ ماه", returnAt(120)?.let { stockPercent(it) } ?: "داده ناکافی")
+            StockDetailRow("بازده ۱ سال", returnAt(240)?.let { stockPercent(it) } ?: "داده ناکافی")
+            StockDetailRow("نوسان سالانه‌شده (۶۰ جلسه)", volatility?.let { stockPercent(it) } ?: "داده ناکافی")
+            StockDetailRow("بیشترین افت از قله (۱ سال)", if (closes.size >= 20) stockPercent(maxDrawdown * 100.0) else "داده ناکافی")
+            StockDetailRow("RSI (۱۴)", rsi?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
         }
         StockDetailCard("نمودار قیمت · ۱۲۰ جلسه") {
             if (closes.size >= 2) {
@@ -215,10 +215,10 @@ fun NativeStockDetailsScreen(
             )
         }
         StockDetailCard("حجم معاملات · ۱۲۰ جلسه") {
-            Detail("حجم آخرین جلسه", latest?.volume?.toString() ?: "ناموجود")
-            Detail("میانگین ۲۰ جلسه قبل", averageVolume20?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
-            Detail("حجم امروز نسبت به میانگین", volumeRatio?.let { "${"%.2f".format(java.util.Locale.US, it)} برابر" } ?: "داده ناکافی")
-            Detail("قدرت حجم در امتیاز شکار", stockScore(candidate.breakdown.volume, 12))
+            StockDetailRow("حجم آخرین جلسه", latest?.volume?.toString() ?: "ناموجود")
+            StockDetailRow("میانگین ۲۰ جلسه قبل", averageVolume20?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
+            StockDetailRow("حجم امروز نسبت به میانگین", volumeRatio?.let { "${"%.2f".format(java.util.Locale.US, it)} برابر" } ?: "داده ناکافی")
+            StockDetailRow("قدرت حجم در امتیاز شکار", stockScore(candidate.breakdown.volume, 12))
             if (volumes.size >= 2) {
                 StockVolumeChart(volumes.takeLast(120))
             } else {
@@ -229,18 +229,18 @@ fun NativeStockDetailsScreen(
             if (recentFlow == null) {
                 Text("تاریخچه جریان حقیقی و حقوقی در دسترس نیست.", color = StockDetailMuted, fontSize = 11.sp)
             } else {
-                Detail("تاریخ آخرین داده", recentFlow.tradingDate.toString())
-                Detail("حجم خرید حقیقی", stockNumber(recentFlow.naturalBuyVolume))
-                Detail("حجم فروش حقیقی", stockNumber(recentFlow.naturalSellVolume))
-                Detail("تعداد خریدار / فروشنده حقیقی", "${recentFlow.naturalBuyCount} / ${recentFlow.naturalSellCount}")
-                Detail("خالص خرید حقیقی", stockMoney(recentFlow.naturalNetValue))
-                Detail("قدرت خریدار حقیقی", recentFlow.naturalBuyerPower?.let(::stockNumber) ?: "نامشخص")
-                Detail("حجم خرید حقوقی", stockNumber(recentFlow.legalBuyVolume))
-                Detail("حجم فروش حقوقی", stockNumber(recentFlow.legalSellVolume))
-                Detail("تعداد خریدار / فروشنده حقوقی", "${recentFlow.legalBuyCount} / ${recentFlow.legalSellCount}")
-                Detail("خالص خرید حقوقی", stockMoney(recentFlow.legalNetValue))
-                Detail("خالص پول حقیقی · ۲۰ جلسه اخیر", stockMoney(monthFlow))
-                Detail("جریان حقوقی · ۲۰ جلسه اخیر", monthLegalFlow?.let(::stockMoney) ?: "ناموجود")
+                StockDetailRow("تاریخ آخرین داده", recentFlow.tradingDate.toString())
+                StockDetailRow("حجم خرید حقیقی", stockNumber(recentFlow.naturalBuyVolume))
+                StockDetailRow("حجم فروش حقیقی", stockNumber(recentFlow.naturalSellVolume))
+                StockDetailRow("تعداد خریدار / فروشنده حقیقی", "${recentFlow.naturalBuyCount} / ${recentFlow.naturalSellCount}")
+                StockDetailRow("خالص خرید حقیقی", stockMoney(recentFlow.naturalNetValue))
+                StockDetailRow("قدرت خریدار حقیقی", recentFlow.naturalBuyerPower?.let(::stockNumber) ?: "نامشخص")
+                StockDetailRow("حجم خرید حقوقی", stockNumber(recentFlow.legalBuyVolume))
+                StockDetailRow("حجم فروش حقوقی", stockNumber(recentFlow.legalSellVolume))
+                StockDetailRow("تعداد خریدار / فروشنده حقوقی", "${recentFlow.legalBuyCount} / ${recentFlow.legalSellCount}")
+                StockDetailRow("خالص خرید حقوقی", stockMoney(recentFlow.legalNetValue))
+                StockDetailRow("خالص پول حقیقی · ۲۰ جلسه اخیر", stockMoney(monthFlow))
+                StockDetailRow("جریان حقوقی · ۲۰ جلسه اخیر", monthLegalFlow?.let(::stockMoney) ?: "ناموجود")
                 if (recentFlowHistory.isNotEmpty()) {
                     Text("روند خالص پول حقیقی در ۲۰ جلسه اخیر", color = StockDetailMuted, fontSize = 11.sp)
                     StockFlowChart(recentFlowHistory.map { it.naturalNetValue })
@@ -290,35 +290,37 @@ fun NativeStockDetailsScreen(
                 }
                 val buyQueue = levels.mapNotNull { it.buyVolume }.fold(BigDecimal.ZERO, BigDecimal::add)
                 val sellQueue = levels.mapNotNull { it.sellVolume }.fold(BigDecimal.ZERO, BigDecimal::add)
-                Detail("مجموع حجم سطوح خرید برگشتی", stockNumber(buyQueue))
-                Detail("مجموع حجم سطوح فروش برگشتی", stockNumber(sellQueue))
+                StockDetailRow("مجموع حجم سطوح خرید برگشتی", stockNumber(buyQueue))
+                StockDetailRow("مجموع حجم سطوح فروش برگشتی", stockNumber(sellQueue))
                 val upperLimit = instrument?.maximumPriceLimit
                 val lowerLimit = instrument?.minimumPriceLimit
-                val buyQueueLevels = levels.filter { level ->
-                    upperLimit != null && level.buyPrice?.compareTo(upperLimit) == 0
-                }
-                val sellQueueLevels = levels.filter { level ->
-                    lowerLimit != null && level.sellPrice?.compareTo(lowerLimit) == 0
-                }
+                val buyQueueLevels =
+                    levels.filter { level ->
+                        upperLimit != null && level.buyPrice?.compareTo(upperLimit) == 0
+                    }
+                val sellQueueLevels =
+                    levels.filter { level ->
+                        lowerLimit != null && level.sellPrice?.compareTo(lowerLimit) == 0
+                    }
                 val buyQueueAtLimit =
                     buyQueueLevels.mapNotNull { it.buyVolume }.fold(BigDecimal.ZERO, BigDecimal::add)
                 val sellQueueAtLimit =
                     sellQueueLevels.mapNotNull { it.sellVolume }.fold(BigDecimal.ZERO, BigDecimal::add)
                 val buyQueueOrders = buyQueueLevels.sumOf { it.buyOrderCount ?: 0 }
                 val sellQueueOrders = sellQueueLevels.sumOf { it.sellOrderCount ?: 0 }
-                Detail(
+                StockDetailRow(
                     "صف خرید در سقف مجاز",
                     if (upperLimit == null) "دامنه قیمت ناموجود" else stockNumber(buyQueueAtLimit),
                 )
-                Detail(
+                StockDetailRow(
                     "تعداد سفارش‌های صف خرید",
                     if (upperLimit == null) "نامشخص" else buyQueueOrders.toString(),
                 )
-                Detail(
+                StockDetailRow(
                     "صف فروش در کف مجاز",
                     if (lowerLimit == null) "دامنه قیمت ناموجود" else stockNumber(sellQueueAtLimit),
                 )
-                Detail(
+                StockDetailRow(
                     "تعداد سفارش‌های صف فروش",
                     if (lowerLimit == null) "نامشخص" else sellQueueOrders.toString(),
                 )
@@ -330,21 +332,21 @@ fun NativeStockDetailsScreen(
             } else if (quarterly == null) {
                 Text("گزارش‌های بنیادی دریافت نشدند.", color = StockDetailMuted, fontSize = 11.sp)
             } else {
-                Detail("وضعیت پوشش", if (quarterly!!.isComplete) "۸ فصل کامل" else "ناقص · ${quarterly!!.reports.size} گزارش")
-                Detail(
+                StockDetailRow("وضعیت پوشش", if (quarterly!!.isComplete) "۸ فصل کامل" else "ناقص · ${quarterly!!.reports.size} گزارش")
+                StockDetailRow(
                     "رشد EPS سال‌به‌سال",
                     quarterly!!.analysis.latestEpsYearOverYearGrowthPercent
                         ?.let { stockPercent(it.toDouble()) } ?: "نامشخص",
                 )
-                Detail("تعداد فصل‌های متوالی", quarterly!!.analysis.consecutiveQuarterCount.toString())
-                quarterly!!.financialHealth?.let { health ->
-                    Detail("پیوتروسکی", "${health.piotroskiScore} از ${health.piotroskiKnown} شاخص قابل محاسبه")
-                    Detail(
+                StockDetailRow("تعداد فصل‌های متوالی", quarterly!!.analysis.consecutiveQuarterCount.toString())
+                quarterly!!.financialHealthResult()?.let { health ->
+                    StockDetailRow("پیوتروسکی", "${health.piotroskiScore} از ${health.piotroskiKnown} شاخص قابل محاسبه")
+                    StockDetailRow(
                         "آلتمن Z″",
                         health.altmanZDoublePrime?.let { String.format(java.util.Locale.US, "%.2f", it) }
                             ?: "داده کافی نیست",
                     )
-                    Detail(
+                    StockDetailRow(
                         "وضعیت آلتمن",
                         when (health.altmanZone) {
                             AltmanZone.SAFE -> "امن"
@@ -353,18 +355,18 @@ fun NativeStockDetailsScreen(
                             AltmanZone.UNAVAILABLE -> "داده کافی نیست"
                         },
                     )
-                    Detail("سال مالی تحلیل‌شده", quarterly!!.financialHealthPeriod?.value ?: "نامشخص")
+                    StockDetailRow("سال مالی تحلیل‌شده", quarterly!!.financialHealthPeriodValue()?.value ?: "نامشخص")
                 }
                 quarterly!!.searchError?.let { Text("خطای تکمیل جست‌وجو: $it", color = Color(0xFFF04452), fontSize = 10.sp) }
             }
         }
         StockDetailCard("سطوح و وضعیت تکنیکال") {
-            Detail("مقاومت محاسبه‌شده", stockNumber(BigDecimal.valueOf(candidate.resistance)))
-            Detail("حد ضرر پیشنهادی", stockNumber(BigDecimal.valueOf(candidate.suggestedStopPrice)))
-            Detail("فاصله تا قله ۵۰ جلسه", stockPercent(candidate.gapToPeakPercent))
-            Detail("شکست مقاومت", if (candidate.breakoutConfirmed) "تأیید شده" else "تأیید نشده")
-            Detail("فشردگی زیر مقاومت", if (candidate.compressedBelowResistance) "وجود دارد" else "وجود ندارد")
-            Detail("وضعیت سیگنال", if (candidate.validSignal) "تأیید شرایط شکست" else "نامزد؛ تأیید نشده")
+            StockDetailRow("مقاومت محاسبه‌شده", stockNumber(BigDecimal.valueOf(candidate.resistance)))
+            StockDetailRow("حد ضرر پیشنهادی", stockNumber(BigDecimal.valueOf(candidate.suggestedStopPrice)))
+            StockDetailRow("فاصله تا قله ۵۰ جلسه", stockPercent(candidate.gapToPeakPercent))
+            StockDetailRow("شکست مقاومت", if (candidate.breakoutConfirmed) "تأیید شده" else "تأیید نشده")
+            StockDetailRow("فشردگی زیر مقاومت", if (candidate.compressedBelowResistance) "وجود دارد" else "وجود ندارد")
+            StockDetailRow("وضعیت سیگنال", if (candidate.validSignal) "تأیید شرایط شکست" else "نامزد؛ تأیید نشده")
         }
         errors.forEach { (section, message) ->
             Text("خطای دریافت $section: $message", color = Color(0xFFF04452), fontSize = 12.sp)
@@ -391,7 +393,7 @@ private fun StockDetailCard(
 }
 
 @Composable
-private fun Detail(
+private fun StockDetailRow(
     label: String,
     value: String,
 ) {
@@ -405,8 +407,9 @@ private fun Detail(
 private fun StockFlowChart(values: List<BigDecimal>) {
     Canvas(Modifier.fillMaxWidth().height(100.dp)) {
         val numericValues = values.map { it.toDouble() }
-        val maximum = numericValues.filter { it.isFinite() }.maxOfOrNull { kotlin.math.abs(it) }
-            ?.takeIf { it > 0.0 } ?: return@Canvas
+        val maximum =
+            numericValues.filter { it.isFinite() }.maxOfOrNull { kotlin.math.abs(it) }
+                ?.takeIf { it > 0.0 } ?: return@Canvas
         val zeroY = size.height / 2f
         drawRect(
             color = StockDetailMuted.copy(alpha = 0.45f),
@@ -414,11 +417,13 @@ private fun StockFlowChart(values: List<BigDecimal>) {
             size = Size(size.width, 1f),
         )
         val gap = 3.dp.toPx()
-        val barWidth = ((size.width - gap * (numericValues.size - 1)) / numericValues.size).coerceAtLeast(1f)
+        val barWidth =
+            ((size.width - gap * (numericValues.size - 1)) / numericValues.size).coerceAtLeast(1f)
         numericValues.forEachIndexed { index, value ->
             if (!value.isFinite() || value == 0.0) return@forEachIndexed
-            val barHeight = (size.height * 0.44f * (kotlin.math.abs(value) / maximum).toFloat())
-                .coerceIn(1f, size.height * 0.44f)
+            val barHeight =
+                (size.height * 0.44f * (kotlin.math.abs(value) / maximum).toFloat())
+                    .coerceIn(1f, size.height * 0.44f)
             drawRect(
                 color = if (value > 0.0) StockDetailAccent else Color(0xFFF04452),
                 topLeft = Offset(
