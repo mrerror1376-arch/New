@@ -53,18 +53,22 @@ Iran-based deployment network and compare sanitized real responses.
 
 Financial statement parsing remains separate from ratio calculations. Missing
 statement lines, periods, units or audit metadata must never be treated as
-zero. Codal-derived analytics remain independent of Hunter/Aper weights and
-ranking. Accuracy is a read-only reference; all changes belong in
-Sarmayehyar-NEW.
+zero. Piotroski and Altman financial-health analytics remain separate from the
+Hunter score; only verified quarterly EPS growth contributes to its Codal
+fundamental component. Accuracy is a read-only reference; all changes belong
+in the destination repository.
 
 
 ## Hunter scoring connection
 
-The Hunter screen requests Codal eight-quarter histories for technical/flow
-survivors. Only a complete, verified history with a calculable latest
-year-over-year standalone EPS growth updates the candidate's fundamental
-component and triggers a score re-rank. Missing, incomplete, failed or
-non-comparable Codal data remains neutral (50/100), never a fabricated zero.
-The fundamental component is 25% of the total score; the existing technical
-component ratios are preserved within the remaining 75%. CAN SLIM's 25% EPS
-growth threshold maps to a fundamental component score of 75/100.
+After the technical scan, Hunter queues Codal eight-quarter histories for
+every nonblank symbol in the full TSETMC market-watch universe, including
+symbols with no current turnover. Requests are bounded to three concurrent
+symbol loads. Only a complete, verified history with a calculable latest
+year-over-year standalone EPS growth updates a matching technical candidate's
+fundamental component and triggers a score re-rank. Missing, incomplete,
+failed or non-comparable Codal data remains neutral (50/100), never a
+fabricated zero. The fundamental component is 25% of the total score; the
+technical component ratios are preserved proportionally within the remaining
+75%. CAN SLIM's 25% EPS growth threshold maps to a fundamental component
+score of 75/100.

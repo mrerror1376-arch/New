@@ -3,7 +3,7 @@
 ## Retrieval contract
 
 - Query the Codal disclosure search endpoint for the selected symbol with `LetterType=6`, `Childs=false` and ascending page numbers.
-- Read at most 20 search pages and stop after finding nine distinct quarter-end filings. Nine source statements are needed to calculate eight standalone quarters: the oldest report is the cumulative baseline for the first displayed quarter.
+- Read sequential search pages up to the configured limit (100 pages in the Android gateway). All reported results must be accounted for before a history can be marked complete; a page-limit or search failure remains visible as an incomplete history. Nine distinct quarter-end filings are needed to calculate eight standalone quarters: the oldest report is the cumulative baseline for the first displayed quarter.
 - The period is taken from the Jalali date after "منتهی به" in the filing title, never from publication date. Only Jalali quarter ends in months 03, 06, 09 and 12 are currently recognized.
 - For each filing, read the income-statement sheet (`sheetId=1`) through the existing validated Codal document client.
 - Extract cumulative revenue, operating profit, net profit, reported EPS, weighted-average shares and the statement amount unit when present.
@@ -18,7 +18,7 @@
 
 ## CAN SLIM boundary
 
-The current implementation evaluates only the quarterly earnings-growth component (C). It compares the latest standalone EPS with the same quarter one year earlier. The C threshold passes at growth of 25% or more when both comparable standalone EPS values can be calculated; eight consecutive quarters are not a prerequisite for this criterion. Eight displayed quarters provide trend context, while the additional oldest filing is a cumulative baseline. Missing or non-comparable values remain unknown. This does not claim that the full CAN SLIM framework has passed.
+The current implementation evaluates only the quarterly earnings-growth component (C). It compares the latest standalone EPS with the same quarter one year earlier. The C threshold passes at growth of 25% or more when both comparable standalone EPS values can be calculated. Mathematically, that comparison needs only the two comparable quarters; however, Hunter applies the Codal score only after the complete eight-quarter history (plus its cumulative baseline filing) has been verified. Missing or non-comparable values remain unknown. This does not claim that the full CAN SLIM framework has passed.
 
 ## Verification
 
