@@ -893,6 +893,72 @@ class HunterScanControllerTest {
         assertTrue(states.last().intradayByInstrument.getValue("INS1").values.all { !it.sufficientHistory })
     }
 
+    @Test
+    fun intradayTopTwentyIsChosenAfterAllFlowCallbacksRegardlessOfCompletionOrder() {
+        val gateway =
+            FakeHunterGateway().apply {
+                deferCandles = true
+                deferFlow = true
+            }
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.parallelism = 21
+        controller.scan()
+
+        val quotes =
+            (1..21).map { number ->
+                // INS1 has negligible but positive turnover; it must remain eligible.
+                quote(
+                    number,
+                    if (number == 1) 1L else number.toLong() * 1_000_000L,
+                    volume = number.toLong() * 1_000L,
+                )
+            }
+        gateway.marketWatchCallback!!(ProviderResult.Success(quotes, now))
+        assertEquals(21, gateway.candleRequests.size)
+
+        gateway.pendingCandleCallbacks.toList().forEachIndexed { index, callback ->
+            callback(
+                ProviderResult.Success(
+                    candles(gateway.candleRequests[index]),
+                    now,
+                ),
+            )
+        }
+        assertEquals(21, gateway.pendingFlowCallbacks.size)
+
+        // Complete flow requests in reverse order. INS21 has weak flow;
+        // every other symbol has stronger natural-person net buying.
+        gateway.pendingFlowCallbacks.indices.reversed().forEach { index ->
+            val instrument = gateway.flowRequests[index]
+            val activity =
+                if (instrument.value == "INS21") {
+                    validFlow().copy(
+                        naturalBuyVolume = BigDecimal("500"),
+                        naturalSellVolume = BigDecimal("2000"),
+                        naturalBuyValue = BigDecimal("50000"),
+                        naturalSellValue = BigDecimal("200000"),
+                    )
+                } else {
+                    validFlow().copy(
+                        naturalBuyVolume = BigDecimal("2000"),
+                        naturalSellVolume = BigDecimal("1000"),
+                        naturalBuyValue = BigDecimal("200000"),
+                        naturalSellValue = BigDecimal("100000"),
+                    )
+                }
+            gateway.pendingFlowCallbacks[index](
+                ProviderResult.Success(listOf(activity), now),
+            )
+        }
+
+        assertEquals(20, gateway.intradayRequests.size)
+        assertFalse(gateway.intradayRequests.any { it.value == "INS21" })
+        assertTrue(gateway.intradayRequests.any { it.value == "INS1" })
+        assertEquals(21, states.last().evaluatedCount)
+        assertFalse(states.last().loading)
+    }
+
     private fun intradayCandles(
         instrumentId: InstrumentId,
         interval: CandleInterval,
