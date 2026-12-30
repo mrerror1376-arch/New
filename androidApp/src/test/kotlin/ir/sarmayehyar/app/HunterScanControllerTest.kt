@@ -1106,6 +1106,21 @@ class HunterScanControllerTest {
         }
 
     @Test
+    fun symbolsContainingDigitsRemainInTheFullMarketUniverse() {
+        val gateway = FakeHunterGateway()
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        val digitSymbol = quote(1, 60_000_000_000L).copy(symbol = "خودرو2")
+
+        controller.scan()
+        gateway.marketWatchCallback!!(ProviderResult.Success(listOf(digitSymbol), now))
+
+        assertEquals(1, states.last().universeCount)
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals("خودرو2", states.last().candidates.single().symbol)
+    }
+
+    @Test
     fun eachHorizonScansWithItsConfiguredMinimumHistory() {
         val cases =
             listOf(

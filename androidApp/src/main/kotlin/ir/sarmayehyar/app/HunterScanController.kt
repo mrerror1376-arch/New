@@ -256,9 +256,7 @@ class HunterScanController(
                         // not eligible for the share hunter. Halted/no-trade symbols are filtered below.
                         val eligibleUniverse =
                             result.value.asSequence()
-                                .filter { quote ->
-                                    quote.symbol.isNotBlank() && quote.symbol.none { it.isDigit() }
-                                }
+                                .filter { quote -> quote.symbol.isNotBlank() }
                                 .distinctBy { it.instrumentId.value }
                                 // Most traded first, as in Accuracy; the intraday limit applies to these.
                                 .sortedByDescending { it.tradedVolume ?: BigDecimal.ZERO }
