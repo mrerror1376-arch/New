@@ -246,11 +246,12 @@ class HunterScanController(
                 when (result) {
                     is ProviderResult.Failure -> publish(HunterScanUiState(error = result.error.message))
                     is ProviderResult.Success -> {
-                        // As in Accuracy, symbols ending in a digit (Latin or Persian),
-                        // such as block-trade listings, are not part of the hunter universe.
+                        // Keep every named market-watch instrument. A symbol suffix is not
+                        // a reliable instrument-type classifier: valid listed instruments can end
+                        // in digits. Halted/no-trade symbols are excluded by traded-volume policy below.
                         val eligibleUniverse =
                             result.value.asSequence()
-                                .filter { it.symbol.isNotBlank() && !it.symbol.trim().last().isDigit() }
+                                .filter { it.symbol.isNotBlank() }
                                 .distinctBy { it.instrumentId.value }
                                 // Most traded first, as in Accuracy; the intraday limit applies to these.
                                 .sortedByDescending { it.tradedVolume ?: BigDecimal.ZERO }
@@ -526,7 +527,9 @@ class HunterScanController(
                                                         quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
                                                         candlesReceivedAt = candleResult.receivedAt,
                                                         flowReceivedAt = now,
-                                                        flowTradingDate = null,
+                                                        flowTradingDate = quote.eventDate?.let { raw ->
+                                                            runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
+                                                        },
                                                     )
                                                 step(true)
                                             }
@@ -548,7 +551,9 @@ class HunterScanController(
                                                     RawCandidate(
                                                         quote = quote, candles = completedCandles, flow = flow,
                                                         candlesReceivedAt = candleResult.receivedAt,
-                                                        flowReceivedAt = flowReceivedAt, flowTradingDate = null,
+                                                        flowReceivedAt = flowReceivedAt, flowTradingDate = quote.eventDate?.let { raw ->
+                                                            runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
+                                                        },
                                                     )
                                                 // Accuracy does not discard the symbol when this snapshot is unavailable.
                                                 if (flowResult is ProviderResult.Failure || index >= INTRADAY_SYMBOL_LIMIT) {
@@ -624,7 +629,9 @@ class HunterScanController(
                                                         quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
                                                         candlesReceivedAt = candleResult.receivedAt,
                                                         flowReceivedAt = now,
-                                                        flowTradingDate = null,
+                                                        flowTradingDate = quote.eventDate?.let { raw ->
+                                                            runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
+                                                        },
                                                     )
                                                 step(true)
                                             }
