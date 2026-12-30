@@ -343,16 +343,17 @@ class HunterScanController(
                                         benchmarkReturns.takeIf { it.isNotEmpty() }?.average()
                                     val scored =
                                         raw.mapNotNull { item ->
-                                            val lastBar = item.candles.last()
+                                            val lastTradedBar =
+                                                item.candles.lastOrNull { it.volume > 0 } ?: return@mapNotNull null
                                             val historicalTurnover =
-                                                lastBar.tradedValueRial?.toDouble()
+                                                lastTradedBar.tradedValueRial?.toDouble()
                                                     ?.takeIf { it.isFinite() && it > 0.0 }
                                             val liveTurnover =
                                                 item.quote.tradedValueRial?.toDouble()
                                                     ?.takeIf { it.isFinite() && it > 0.0 }
                                             val turnover =
                                                 if (closedMarket) {
-                                                    historicalTurnover ?: (lastBar.close.toDouble() * lastBar.volume)
+                                                    historicalTurnover ?: (lastTradedBar.close.toDouble() * lastTradedBar.volume)
                                                 } else {
                                                     // Accuracy uses qTotCap from daily history. A missing live
                                                     // market-watch qTotCap must not erase a valid historical value.
@@ -601,16 +602,21 @@ class HunterScanController(
                                         // technically incomplete/neutral-flow candidates before stage 2,
                                         // even though the final scorer must still evaluate them with the
                                         // returned flow (or a neutral fallback).
-                                        val lastCompletedBar = completedCandles.last()
+                                        val lastTradedBar =
+                                            completedCandles.lastOrNull { it.volume > 0 } ?: run {
+                                                skipped++
+                                                step(true)
+                                                return@candleResult
+                                            }
                                         val historicalTurnover =
-                                            lastCompletedBar.tradedValueRial?.toDouble()
+                                            lastTradedBar.tradedValueRial?.toDouble()
                                                 ?.takeIf { it.isFinite() && it > 0.0 }
                                         val liveTurnover =
                                             quote.tradedValueRial?.toDouble()
                                                 ?.takeIf { it.isFinite() && it > 0.0 }
                                         val preliminaryTurnover =
                                             if (closedMarket) {
-                                                historicalTurnover ?: (lastCompletedBar.close.toDouble() * lastCompletedBar.volume)
+                                                historicalTurnover ?: (lastTradedBar.close.toDouble() * lastTradedBar.volume)
                                             } else {
                                                 liveTurnover ?: historicalTurnover ?: 0.0
                                             }
