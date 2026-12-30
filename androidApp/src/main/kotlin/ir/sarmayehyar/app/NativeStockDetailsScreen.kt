@@ -345,7 +345,7 @@ fun NativeStockDetailsScreen(
                         ?.let { stockPercent(it.toDouble()) } ?: "نامشخص",
                 )
                 StockDetailRow("تعداد فصل‌های متوالی", quarterly!!.analysis.consecutiveQuarterCount.toString())
-                quarterly!!.financialHealth?.let { health ->
+                quarterly!!.financialHealthResult()?.let { health ->
                     StockDetailRow("پیوتروسکی", "${health.piotroskiScore} از ${health.piotroskiKnown} شاخص قابل محاسبه")
                     StockDetailRow(
                         "آلتمن Z″",
@@ -361,7 +361,7 @@ fun NativeStockDetailsScreen(
                             AltmanZone.UNAVAILABLE -> "داده کافی نیست"
                         },
                     )
-                    StockDetailRow("سال مالی تحلیل‌شده", quarterly!!.financialHealthPeriod?.value ?: "نامشخص")
+                    StockDetailRow("سال مالی تحلیل‌شده", quarterly!!.financialHealthPeriodValue()?.value ?: "نامشخص")
                 }
                 quarterly!!.searchError?.let { Text("خطای تکمیل جست‌وجو: $it", color = Color(0xFFF04452), fontSize = 10.sp) }
             }
@@ -433,7 +433,8 @@ private fun StockFlowChart(values: List<BigDecimal>) {
                     .coerceIn(1f, size.height * 0.44f)
             drawRect(
                 color = if (value > 0.0) StockDetailAccent else Color(0xFFF04452),
-                topLeft = Offset(
+                topLeft =
+                    Offset(
                     index * (barWidth + gap),
                     if (value > 0.0) zeroY - barHeight else zeroY,
                 ),

@@ -366,23 +366,23 @@ class CodalQuarterlyFinancialsClient(
                 }
             }
         }
+
         fun annualValues(
             sheetId: Int,
             label: Regex,
-        ): List<Double?> =
-            annualSheets[sheetId]?.findNumericValues(label)?.take(2)?.map { it.toDouble() }.orEmpty()
+        ): List<Double?> {
+            return annualSheets[sheetId]?.findNumericValues(label)?.take(2)?.map { it.toDouble() }.orEmpty()
+        }
 
         fun annualValue(
             sheetId: Int,
             label: Regex,
-        ): Double? =
-            annualValues(sheetId, label).firstOrNull()
+        ): Double? = annualValues(sheetId, label).firstOrNull()
 
         fun priorAnnualValue(
             sheetId: Int,
             label: Regex,
-        ): Double? =
-            annualValues(sheetId, label).getOrNull(1)
+        ): Double? = annualValues(sheetId, label).getOrNull(1)
 
         val annualFinancialHealth =
             if (annualSheets.isEmpty()) {

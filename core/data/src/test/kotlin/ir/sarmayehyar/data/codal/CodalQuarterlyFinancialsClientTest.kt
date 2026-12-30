@@ -79,26 +79,30 @@ class CodalQuarterlyFinancialsClientTest {
 
     @Test
     fun loadsAnnualBalanceIncomeAndCashFlowSheetsForFinancialHealth() {
-        val annualFiling = filing(
+        val annualFiling =
+            filing(
             tracing = 101,
             periodEnd = "1405/12/29",
             published = "1406/01/20",
             durationMonths = 12,
         )
         val sheetCalls = mutableListOf<Int>()
+
         fun statementSheet(
             id: Int,
             rows: List<Pair<String, List<String>>>,
         ) = CodalStatementSheet(
             sheetId = id,
-            cells = rows.flatMapIndexed { rowIndex, (label, values) ->
+            cells =
+                rows.flatMapIndexed { rowIndex, (label, values) ->
                 listOf(CodalStatementCell(0, rowIndex, 0, label)) +
                     values.mapIndexed { columnIndex, value ->
                         CodalStatementCell(0, rowIndex, columnIndex + 1, value)
                     }
             },
         )
-        val balance = statementSheet(
+        val balance =
+            statementSheet(
             0,
             listOf(
                 "جمع دارایی های جاری" to listOf("500", "450"),
@@ -109,7 +113,8 @@ class CodalQuarterlyFinancialsClientTest {
                 "جمع بدهی ها" to listOf("400", "450"),
             ),
         )
-        val income = statementSheet(
+        val income =
+            statementSheet(
             1,
             listOf(
                 "سود (زیان) عملیاتی" to listOf("150", "120"),
@@ -120,7 +125,8 @@ class CodalQuarterlyFinancialsClientTest {
                 "میانگین موزون تعداد سهام" to listOf("100", "100"),
             ),
         )
-        val cashFlow = statementSheet(
+        val cashFlow =
+            statementSheet(
             9,
             listOf("جریان خالص ورود (خروج) نقد حاصل از فعالیت های عملیاتی" to listOf("130", "110")),
         )
@@ -393,7 +399,9 @@ class CodalQuarterlyFinancialsClientTest {
                 ).loadEightQuarters("فولاد"),
             ).value
 
-        assertEquals(12, sheetIndex)
+        // Nine quarterly income sheets plus annual balance/cash-flow sheets;
+        // annual income sheet 1 is reused from the quarterly load.
+        assertEquals(11, sheetIndex)
         assertEquals(FiscalQuarter(1405, 1), history.analysis.points.last().period)
         assertEquals(
             BigDecimal("1"),
