@@ -92,7 +92,7 @@ jobs:
             :androidApp:ktlintCheck 2>&1 | tee build.log
 
       - name: Build debug APK for an explicitly requested release check
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk]')
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk]'))
         run: ./gradlew --no-daemon --max-workers=2 :androidApp:assembleDebug
 
       - name: Upload debug APK
