@@ -107,7 +107,8 @@ class HunterScanControllerTest {
 
     @Test
     fun clientFlowTradingDateComesFromItsDailyRowNotMarketWatchEventDate() {
-        val gateway = FakeHunterGateway().apply {
+        val gateway =
+            FakeHunterGateway().apply {
             flowOverride = ProviderResult.Success(
                 listOf(validFlow(LocalDate.parse("2026-12-22"))),
                 now,

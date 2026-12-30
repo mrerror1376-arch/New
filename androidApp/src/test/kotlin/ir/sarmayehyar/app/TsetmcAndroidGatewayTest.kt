@@ -1,17 +1,17 @@
 package ir.sarmayehyar.app
 
 import ir.sarmayehyar.data.provider.InstrumentSearchResult
+import ir.sarmayehyar.data.provider.MarketWatchQuote
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
-import ir.sarmayehyar.data.provider.MarketWatchQuote
 import ir.sarmayehyar.data.tsetmc.TsetmcHttpResponse
 import ir.sarmayehyar.data.tsetmc.TsetmcHttpTransport
 import ir.sarmayehyar.data.tsetmc.TsetmcRawClient
 import ir.sarmayehyar.domain.CandleInterval
-import ir.sarmayehyar.domain.InstrumentId
-import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.HunterFlowSource
 import ir.sarmayehyar.domain.HunterFlowValueBasis
+import ir.sarmayehyar.domain.InstrumentId
+import ir.sarmayehyar.domain.MarketCandle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,24 +65,29 @@ class TsetmcAndroidGatewayTest {
     @Test
     fun currentClientSnapshotHasNoInventedTradingDateAndMarksEstimatedMoneyValues() {
         val worker = Executors.newSingleThreadExecutor()
-        val client = TsetmcRawClient(
+        val client =
+            TsetmcRawClient(
             TsetmcHttpTransport {
                 TsetmcHttpResponse(
                     200,
-                    """{"clientType":{"buy_I_Volume":1200,"buy_N_Volume":300,"sell_I_Volume":800,"sell_N_Volume":200,"buy_CountI":12,"buy_CountN":3,"sell_CountI":8,"sell_CountN":2}}""",
+                    """
+                    {"clientType":{"buy_I_Volume":1200,"buy_N_Volume":300,"sell_I_Volume":800,"sell_N_Volume":200,"buy_CountI":12,"buy_CountN":3,"sell_CountI":8,"sell_CountN":2}}
+                    """.trimIndent(),
                     Instant.parse("2026-12-23T09:00:00Z"),
                     "application/json",
                 )
             },
         )
-        val gateway = TsetmcAndroidGateway(
+        val gateway =
+            TsetmcAndroidGateway(
             worker = worker,
             client = client,
             callbackDispatcher = { command -> command.run() },
         )
         val completed = CountDownLatch(1)
         var result: ProviderResult<ir.sarmayehyar.domain.HunterFlow>? = null
-        val quote = MarketWatchQuote(
+        val quote =
+            MarketWatchQuote(
             instrumentId = InstrumentId("46348559193224090"),
             symbol = "TEST",
             fullName = "Test",

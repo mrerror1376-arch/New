@@ -36,6 +36,8 @@ import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.provider.MarketIndustryIndex
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
+import ir.sarmayehyar.domain.HunterFlowSource
+import ir.sarmayehyar.domain.HunterFlowValueBasis
 import ir.sarmayehyar.domain.HunterHorizon
 import ir.sarmayehyar.domain.HunterMode
 import ir.sarmayehyar.domain.HunterRisk
@@ -53,6 +55,20 @@ private val HunterMuted = Color(0xFF929292)
 private val HunterAccent = Color(0xFF00C878)
 private val HunterPositive = Color(0xFF00C878)
 private val HunterNegative = Color(0xFFF04452)
+
+private fun flowSourceLabel(source: HunterFlowSource): String =
+    when (source) {
+        HunterFlowSource.CURRENT_CLIENT_TYPE_SNAPSHOT -> "Snapshot فعلی TSETMC"
+        HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY -> "تاریخچه روزانه TSETMC"
+        HunterFlowSource.UNAVAILABLE -> "نامشخص"
+    }
+
+private fun flowValueBasisLabel(valueBasis: HunterFlowValueBasis): String =
+    when (valueBasis) {
+        HunterFlowValueBasis.PROVIDER_REPORTED -> "ارزش گزارش‌شده"
+        HunterFlowValueBasis.ESTIMATED_FROM_VOLUME_AND_PRICE -> "ارزش تخمینی از حجم و قیمت"
+        HunterFlowValueBasis.UNAVAILABLE -> "ارزش نامشخص"
+    }
 
 @Composable
 fun NativeHunterScreen(
@@ -531,7 +547,10 @@ private fun HunterCandidateRow(
                     fontSize = 13.sp,
                 )
                 Text(
-                    "جریان حقیقی: ${provenance.clientFlowTradingDate} · دریافت: ${formatTimestamp(provenance.clientFlowReceivedAt)}",
+                    "جریان حقیقی: ${provenance.clientFlowTradingDate?.toString() ?: "نامشخص"} · " +
+                        "منبع: ${flowSourceLabel(provenance.clientFlowSource)} · " +
+                        "${flowValueBasisLabel(provenance.clientFlowValueBasis)} · " +
+                        "دریافت: ${formatTimestamp(provenance.clientFlowReceivedAt)}",
                     color = HunterMuted,
                     fontSize = 13.sp,
                 )
