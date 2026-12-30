@@ -401,6 +401,7 @@ class HunterScanController(
                                     // Intraday priority is independent of the final Hunter score.
                                     // BestLimits is currently an unsequenced raw update feed, not a
                                     // verified order-book snapshot; queue strength therefore remains unknown.
+
                                     val intradayCandidates =
                                         scored.sortedWith(
                                             compareByDescending<StockHunterCandidate> { intradayPriorityScore(it) }
