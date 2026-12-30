@@ -126,7 +126,7 @@ class HunterScanControllerTest {
         assertEquals(1, gateway.candleRequests.size)
         assertEquals("INS1", gateway.candleRequests.single().value)
         assertEquals(2, states.last().universeCount)
-        assertEquals(setOf("SYMA", "SYMB"), states.last().fundamentalSymbols.toSet())
+        assertEquals(setOf("SYMB", "SYMC"), states.last().fundamentalSymbols.toSet())
     }
 
     @Test
