@@ -109,11 +109,12 @@ class HunterScanControllerTest {
     fun clientFlowTradingDateComesFromItsDailyRowNotMarketWatchEventDate() {
         val gateway =
             FakeHunterGateway().apply {
-            flowOverride = ProviderResult.Success(
-                listOf(validFlow(LocalDate.parse("2026-12-22"))),
-                now,
-            )
-        }
+                flowOverride =
+                    ProviderResult.Success(
+                        listOf(validFlow(LocalDate.parse("2026-12-22"))),
+                        now,
+                    )
+            }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
         controller.scan()

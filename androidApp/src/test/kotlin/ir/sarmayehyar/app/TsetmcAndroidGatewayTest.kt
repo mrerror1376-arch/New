@@ -67,45 +67,45 @@ class TsetmcAndroidGatewayTest {
         val worker = Executors.newSingleThreadExecutor()
         val client =
             TsetmcRawClient(
-            TsetmcHttpTransport {
-                TsetmcHttpResponse(
-                    200,
-                    """
-                    {"clientType":{"buy_I_Volume":1200,"buy_N_Volume":300,"sell_I_Volume":800,"sell_N_Volume":200,"buy_CountI":12,"buy_CountN":3,"sell_CountI":8,"sell_CountN":2}}
-                    """.trimIndent(),
-                    Instant.parse("2026-12-23T09:00:00Z"),
-                    "application/json",
-                )
-            },
-        )
+                TsetmcHttpTransport {
+                    TsetmcHttpResponse(
+                        200,
+                        """
+                        {"clientType":{"buy_I_Volume":1200,"buy_N_Volume":300,"sell_I_Volume":800,"sell_N_Volume":200,"buy_CountI":12,"buy_CountN":3,"sell_CountI":8,"sell_CountN":2}}
+                        """.trimIndent(),
+                        Instant.parse("2026-12-23T09:00:00Z"),
+                        "application/json",
+                    )
+                },
+            )
         val gateway =
             TsetmcAndroidGateway(
-            worker = worker,
-            client = client,
-            callbackDispatcher = { command -> command.run() },
-        )
+                worker = worker,
+                client = client,
+                callbackDispatcher = { command -> command.run() },
+            )
         val completed = CountDownLatch(1)
         var result: ProviderResult<ir.sarmayehyar.domain.HunterFlow>? = null
         val quote =
             MarketWatchQuote(
-            instrumentId = InstrumentId("46348559193224090"),
-            symbol = "TEST",
-            fullName = "Test",
-            marketFlow = null,
-            lastTradePrice = BigDecimal("100"),
-            closingPrice = BigDecimal("99"),
-            previousClose = BigDecimal("98"),
-            firstPrice = null,
-            minimumPrice = null,
-            maximumPrice = null,
-            tradedVolume = BigDecimal("1000"),
-            tradedValueRial = BigDecimal("100000"),
-            tradeCount = 10,
-            baseVolume = null,
-            eventDate = 20261223,
-            eventTime = 120000,
-            receivedAt = Instant.parse("2026-12-23T09:00:00Z"),
-        )
+                instrumentId = InstrumentId("46348559193224090"),
+                symbol = "TEST",
+                fullName = "Test",
+                marketFlow = null,
+                lastTradePrice = BigDecimal("100"),
+                closingPrice = BigDecimal("99"),
+                previousClose = BigDecimal("98"),
+                firstPrice = null,
+                minimumPrice = null,
+                maximumPrice = null,
+                tradedVolume = BigDecimal("1000"),
+                tradedValueRial = BigDecimal("100000"),
+                tradeCount = 10,
+                baseVolume = null,
+                eventDate = 20261223,
+                eventTime = 120000,
+                receivedAt = Instant.parse("2026-12-23T09:00:00Z"),
+            )
 
         try {
             gateway.fetchCurrentClientFlow(quote) {
