@@ -36,6 +36,7 @@ import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
 import ir.sarmayehyar.data.provider.InstrumentDetails
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitUpdate
+import ir.sarmayehyar.domain.AltmanZone
 import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.StockHunterCandidate
 import java.math.BigDecimal
@@ -216,7 +217,7 @@ fun NativeStockDetailsScreen(
             Detail("حجم آخرین جلسه", latest?.volume?.toString() ?: "ناموجود")
             Detail("میانگین ۲۰ جلسه قبل", averageVolume20?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
             Detail("حجم امروز نسبت به میانگین", volumeRatio?.let { "${"%.2f".format(java.util.Locale.US, it)} برابر" } ?: "داده ناکافی")
-            Detail("قدرت حجم در امتیاز شکار", stockScore(candidate.breakdown.volume, 10))
+            Detail("قدرت حجم در امتیاز شکار", stockScore(candidate.breakdown.volume, 12))
             if (volumes.size >= 2) {
                 StockVolumeChart(volumes.takeLast(120))
             } else {
@@ -301,6 +302,24 @@ fun NativeStockDetailsScreen(
                         ?.let { stockPercent(it.toDouble()) } ?: "نامشخص",
                 )
                 Detail("تعداد فصل‌های متوالی", quarterly!!.analysis.consecutiveQuarterCount.toString())
+                quarterly!!.financialHealth?.let { health ->
+                    Detail("پیوتروسکی", "${health.piotroskiScore} از ${health.piotroskiKnown} شاخص قابل محاسبه")
+                    Detail(
+                        "آلتمن Z″",
+                        health.altmanZDoublePrime?.let { String.format(java.util.Locale.US, "%.2f", it) }
+                            ?: "داده کافی نیست",
+                    )
+                    Detail(
+                        "وضعیت آلتمن",
+                        when (health.altmanZone) {
+                            AltmanZone.SAFE -> "امن"
+                            AltmanZone.GREY -> "ناحیه خاکستری"
+                            AltmanZone.DISTRESS -> "پرخطر"
+                            AltmanZone.UNAVAILABLE -> "داده کافی نیست"
+                        },
+                    )
+                    Detail("سال مالی تحلیل‌شده", quarterly!!.financialHealthPeriod?.value ?: "نامشخص")
+                }
                 quarterly!!.searchError?.let { Text("خطای تکمیل جست‌وجو: $it", color = Color(0xFFF04452), fontSize = 10.sp) }
             }
         }

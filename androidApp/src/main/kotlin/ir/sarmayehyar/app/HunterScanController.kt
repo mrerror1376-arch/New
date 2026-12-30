@@ -190,6 +190,7 @@ data class HunterScanUiState(
     val evaluatedCount: Int = 0,
     val skippedCount: Int = 0,
     val technicalCandidateCount: Int = 0,
+    /** Number of candidates with a usable, internally consistent TSETMC flow observation. */
     val flowEvaluatedCount: Int = 0,
     val error: String? = null,
     val receivedAt: Instant? = null,
@@ -386,7 +387,7 @@ class HunterScanController(
                                             evaluatedCount = raw.size,
                                             skippedCount = skipped + raw.size - scored.size,
                                             technicalCandidateCount = technicalQualified,
-                                            flowEvaluatedCount = raw.size,
+                                            flowEvaluatedCount = raw.count { it.flow.isUsableObservation() },
                                             fundamentalSymbols =
                                                 raw.map { it.quote.symbol }
                                                     .filter(String::isNotBlank)

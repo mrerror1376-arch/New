@@ -344,7 +344,7 @@ fun NativeHunterScreen(
                     if (!state.loading) {
                         Text(
                             "مرحله ۱ تکنیکال: ${state.technicalCandidateCount} · " +
-                                "مرحله ۲ جریان پول: ${state.flowEvaluatedCount}",
+                                "جریان پول معتبر: ${state.flowEvaluatedCount} از ${state.technicalCandidateCount}",
                             color = HunterMuted,
                             fontSize = 12.sp,
                         )
@@ -611,6 +611,13 @@ private fun HunterCandidateRow(
                         },
                     fontSize = 13.sp,
                 )
+                history.financialHealth?.let { health ->
+                    Detail("پیوتروسکی", "${health.piotroskiScore} از ${health.piotroskiKnown}")
+                    Detail(
+                        "آلتمن Z″",
+                        health.altmanZDoublePrime?.let { formatDecimal(it) } ?: "داده کافی نیست",
+                    )
+                }
                 Text(
                     "فصل‌های متوالی: ${analysis.consecutiveQuarterCount} · " +
                         "شیت ناموفق: ${history.failedSheetCount} · صفحات جست‌وجو: ${history.searchPagesRead}",

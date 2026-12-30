@@ -4,6 +4,9 @@ import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CumulativeQuarterlyFinancials
+import ir.sarmayehyar.domain.FinancialHealthInput
+import ir.sarmayehyar.domain.FinancialHealthResult
+import ir.sarmayehyar.domain.FinancialHealthScoring
 import ir.sarmayehyar.domain.FiscalQuarter
 import ir.sarmayehyar.domain.QuarterlyProfitabilityAnalysis
 import ir.sarmayehyar.domain.QuarterlyProfitabilityAnalyzer
@@ -33,6 +36,8 @@ data class CodalQuarterlyFinancialHistory(
     val searchTotal: Int,
     val searchError: String?,
     val receivedAt: Instant,
+    val financialHealth: FinancialHealthResult? = null,
+    val financialHealthPeriod: CodalJalaliDate? = null,
 ) {
     val displayReports: List<CodalQuarterlyFinancialReport>
         get() = reports.takeLast(requestedQuarterCount)
@@ -328,6 +333,62 @@ class CodalQuarterlyFinancialsClient(
                 }
             }
 
+        // Accuracy reads the latest annual filing's balance sheet, income statement,
+        // and cash-flow statement (sheets 0, 1, and 9). Comparative columns in
+        // those sheets supply prior-year values; absent rows remain null.
+        val annualFiling = periodCandidates
+            .filter { it.second == 12 }
+            .maxByOrNull { it.first }
+        val annualSheets = linkedMapOf<Int, CodalStatementSheet>()
+        val annualUrl = annualFiling?.third?.url
+        if (!annualUrl.isNullOrBlank()) {
+            for (annualSheetId in listOf(0, 1, 9)) {
+                if (timeBudgetExceeded()) break
+                when (val loaded = safeLoadSheet(annualUrl, annualSheetId)) {
+                    is ProviderResult.Success -> {
+                        annualSheets[annualSheetId] = loaded.value
+                        receivedAt = maxOf(receivedAt, loaded.receivedAt)
+                    }
+                    is ProviderResult.Failure -> Unit
+                }
+            }
+        }
+        fun annualValues(sheetId: Int, label: Regex): List<Double?> =
+            annualSheets[sheetId]?.findNumericValues(label)?.take(2)?.map { it.toDouble() }.orEmpty()
+        fun annualValue(sheetId: Int, label: Regex): Double? = annualValues(sheetId, label).firstOrNull()
+        fun priorAnnualValue(sheetId: Int, label: Regex): Double? = annualValues(sheetId, label).getOrNull(1)
+        val annualFinancialHealth =
+            if (annualSheets.isEmpty()) {
+                null
+            } else {
+                FinancialHealthScoring.evaluate(
+                    FinancialHealthInput(
+                        currentAssets = annualValue(0, Regex("""^جمع\s*دارایی\s*های\s*جاری$""")),
+                        currentLiabilities = annualValue(0, Regex("""^جمع\s*بدهی\s*های\s*جاری$""")),
+                        retainedEarnings = annualValue(0, Regex("""^سود\s*(\(زیان\))?\s*انباشته$""")),
+                        operatingIncome = annualValue(1, Regex("""^سود\s*\(زیان\)\s*عملیاتی$""")),
+                        totalAssets = annualValue(0, Regex("""^جمع\s*دارایی\s*ها$""")),
+                        totalEquity = annualValue(0, Regex("""^جمع\s*حقوق\s*(مالکانه|صاحبان\s*سهام)$""")),
+                        totalLiabilities = annualValue(0, Regex("""^جمع\s*بدهی\s*ها$""")),
+                        netIncome = annualValue(1, Regex("""^سود\s*\(زیان\)\s*خالص(\s*دوره)?$""")),
+                        operatingCashFlow =
+                            annualValue(
+                                9,
+                                Regex("""^جریان\s*خالص\s*ورود\s*\(خروج\)\s*نقد\s*حاصل\s*از\s*فعالیت\s*های\s*عملیاتی$"""),
+                            ),
+                        grossProfit = annualValue(1, Regex("""^سود\s*\(زیان\)\s*ناخالص$""")),
+                        revenue = annualValue(1, Regex("""^درآمدهای\s*عملیاتی$""")),
+                        priorTotalAssets = priorAnnualValue(0, Regex("""^جمع\s*دارایی\s*ها$""")),
+                        priorTotalLiabilities = priorAnnualValue(0, Regex("""^جمع\s*بدهی\s*ها$""")),
+                        priorNetIncome = priorAnnualValue(1, Regex("""^سود\s*\(زیان\)\s*خالص(\s*دوره)?$""")),
+                        priorGrossProfit = priorAnnualValue(1, Regex("""^سود\s*\(زیان\)\s*ناخالص$""")),
+                        priorRevenue = priorAnnualValue(1, Regex("""^درآمدهای\s*عملیاتی$""")),
+                        priorCurrentAssets = priorAnnualValue(0, Regex("""^جمع\s*دارایی\s*های\s*جاری$""")),
+                        priorCurrentLiabilities = priorAnnualValue(0, Regex("""^جمع\s*بدهی\s*های\s*جاری$""")),
+                    ),
+                )
+            }
+
         return ProviderResult.Success(
             CodalQuarterlyFinancialHistory(
                 symbol = normalizedSymbol,
@@ -337,6 +398,8 @@ class CodalQuarterlyFinancialsClient(
                 searchTotal = searchTotal,
                 searchError = searchError,
                 receivedAt = receivedAt,
+                financialHealth = annualFinancialHealth,
+                financialHealthPeriod = annualFiling?.first,
             ),
             receivedAt,
         )
