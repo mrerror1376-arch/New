@@ -195,6 +195,89 @@ fun NativeHunterScreen(
         }
     }
 
+    fun beginTechnicalScan(allowedSymbols: Set<String>? = null) {
+        controller.fundamentalFirstAllowedSymbols = allowedSymbols
+        controller.horizon = selectedHorizon
+        controller.risk = selectedRisk
+        controller.mode = selectedMode
+        controller.selectedIndustryName = selectedIndustryName
+        controller.scan()
+    }
+
+    fun startHunterScan() {
+        fundamentalDataGeneration++
+        quarterlyBySymbol = emptyMap()
+        quarterlyLoadingSymbols = emptySet()
+        quarterlyErrors = emptyMap()
+        fundamentalTargets = emptySet()
+        fundamentalScanStartedFor = emptySet()
+        fundamentalFirstError = null
+        fundamentalFirstProgress = ""
+        if (selectedScanOrder == HunterScanOrder.TECHNICAL_FIRST) {
+            fundamentalFirstGeneration++
+            preparingFundamentalFirst = false
+            beginTechnicalScan()
+            return
+        }
+        val token = ++fundamentalFirstGeneration
+        preparingFundamentalFirst = true
+        state = HunterScanUiState()
+        fundamentalFirstProgress = "دریافت فهرست کامل نمادهای بازار..."
+        gateway.fetchMarketWatch(MarketWatchQuery(showTraded = false)) { marketResult ->
+            if (!screenActive || token != fundamentalFirstGeneration) return@fetchMarketWatch
+            when (marketResult) {
+                is ProviderResult.Failure -> {
+                    preparingFundamentalFirst = false
+                    fundamentalFirstError = "دریافت فهرست بازار ناموفق بود: " + marketResult.error.message
+                }
+                is ProviderResult.Success -> {
+                    val symbols = marketResult.value.map { it.symbol.trim() }.filter(String::isNotBlank).distinct()
+                    if (symbols.isEmpty()) {
+                        preparingFundamentalFirst = false
+                        fundamentalFirstError = "فهرست بازار خالی است؛ غربال بنیادی اجرا نشد."
+                        return@fetchMarketWatch
+                    }
+                    fundamentalTargets = symbols.toSet()
+                    fundamentalScanStartedFor = symbols.toSet()
+                    var next = 0
+                    var active = 0
+                    var completed = 0
+                    var accepted = 0
+                    var borderline = 0
+                    var rejected = 0
+                    val allowed = linkedSetOf<String>()
+                    lateinit var pump: () -> Unit
+                    pump = {
+                        if (screenActive && token == fundamentalFirstGeneration) {
+                            while (active < 3 && next < symbols.size) {
+                                val symbol = symbols[next++]
+                                active++
+                                loadQuarterlyFinancials(symbol) { history ->
+                                    if (screenActive && token == fundamentalFirstGeneration) {
+                                        active--
+                                        completed++
+                                        when (history?.let(::classifyFundamentalHistory) ?: FundamentalScreenResult.BORDERLINE) {
+                                            FundamentalScreenResult.ACCEPTED -> { accepted++; allowed.add(symbol) }
+                                            FundamentalScreenResult.BORDERLINE -> { borderline++; allowed.add(symbol) }
+                                            FundamentalScreenResult.REJECTED -> rejected++
+                                        }
+                                        fundamentalFirstProgress = "غربال بنیادی: " + completed + " از " + symbols.size + " · قبول " + accepted + " · مرزی " + borderline + " · رد " + rejected
+                                        if (completed == symbols.size && active == 0) {
+                                            preparingFundamentalFirst = false
+                                            beginTechnicalScan(allowed)
+                                        } else {
+                                            pump()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    pump()
+                }
+            }
+        }
+    }
     DisposableEffect(controller) {
         screenGeneration += 1
         screenActive = true
