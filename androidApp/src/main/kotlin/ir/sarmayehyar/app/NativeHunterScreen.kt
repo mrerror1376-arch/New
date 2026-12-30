@@ -427,6 +427,15 @@ fun NativeHunterScreen(
                         onSelected = { selectedRisk = it },
                     )
                     HunterDropdownSelector(
+                        title = "ترتیب اجرا",
+                        selectedLabel = if (selectedScanOrder == HunterScanOrder.TECHNICAL_FIRST) "تکنیکال‌اول" else "بنیادی‌اول",
+                        options = listOf(
+                            HunterScanOrder.TECHNICAL_FIRST to "تکنیکال‌اول",
+                            HunterScanOrder.FUNDAMENTAL_FIRST to "بنیادی‌اول",
+                        ),
+                        onSelected = { selectedScanOrder = it },
+                    )
+                    HunterDropdownSelector(
                         title = "نوع شکار",
                         selectedLabel =
                             listOf(
@@ -444,22 +453,8 @@ fun NativeHunterScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
-                            onClick = {
-                                // A new scan must not reuse Codal data or errors from a prior run.
-                                // Increment first so any in-flight callbacks from the old scan are ignored.
-                                fundamentalDataGeneration++
-                                quarterlyBySymbol = emptyMap()
-                                quarterlyLoadingSymbols = emptySet()
-                                quarterlyErrors = emptyMap()
-                                fundamentalTargets = emptySet()
-                                fundamentalScanStartedFor = emptySet()
-                                controller.horizon = selectedHorizon
-                                controller.risk = selectedRisk
-                                controller.mode = selectedMode
-                                controller.selectedIndustryName = selectedIndustryName
-                                controller.scan()
-                            },
-                            enabled = !state.loading,
+                            onClick = { startHunterScan() },
+                            enabled = !state.loading && !preparingFundamentalFirst,
                             colors = ButtonDefaults.buttonColors(containerColor = HunterAccent),
                         ) {
                             if (state.loading) {
