@@ -480,7 +480,7 @@ private fun HunterCandidateRow(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Detail("قدرت خریدار", candidate.buyerPower?.let { formatDecimal(it) } ?: "—")
                 Detail("حجم نسبی", formatDecimal(candidate.volumeRatio))
-                Detail("امتیاز بنیادی · ۲۵٪", formatDecimal(candidate.breakdown.fundamentalNeutral))
+                Detail("امتیاز بنیادی · ۷٪", formatDecimal(candidate.breakdown.fundamentalNeutral))
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
