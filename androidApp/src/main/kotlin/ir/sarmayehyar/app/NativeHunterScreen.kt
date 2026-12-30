@@ -144,6 +144,7 @@ fun NativeHunterScreen(
     // populate the next scan or silently become its fundamental score.
     var fundamentalDataGeneration by remember { mutableStateOf(0L) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val quarterlyWaiters = remember { mutableMapOf<String, MutableList<(CodalQuarterlyFinancialHistory?) -> Unit>>() }
     var fundamentalMarketWatchTimeout by remember { mutableStateOf<Runnable?>(null) }
 
     fun cancelFundamentalMarketWatchTimeout() {
@@ -155,7 +156,12 @@ fun NativeHunterScreen(
         symbol: String,
         onFinished: (CodalQuarterlyFinancialHistory?) -> Unit = {},
     ) {
-        if (!screenActive || symbol in quarterlyLoadingSymbols) return
+        if (!screenActive) return
+        if (symbol in quarterlyLoadingSymbols) {
+            quarterlyWaiters.getOrPut(symbol) { mutableListOf() }.add(onFinished)
+            return
+        }
+        quarterlyWaiters[symbol] = mutableListOf(onFinished)
         val lifecycleGeneration = screenGeneration
         val requestGeneration = fundamentalDataGeneration
         quarterlyLoadingSymbols = quarterlyLoadingSymbols + symbol
@@ -175,7 +181,7 @@ fun NativeHunterScreen(
                         is ProviderResult.Success -> {
                             val history = response.value
                             quarterlyBySymbol = quarterlyBySymbol + (symbol to history)
-                            onFinished(history)
+                            quarterlyWaiters.remove(symbol).orEmpty().forEach { it(history) }
                             val epsGrowth =
                                 history.takeIf { it.isComplete }
                                     ?.analysis
@@ -196,7 +202,7 @@ fun NativeHunterScreen(
                         }
                         is ProviderResult.Failure -> {
                             quarterlyErrors = quarterlyErrors + (symbol to response.error.message)
-                            onFinished(null)
+                            quarterlyWaiters.remove(symbol).orEmpty().forEach { it(null) }
                         }
                     }
                 }
@@ -207,7 +213,7 @@ fun NativeHunterScreen(
             ) {
                 quarterlyLoadingSymbols = quarterlyLoadingSymbols - symbol
                 quarterlyErrors = quarterlyErrors + (symbol to "شروع درخواست کدال ناموفق بود")
-                onFinished(null)
+                quarterlyWaiters.remove(symbol).orEmpty().forEach { it(null) }
             }
         }
     }
@@ -372,6 +378,7 @@ fun NativeHunterScreen(
             screenActive = false
             screenGeneration += 1
             quarterlyLoadingSymbols = emptySet()
+            quarterlyWaiters.clear()
             controller.dispose()
         }
     }
