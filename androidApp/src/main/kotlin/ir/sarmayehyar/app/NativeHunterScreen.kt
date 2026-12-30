@@ -319,6 +319,23 @@ fun NativeHunterScreen(
         }
     }
 
+    LaunchedEffect(state.candidates, quarterlyBySymbol) {
+        if (state.candidates.isNotEmpty() && quarterlyBySymbol.isNotEmpty()) {
+            val rescored = state.candidates.map { candidate ->
+                val epsGrowth = quarterlyBySymbol[candidate.symbol]
+                    ?.takeIf { it.isComplete }
+                    ?.analysis
+                    ?.latestEpsYearOverYearGrowthPercent
+                    ?.toDouble()
+                if (epsGrowth != null) StockHunterScoring.applyFundamentalScore(candidate, epsGrowth) else candidate
+            }.sortedWith(
+                compareByDescending<StockHunterCandidate> { it.score }
+                    .thenByDescending { it.turnoverRial },
+            )
+            if (rescored != state.candidates) state = state.copy(candidates = rescored)
+        }
+    }
+
     if (selectedForDetails != null) {
         NativeStockDetailsScreen(
             candidate = selectedForDetails!!,
