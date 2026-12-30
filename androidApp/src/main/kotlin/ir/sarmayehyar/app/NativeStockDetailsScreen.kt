@@ -173,13 +173,13 @@ fun NativeStockDetailsScreen(
         }
         StockDetailCard("امتیاز شکار · تفکیک ۸ مؤلفه") {
             Detail("امتیاز کل", "${candidate.score} از ۱۰۰")
-            Detail("جریان پول حقیقی · ۲۰٫۲٪", stockScore(candidate.breakdown.flow, 20.2))
-            Detail("قدرت حجم · ۹٫۷٪", stockScore(candidate.breakdown.volume, 9.7))
-            Detail("قدرت نسبی · ۹٫۷٪", stockScore(candidate.breakdown.relativeStrength, 9.7))
-            Detail("کیفیت شکست · ۹٫۷٪", stockScore(candidate.breakdown.breakout, 9.7))
-            Detail("مومنتوم RSI و MACD · ۹٫۷٪", stockScore(candidate.breakdown.rsiMacd, 9.7))
-            Detail("ایچیموکو · ۸٫۱٪", stockScore(candidate.breakdown.ichimoku, 8.1))
-            Detail("ارزش معاملات · ۸٫۱٪", stockScore(candidate.breakdown.turnover, 8.1))
+            Detail("جریان پول حقیقی · ۲۰٪", stockScore(candidate.breakdown.flow, 20))
+            Detail("قدرت حجم · ۱۰٪", stockScore(candidate.breakdown.volume, 10))
+            Detail("قدرت نسبی · ۱۰٪", stockScore(candidate.breakdown.relativeStrength, 10))
+            Detail("کیفیت شکست · ۱۰٪", stockScore(candidate.breakdown.breakout, 10))
+            Detail("مومنتوم RSI و MACD · ۱۰٪", stockScore(candidate.breakdown.rsiMacd, 10))
+            Detail("ایچیموکو · ۸٪", stockScore(candidate.breakdown.ichimoku, 8))
+            Detail("ارزش معاملات · ۷٪", stockScore(candidate.breakdown.turnover, 7))
             Detail("بنیادی کدال · ۲۵٪", stockScore(candidate.breakdown.fundamentalNeutral, 25))
         }
         StockDetailCard("بازده و ریسک قیمت") {
@@ -208,7 +208,7 @@ fun NativeStockDetailsScreen(
             Detail("حجم آخرین جلسه", latest?.volume?.toString() ?: "ناموجود")
             Detail("میانگین ۲۰ جلسه قبل", averageVolume20?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "داده ناکافی")
             Detail("حجم امروز نسبت به میانگین", volumeRatio?.let { "${"%.2f".format(java.util.Locale.US, it)} برابر" } ?: "داده ناکافی")
-            Detail("قدرت حجم در امتیاز شکار", stockScore(candidate.breakdown.volume, 12))
+            Detail("قدرت حجم در امتیاز شکار", stockScore(candidate.breakdown.volume, 10))
             if (volumes.size >= 2) {
                 StockVolumeChart(volumes.takeLast(120))
             } else {
