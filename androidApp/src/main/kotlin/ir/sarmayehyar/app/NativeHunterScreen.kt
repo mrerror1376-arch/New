@@ -74,8 +74,8 @@ internal fun classifyFundamentalGrowth(
     }
     return if (
         eps >= QuarterlyProfitabilityAnalyzer.CAN_SLIM_MINIMUM_EPS_GROWTH_PERCENT &&
-            revenue.signum() > 0 ||
-            eps.signum() > 0 && revenue.signum() > 0 && netProfit.signum() > 0
+        revenue.signum() > 0 ||
+        eps.signum() > 0 && revenue.signum() > 0 && netProfit.signum() > 0
     ) {
         FundamentalScreenResult.ACCEPTED
     } else {
@@ -265,16 +265,16 @@ fun NativeHunterScreen(
         lateinit var marketWatchTimeout: Runnable
         marketWatchTimeout =
             Runnable {
-            if (requestCompleted.compareAndSet(false, true) &&
-                screenActive && token == fundamentalFirstGeneration
-            ) {
-                if (fundamentalMarketWatchTimeout === marketWatchTimeout) {
-                    fundamentalMarketWatchTimeout = null
+                if (requestCompleted.compareAndSet(false, true) &&
+                    screenActive && token == fundamentalFirstGeneration
+                ) {
+                    if (fundamentalMarketWatchTimeout === marketWatchTimeout) {
+                        fundamentalMarketWatchTimeout = null
+                    }
+                    preparingFundamentalFirst = false
+                    fundamentalFirstError = "مهلت دریافت فهرست بازار به پایان رسید؛ اسکن بنیادی اجرا نشد."
                 }
-                preparingFundamentalFirst = false
-                fundamentalFirstError = "مهلت دریافت فهرست بازار به پایان رسید؛ اسکن بنیادی اجرا نشد."
             }
-        }
         fundamentalMarketWatchTimeout = marketWatchTimeout
         mainHandler.postDelayed(marketWatchTimeout, 25_000L)
         try {
@@ -413,9 +413,9 @@ fun NativeHunterScreen(
                     val epsGrowth =
                         quarterlyBySymbol[candidate.symbol]
                             ?.takeIf { it.isComplete }
-                        ?.analysis
-                        ?.latestEpsYearOverYearGrowthPercent
-                        ?.toDouble()
+                            ?.analysis
+                            ?.latestEpsYearOverYearGrowthPercent
+                            ?.toDouble()
                     if (epsGrowth != null) {
                         StockHunterScoring.applyFundamentalScore(candidate, epsGrowth)
                     } else {
