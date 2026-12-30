@@ -200,15 +200,18 @@ fun NativeHunterScreen(
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     Text("شکار سهم", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("فیلتر صنعت", color = HunterMuted, fontSize = 12.sp)
-                        Spacer(Modifier.padding(horizontal = 3.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("فیلتر صنعت", color = HunterMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Box {
                             Button(
                                 onClick = { industryMenuExpanded = true },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292929)),
                             ) {
-                                Text(selectedIndustryName ?: "همه صنایع", color = Color.White)
+                                Text(selectedIndustryName ?: "همه صنایع", color = Color.White, fontWeight = FontWeight.Bold)
                             }
                             DropdownMenu(
                                 expanded = industryMenuExpanded,
@@ -232,11 +235,6 @@ fun NativeHunterScreen(
                                 }
                             }
                         }
-                        Text(
-                            if (industryIndices.isEmpty()) "فهرست صنعت در دسترس نیست" else "${industryIndices.size} شاخص",
-                            color = HunterMuted,
-                            fontSize = 13.sp,
-                        )
                     }
                     HunterDropdownSelector(
                         title = "افق شکار",
@@ -402,7 +400,11 @@ private fun <T> HunterDropdownSelector(
     onSelected: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Text(title, color = HunterMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Box {
             Button(
