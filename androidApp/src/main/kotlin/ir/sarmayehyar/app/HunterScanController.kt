@@ -634,6 +634,7 @@ class HunterScanController(
                                             return@candleResult
                                         }
                                         technicalQualified++
+
                                         // Validate the official TSETMC trading condition before requesting flow.
                                         // HALTED and NO_TRADES are excluded; unknown/stale states remain visible as unverified.
                                         fun collectFlow(tradingAssessment: InstrumentTradingAssessment?) {
@@ -707,7 +708,8 @@ class HunterScanController(
                                                         ?.takeIf { it.instrumentId == quote.instrumentId }
                                                 when (assessment?.condition) {
                                                     InstrumentTradingCondition.HALTED,
-                                                    InstrumentTradingCondition.NO_TRADES -> {
+                                                    InstrumentTradingCondition.NO_TRADES,
+                                                    -> {
                                                         skipped++
                                                         step(true)
                                                     }
