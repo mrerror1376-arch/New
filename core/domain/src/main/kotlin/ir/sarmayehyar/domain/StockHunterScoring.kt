@@ -70,17 +70,16 @@ data class HunterScoreBreakdown(
     val fundamentalNeutral: Double = 50.0,
 ) {
     fun weightedTotal(): Int {
-        // Preserve the relative technical weights while assigning Codal fundamentals 25%.
-        val technicalScale = 0.75 / 0.93
+        // Exact Accuracy Flow Focus weights: fundamentals are a separate 7% component.
         return (
-            flow * 0.25 * technicalScale +
-                volume * 0.12 * technicalScale +
-                relativeStrength * 0.12 * technicalScale +
-                breakout * 0.12 * technicalScale +
-                rsiMacd * 0.12 * technicalScale +
-                ichimoku * 0.10 * technicalScale +
-                turnover * 0.10 * technicalScale +
-                fundamentalNeutral * 0.25
+            flow * 0.25 +
+                volume * 0.12 +
+                relativeStrength * 0.12 +
+                breakout * 0.12 +
+                rsiMacd * 0.12 +
+                ichimoku * 0.10 +
+                turnover * 0.10 +
+                fundamentalNeutral * 0.07
         ).roundToInt().coerceIn(0, 100)
     }
 }
