@@ -413,7 +413,7 @@ class CodalQuarterlyFinancialsClient(
                         priorCurrentAssets = priorAnnualValue(0, Regex("""^جمع\s*دارایی\s*های\s*جاری$""")),
                         priorCurrentLiabilities = priorAnnualValue(0, Regex("""^جمع\s*بدهی\s*های\s*جاری$""")),
                     ),
-                )
+                ).takeIf { it.piotroskiKnown > 0 || it.altmanZDoublePrime != null }
             }
 
         return ProviderResult.Success(
@@ -426,7 +426,7 @@ class CodalQuarterlyFinancialsClient(
                 searchError = searchError,
                 receivedAt = receivedAt,
                 financialHealth = annualFinancialHealth,
-                financialHealthPeriod = annualFiling?.first,
+                financialHealthPeriod = annualFiling?.first.takeIf { annualFinancialHealth != null },
             ),
             receivedAt,
         )

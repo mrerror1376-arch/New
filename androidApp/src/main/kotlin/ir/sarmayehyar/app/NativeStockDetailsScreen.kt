@@ -145,9 +145,18 @@ fun NativeStockDetailsScreen(
     val averageVolume20 = volumes.dropLast(1).takeLast(20).takeIf { it.size == 20 }?.average()
     val volumeRatio = if (averageVolume20 != null && averageVolume20 > 0 && volumes.isNotEmpty()) volumes.last() / averageVolume20 else null
     val recentFlow = clientHistory?.lastOrNull()
-    val recentFlowHistory = clientHistory?.takeLast(20).orEmpty()
+    val recentFlowDate = recentFlow?.tradingDate
+    val monthStartDate = recentFlowDate?.minusMonths(1)
+    val recentFlowHistory =
+        if (recentFlowDate != null && monthStartDate != null) {
+            clientHistory.orEmpty().filter { item ->
+                !item.tradingDate.isBefore(monthStartDate) && !item.tradingDate.isAfter(recentFlowDate)
+            }
+        } else {
+            emptyList()
+        }
     val monthFlow = recentFlowHistory.fold(BigDecimal.ZERO) { acc, item -> acc + item.naturalNetValue }
-    val monthLegalFlow = clientHistory?.takeLast(20)?.fold(BigDecimal.ZERO) { acc, item -> acc + item.legalNetValue }
+    val monthLegalFlow = recentFlowHistory.fold(BigDecimal.ZERO) { acc, item -> acc + item.legalNetValue }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
@@ -183,7 +192,8 @@ fun NativeStockDetailsScreen(
         }
         StockDetailCard("امتیاز شکار · تفکیک ۸ مؤلفه") {
             StockDetailRow("امتیاز کل", "${candidate.score} از ۱۰۰")
-            StockDetailRow("جریان پول حقیقی · ۲۵٪", stockScore(candidate.breakdown.flow, 25))
+            StockDetailRow("برآورد جریان حقیقی · ۲۵٪", stockScore(candidate.breakdown.flow, 25))
+            StockDetailRow("روش محاسبهٔ جریان لحظه‌ای", "حجم حقیقی × قیمت جاری؛ مقدار تخمینی")
             StockDetailRow("قدرت حجم · ۱۲٪", stockScore(candidate.breakdown.volume, 12))
             StockDetailRow("قدرت نسبی · ۱۲٪", stockScore(candidate.breakdown.relativeStrength, 12))
             StockDetailRow("کیفیت شکست · ۱۲٪", stockScore(candidate.breakdown.breakout, 12))
@@ -245,10 +255,10 @@ fun NativeStockDetailsScreen(
                 StockDetailRow("حجم فروش حقوقی", stockNumber(recentFlow.legalSellVolume))
                 StockDetailRow("تعداد خریدار / فروشنده حقوقی", "${recentFlow.legalBuyCount} / ${recentFlow.legalSellCount}")
                 StockDetailRow("خالص خرید حقوقی", stockMoney(recentFlow.legalNetValue))
-                StockDetailRow("خالص پول حقیقی · ۲۰ جلسه اخیر", stockMoney(monthFlow))
-                StockDetailRow("جریان حقوقی · ۲۰ جلسه اخیر", monthLegalFlow?.let(::stockMoney) ?: "ناموجود")
+                StockDetailRow("خالص پول حقیقی · یک ماه منتهی به آخرین داده", stockMoney(monthFlow))
+                StockDetailRow("جریان حقوقی · یک ماه منتهی به آخرین داده", stockMoney(monthLegalFlow))
                 if (recentFlowHistory.isNotEmpty()) {
-                    Text("روند خالص پول حقیقی در ۲۰ جلسه اخیر", color = StockDetailMuted, fontSize = 11.sp)
+                    Text("روند خالص پول حقیقی در یک ماه اخیر", color = StockDetailMuted, fontSize = 11.sp)
                     StockFlowChart(recentFlowHistory.map { it.naturalNetValue })
                 }
             }
@@ -435,9 +445,9 @@ private fun StockFlowChart(values: List<BigDecimal>) {
                 color = if (value > 0.0) StockDetailAccent else Color(0xFFF04452),
                 topLeft =
                     Offset(
-                    index * (barWidth + gap),
-                    if (value > 0.0) zeroY - barHeight else zeroY,
-                ),
+                        index * (barWidth + gap),
+                        if (value > 0.0) zeroY - barHeight else zeroY,
+                    ),
                 size = Size(barWidth, barHeight),
             )
         }

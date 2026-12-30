@@ -42,10 +42,12 @@ data class CodalStatementSheet(
                 sorted.firstOrNull {
                     normalizedLabel.containsMatchIn(normalizeText(it.value))
                 } ?: continue
-            return sorted.asSequence()
-                .filter { it.columnSequence > labelCell.columnSequence }
-                .mapNotNull { parseNumber(it.value) }
-                .toList()
+            val values =
+                sorted.asSequence()
+                    .filter { it.columnSequence > labelCell.columnSequence }
+                    .mapNotNull { parseNumber(it.value) }
+                    .toList()
+            if (values.isNotEmpty()) return values
         }
         return emptyList()
     }

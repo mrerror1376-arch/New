@@ -81,11 +81,11 @@ class CodalQuarterlyFinancialsClientTest {
     fun loadsAnnualBalanceIncomeAndCashFlowSheetsForFinancialHealth() {
         val annualFiling =
             filing(
-            tracing = 101,
-            periodEnd = "1405/12/29",
-            published = "1406/01/20",
-            durationMonths = 12,
-        )
+                tracing = 101,
+                periodEnd = "1405/12/29",
+                published = "1406/01/20",
+                durationMonths = 12,
+            )
         val sheetCalls = mutableListOf<Int>()
 
         fun statementSheet(
@@ -95,41 +95,41 @@ class CodalQuarterlyFinancialsClientTest {
             sheetId = id,
             cells =
                 rows.flatMapIndexed { rowIndex, (label, values) ->
-                listOf(CodalStatementCell(0, rowIndex, 0, label)) +
-                    values.mapIndexed { columnIndex, value ->
-                        CodalStatementCell(0, rowIndex, columnIndex + 1, value)
-                    }
-            },
+                    listOf(CodalStatementCell(0, rowIndex, 0, label)) +
+                        values.mapIndexed { columnIndex, value ->
+                            CodalStatementCell(0, rowIndex, columnIndex + 1, value)
+                        }
+                },
         )
         val balance =
             statementSheet(
-            0,
-            listOf(
-                "جمع دارایی های جاری" to listOf("500", "450"),
-                "جمع بدهی های جاری" to listOf("200", "225"),
-                "سود انباشته" to listOf("100", "80"),
-                "جمع دارایی ها" to listOf("1000", "900"),
-                "جمع حقوق صاحبان سهام" to listOf("600", "450"),
-                "جمع بدهی ها" to listOf("400", "450"),
-            ),
-        )
+                0,
+                listOf(
+                    "جمع دارایی های جاری" to listOf("500", "450"),
+                    "جمع بدهی های جاری" to listOf("200", "225"),
+                    "سود انباشته" to listOf("100", "80"),
+                    "جمع دارایی ها" to listOf("1000", "900"),
+                    "جمع حقوق صاحبان سهام" to listOf("600", "450"),
+                    "جمع بدهی ها" to listOf("400", "450"),
+                ),
+            )
         val income =
             statementSheet(
-            1,
-            listOf(
-                "سود (زیان) عملیاتی" to listOf("150", "120"),
-                "سود (زیان) خالص دوره" to listOf("120", "100"),
-                "سود (زیان) ناخالص" to listOf("300", "250"),
-                "درآمدهای عملیاتی" to listOf("1000", "900"),
-                "سود (زیان) پایه هر سهم" to listOf("12", "10"),
-                "میانگین موزون تعداد سهام" to listOf("100", "100"),
-            ),
-        )
+                1,
+                listOf(
+                    "سود (زیان) عملیاتی" to listOf("150", "120"),
+                    "سود (زیان) خالص دوره" to listOf("120", "100"),
+                    "سود (زیان) ناخالص" to listOf("300", "250"),
+                    "درآمدهای عملیاتی" to listOf("1000", "900"),
+                    "سود (زیان) پایه هر سهم" to listOf("12", "10"),
+                    "میانگین موزون تعداد سهام" to listOf("100", "100"),
+                ),
+            )
         val cashFlow =
             statementSheet(
-            9,
-            listOf("جریان خالص ورود (خروج) نقد حاصل از فعالیت های عملیاتی" to listOf("130", "110")),
-        )
+                9,
+                listOf("جریان خالص ورود (خروج) نقد حاصل از فعالیت های عملیاتی" to listOf("130", "110")),
+            )
         val history =
             assertIs<ProviderResult.Success<CodalQuarterlyFinancialHistory>>(
                 CodalQuarterlyFinancialsClient(
@@ -157,6 +157,31 @@ class CodalQuarterlyFinancialsClientTest {
         assertEquals(8, health?.piotroskiKnown)
         assertTrue(health?.altmanZDoublePrime != null)
         assertEquals("1405/12/29", history.financialHealthPeriod?.value)
+    }
+
+    @Test
+    fun emptyAnnualStatementsDoNotCreateAnEmptyFinancialHealthScore() {
+        val annualFiling =
+            filing(
+                tracing = 102,
+                periodEnd = "1405/12/29",
+                published = "1406/01/20",
+                durationMonths = 12,
+            )
+        val history =
+            assertIs<ProviderResult.Success<CodalQuarterlyFinancialHistory>>(
+                CodalQuarterlyFinancialsClient(
+                    CodalDisclosureSearchPageProvider {
+                        ProviderResult.Success(page(1, 1, listOf(annualFiling)), at)
+                    },
+                    CodalStatementSheetLoader { _, id ->
+                        ProviderResult.Success(CodalStatementSheet(id, emptyList()), at)
+                    },
+                ).load("فولاد", requiredQuarters = 2),
+            ).value
+
+        assertNull(history.financialHealth)
+        assertNull(history.financialHealthPeriod)
     }
 
     @Test

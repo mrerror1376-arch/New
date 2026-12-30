@@ -287,6 +287,8 @@ class HunterScanController(
                                     >()
                             var skipped = 0
                             var technicalQualified = 0
+                            var intradayRequested = 0
+                            val benchmarkReturns = mutableListOf<Double>()
                             val now = result.receivedAt
                             var nextIndex = 0
                             var completed = 0
@@ -301,16 +303,6 @@ class HunterScanController(
                                 }
                                 onProgress(completed, shortlist.size)
                                 if (completed == shortlist.size) {
-                                    val benchmarkReturns =
-                                        raw.mapNotNull { item ->
-                                            val marketPrice =
-                                                if (closedMarket) {
-                                                    null
-                                                } else {
-                                                    (item.quote.lastTradePrice ?: item.quote.closingPrice)?.toDouble()
-                                                }
-                                            StockHunterScoring.oneMonthReturnPercent(item.candles, marketPrice)
-                                        }
                                     val marketAverageOneMonthReturnPercent =
                                         benchmarkReturns.takeIf { it.isNotEmpty() }?.average()
                                     val scored =
@@ -415,8 +407,7 @@ class HunterScanController(
                                     return
                                 }
                                 if (nextIndex >= shortlist.size) return
-                                val index = nextIndex++
-                                val quote = shortlist[index]
+                                val quote = shortlist[nextIndex++]
                                 // 220 calendar days cover roughly 150 trading sessions:
                                 // enough for the six-month return while avoiding the oversized
                                 // 500-day request previously sent for every market symbol.
@@ -499,6 +490,10 @@ class HunterScanController(
                                             step(true)
                                             return@candleResult
                                         }
+                                        StockHunterScoring.oneMonthReturnPercent(
+                                            completedCandles,
+                                            preliminaryPrice?.toDouble(),
+                                        )?.let(benchmarkReturns::add)
                                         // Stage 1 (Accuracy): apply the technical setup before
                                         // requesting client-type data. Neutral flow is used only
                                         // to test eligibility; it never becomes the final score.
@@ -558,10 +553,11 @@ class HunterScanController(
                                                         flowReceivedAt = flowReceivedAt, flowTradingDate = quote.eventTradingDate(),
                                                     )
                                                 // Accuracy does not discard the symbol when this snapshot is unavailable.
-                                                if (flowResult is ProviderResult.Failure || index >= INTRADAY_SYMBOL_LIMIT) {
+                                                if (intradayRequested >= INTRADAY_SYMBOL_LIMIT) {
                                                     step(true)
                                                     return@flowResult
                                                 }
+                                                intradayRequested++
                                                 val intradayFrom =
                                                     now.atZone(TEHRAN_ZONE).toLocalDate()
                                                         .minusDays(INTRADAY_CALENDAR_LOOKBACK_DAYS - 1)

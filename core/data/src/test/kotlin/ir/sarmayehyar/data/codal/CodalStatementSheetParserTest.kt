@@ -117,6 +117,23 @@ class CodalStatementSheetParserTest {
         assertNull(CodalDocumentUrl.sheet("https://www.codal.ir/report", 1001))
     }
 
+    @Test
+    fun skipsMatchingRowsWithoutNumericValuesAndFindsLaterPopulatedRow() {
+        val source = """{"sheets":[{"tables":[
+          {"cells":[{"rowSequence":0,
+              "columnSequence":0,
+              "value":"جمع دارایی ها"}]},
+          {"cells":[{"rowSequence":0,
+              "columnSequence":0,
+              "value":"جمع دارایی ها"},
+              {"rowSequence":0,
+              "columnSequence":1,
+              "value":"۱٬۰۰۰"}]}
+        ]}]}"""
+        val result = assertIs<ProviderResult.Success<CodalStatementSheet>>(parser.parse(html(source), 0))
+        assertEquals(BigDecimal("1000"), result.value.findNumericValue(Regex("^جمع دارایی ها$")))
+    }
+
     @Test fun missingLabelRemainsNull() {
         val result = assertIs<ProviderResult.Success<CodalStatementSheet>>(parser.parse(html(), 0))
         assertNull(result.value.findNumericValue(Regex("^EPS$")))
