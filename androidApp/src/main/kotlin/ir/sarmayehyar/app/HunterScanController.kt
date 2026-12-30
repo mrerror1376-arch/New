@@ -249,6 +249,13 @@ class HunterScanController(
     /** Null means all industries. Details are fetched only after scoring and only for candidates. */
     var selectedIndustryName: String? = null
 
+    /**
+     * Optional prevalidated fundamental-first universe. Null preserves the normal
+     * technical-first full-market scan; a set restricts only the technical/flow
+     * work while fundamentalSymbols continues to report the complete market.
+     */
+    var fundamentalFirstAllowedSymbols: Set<String>? = null
+
     private var generation = 0
     private var state = HunterScanUiState()
     private var disposed = false
@@ -286,7 +293,12 @@ class HunterScanController(
                                 .filter { (it.tradedVolume ?: BigDecimal.ZERO).signum() > 0 }
                                 .toList()
                         val closedMarket = allowClosedMarket && traded.isEmpty()
-                        val shortlist = if (closedMarket) eligibleUniverse else traded
+                        val marketShortlist = if (closedMarket) eligibleUniverse else traded
+                        val allowedSymbols = fundamentalFirstAllowedSymbols
+                        val shortlist =
+                            marketShortlist.filter { quote ->
+                                allowedSymbols == null || quote.symbol.trim() in allowedSymbols
+                            }
                         if (shortlist.isEmpty()) {
                             publish(
                                 HunterScanUiState(
