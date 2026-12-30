@@ -49,7 +49,7 @@ class HunterScanControllerTest {
         assertEquals(123045, provenance.marketWatchEventTime)
         assertEquals(now, provenance.candlesReceivedAt)
         assertEquals(now, provenance.clientFlowReceivedAt)
-        assertNull(provenance.clientFlowTradingDate)
+        assertEquals(LocalDate.parse("2026-12-23"), provenance.clientFlowTradingDate)
         assertFalse(states.last().loading)
     }
 
@@ -283,6 +283,21 @@ class HunterScanControllerTest {
         )
 
         assertEquals("INS2", gateway.candleRequests.first().value)
+    }
+
+    @Test
+    fun marketSymbolsEndingInDigitsAreNotExcludedByNameHeuristic() {
+        val gateway = FakeHunterGateway()
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        val numericSuffix = quote(1, 60_000_000_000L).copy(symbol = "FUND123")
+        controller.scan()
+        gateway.marketWatchCallback!!(ProviderResult.Success(listOf(numericSuffix), now))
+
+        assertEquals(listOf(InstrumentId("INS1")), gateway.candleRequests)
+        assertEquals(1, states.last().universeCount)
+        assertEquals(1, states.last().evaluatedCount)
+        assertEquals("FUND123", states.last().candidates.single().symbol)
     }
 
     @Test
