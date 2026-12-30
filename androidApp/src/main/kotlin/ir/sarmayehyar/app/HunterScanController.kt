@@ -17,6 +17,8 @@ import ir.sarmayehyar.domain.HunterInput
 import ir.sarmayehyar.domain.HunterMode
 import ir.sarmayehyar.domain.HunterRisk
 import ir.sarmayehyar.domain.InstrumentId
+import ir.sarmayehyar.domain.InstrumentTradingAssessment
+import ir.sarmayehyar.domain.InstrumentTradingCondition
 import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.StockHunterCandidate
 import ir.sarmayehyar.domain.StockHunterScoring
@@ -95,6 +97,22 @@ interface HunterScanGateway {
         until: Instant,
         callback: (ProviderResult<List<MarketCandle>>) -> Unit,
     )
+
+    fun fetchTradingAssessment(
+        instrumentId: InstrumentId,
+        callback: (ProviderResult<InstrumentTradingAssessment>) -> Unit,
+    ) {
+        callback(
+            ProviderResult.Failure(
+                ProviderFailure(
+                    ProviderFailureKind.PROVIDER_UNAVAILABLE,
+                    "Trading-status validation is not supported by this gateway",
+                    Instant.now(),
+                    false,
+                ),
+            ),
+        )
+    }
 
     fun fetchClientTypeHistory(
         instrumentId: InstrumentId,
@@ -192,6 +210,7 @@ data class HunterScanUiState(
     val technicalCandidateCount: Int = 0,
     /** Number of candidates with a usable, internally consistent TSETMC flow observation. */
     val flowEvaluatedCount: Int = 0,
+    val tradingStatusUnknownCount: Int = 0,
     val error: String? = null,
     val receivedAt: Instant? = null,
     val closedMarket: Boolean = false,
@@ -217,6 +236,7 @@ class HunterScanController(
         val candlesReceivedAt: Instant,
         val flowReceivedAt: Instant,
         val flowTradingDate: LocalDate?,
+        val tradingAssessment: InstrumentTradingAssessment?,
     )
 
     /** Match Accuracy's selectable horizon, risk and scan mode. */
@@ -365,6 +385,7 @@ class HunterScanController(
                                                         clientFlowReceivedAt = item.flowReceivedAt,
                                                         clientFlowTradingDate = item.flowTradingDate,
                                                     ),
+                                                tradingAssessment = item.tradingAssessment,
                                             )
                                         }.sortedWith(
                                             compareByDescending<StockHunterCandidate> { it.score }
@@ -379,6 +400,11 @@ class HunterScanController(
                                             skippedCount = skipped + raw.size - scored.size,
                                             technicalCandidateCount = technicalQualified,
                                             flowEvaluatedCount = raw.count { it.flow.isUsableObservation() },
+                                            tradingStatusUnknownCount =
+                                                raw.count {
+                                                    it.tradingAssessment == null ||
+                                                        it.tradingAssessment.condition != InstrumentTradingCondition.TRADING
+                                                },
                                             fundamentalSymbols =
                                                 raw.map { it.quote.symbol }
                                                     .filter(String::isNotBlank)
@@ -608,52 +634,89 @@ class HunterScanController(
                                             return@candleResult
                                         }
                                         technicalQualified++
-                                        // Stage 2: fetch natural-person flow only for technical candidates.
-                                        val finishFlow =
+                                        // Validate the official TSETMC trading condition before requesting flow.
+                                        // HALTED and NO_TRADES are excluded; unknown/stale states remain visible as unverified.
+                                        fun collectFlow(tradingAssessment: InstrumentTradingAssessment?) {
+                                            val finishFlow =
+                                                armRequestTimeout(token) {
+                                                    raw +=
+                                                        RawCandidate(
+                                                            quote = quote,
+                                                            candles = completedCandles,
+                                                            flow = neutralHunterFlow(),
+                                                            candlesReceivedAt = candleResult.receivedAt,
+                                                            flowReceivedAt = now,
+                                                            flowTradingDate = quote.eventTradingDate(),
+                                                            tradingAssessment = tradingAssessment,
+                                                        )
+                                                    step(true)
+                                                }
+                                            try {
+                                                gateway.fetchCurrentClientFlow(quote) flowResult@{ flowResult ->
+                                                    if (!finishFlow()) return@flowResult
+                                                    if (token != generation) return@flowResult
+                                                    val flowReceivedAt =
+                                                        when (flowResult) {
+                                                            is ProviderResult.Success -> flowResult.receivedAt
+                                                            is ProviderResult.Failure -> flowResult.error.occurredAt
+                                                        }
+                                                    val flow =
+                                                        when (flowResult) {
+                                                            is ProviderResult.Success -> flowResult.value
+                                                            is ProviderResult.Failure -> neutralHunterFlow()
+                                                        }
+                                                    raw +=
+                                                        RawCandidate(
+                                                            quote = quote,
+                                                            candles = completedCandles,
+                                                            flow = flow,
+                                                            candlesReceivedAt = candleResult.receivedAt,
+                                                            flowReceivedAt = flowReceivedAt,
+                                                            flowTradingDate = quote.eventTradingDate(),
+                                                            tradingAssessment = tradingAssessment,
+                                                        )
+                                                    step(true)
+                                                }
+                                            } catch (_: Exception) {
+                                                if (finishFlow()) {
+                                                    raw +=
+                                                        RawCandidate(
+                                                            quote = quote,
+                                                            candles = completedCandles,
+                                                            flow = neutralHunterFlow(),
+                                                            candlesReceivedAt = candleResult.receivedAt,
+                                                            flowReceivedAt = now,
+                                                            flowTradingDate = quote.eventTradingDate(),
+                                                            tradingAssessment = tradingAssessment,
+                                                        )
+                                                    step(true)
+                                                }
+                                            }
+                                        }
+
+                                        val finishTradingStatus =
                                             armRequestTimeout(token) {
-                                                raw +=
-                                                    RawCandidate(
-                                                        quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
-                                                        candlesReceivedAt = candleResult.receivedAt,
-                                                        flowReceivedAt = now,
-                                                        flowTradingDate = quote.eventTradingDate(),
-                                                    )
-                                                step(true)
+                                                collectFlow(null)
                                             }
                                         try {
-                                            gateway.fetchCurrentClientFlow(quote) flowResult@{ flowResult ->
-                                                if (!finishFlow()) return@flowResult
-                                                if (token != generation) return@flowResult
-                                                val flowReceivedAt =
-                                                    when (flowResult) {
-                                                        is ProviderResult.Success -> flowResult.receivedAt
-                                                        is ProviderResult.Failure -> flowResult.error.occurredAt
+                                            gateway.fetchTradingAssessment(quote.instrumentId) statusResult@{ statusResult ->
+                                                if (!finishTradingStatus()) return@statusResult
+                                                if (token != generation) return@statusResult
+                                                val assessment =
+                                                    (statusResult as? ProviderResult.Success)?.value
+                                                        ?.takeIf { it.instrumentId == quote.instrumentId }
+                                                when (assessment?.condition) {
+                                                    InstrumentTradingCondition.HALTED,
+                                                    InstrumentTradingCondition.NO_TRADES -> {
+                                                        skipped++
+                                                        step(true)
                                                     }
-                                                val flow =
-                                                    when (flowResult) {
-                                                        is ProviderResult.Success -> flowResult.value
-                                                        is ProviderResult.Failure -> neutralHunterFlow()
-                                                    }
-                                                raw +=
-                                                    RawCandidate(
-                                                        quote = quote, candles = completedCandles, flow = flow,
-                                                        candlesReceivedAt = candleResult.receivedAt,
-                                                        flowReceivedAt = flowReceivedAt, flowTradingDate = quote.eventTradingDate(),
-                                                    )
-                                                // Accuracy does not discard the symbol when this snapshot is unavailable.
-                                                // Intraday requests are allocated once, after all flow callbacks complete.
-                                                step(true)
+                                                    else -> collectFlow(assessment)
+                                                }
                                             }
                                         } catch (_: Exception) {
-                                            if (finishFlow()) {
-                                                raw +=
-                                                    RawCandidate(
-                                                        quote = quote, candles = completedCandles, flow = neutralHunterFlow(),
-                                                        candlesReceivedAt = candleResult.receivedAt,
-                                                        flowReceivedAt = now,
-                                                        flowTradingDate = quote.eventTradingDate(),
-                                                    )
-                                                step(true)
+                                            if (finishTradingStatus()) {
+                                                collectFlow(null)
                                             }
                                         }
                                     }

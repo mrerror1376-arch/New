@@ -9,6 +9,8 @@ import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.InstrumentId
+import ir.sarmayehyar.domain.InstrumentTradingAssessment
+import ir.sarmayehyar.domain.InstrumentTradingCondition
 import ir.sarmayehyar.domain.MarketCandle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +25,54 @@ import java.util.concurrent.CountDownLatch
 
 class HunterScanControllerTest {
     private val now = Instant.parse("2026-12-23T09:00:00Z")
+
+    @Test
+    fun officialTradingStatusExcludesHaltedAndNoTradeSymbolsButRetainsUnknown() {
+        val gateway =
+            FakeHunterGateway().apply {
+                tradingAssessmentOverride = { instrumentId ->
+                    val condition =
+                        when (instrumentId.value) {
+                            "INS1" -> InstrumentTradingCondition.HALTED
+                            "INS2" -> InstrumentTradingCondition.NO_TRADES
+                            else -> InstrumentTradingCondition.INACTIVE_OR_UNKNOWN
+                        }
+                    ProviderResult.Success(
+                        InstrumentTradingAssessment(
+                            instrumentId = instrumentId,
+                            condition = condition,
+                            assessedAt = now,
+                            evidenceTime = now,
+                            source = "TSETMC",
+                            reason = "test assessment",
+                            activityObservedAt = now,
+                            statusObservedAt = now,
+                        ),
+                        now,
+                    )
+                }
+            }
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.parallelism = 3
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                (1..3).map { quote(it, it.toLong() * 60_000_000_000L) },
+                now,
+            ),
+        )
+
+        assertEquals(setOf("INS3"), states.last().candidates.map { it.instrumentId.value }.toSet())
+        assertEquals(2, states.last().skippedCount)
+        assertEquals(1, states.last().tradingStatusUnknownCount)
+        assertTrue(gateway.flowRequests.none { it.value == "INS1" || it.value == "INS2" })
+        assertEquals("INS3", gateway.flowRequests.single().value)
+        assertEquals(
+            InstrumentTradingCondition.INACTIVE_OR_UNKNOWN,
+            states.last().candidates.single().tradingAssessment?.condition,
+        )
+    }
 
     @Test
     fun scanEvaluatesEveryEligibleMarketSymbolWithoutAnEightSymbolCap() {
@@ -1084,6 +1134,7 @@ class HunterScanControllerTest {
         val intradayRequests = mutableListOf<InstrumentId>()
         val detailsRequests = mutableListOf<InstrumentId>()
         var detailsOverride: ((InstrumentId) -> ProviderResult<InstrumentDetails>)? = null
+        var tradingAssessmentOverride: ((InstrumentId) -> ProviderResult<InstrumentTradingAssessment>)? = null
         var intradayOverride: ProviderResult<Map<CandleInterval, List<MarketCandle>>>? = null
         var deferIntraday = false
         val pendingIntradayCallbacks = mutableListOf<(ProviderResult<Map<CandleInterval, List<MarketCandle>>>) -> Unit>()
@@ -1123,6 +1174,18 @@ class HunterScanControllerTest {
             } else {
                 callback(candleOverride?.invoke(instrumentId) ?: ProviderResult.Success(candles(instrumentId), now))
             }
+        }
+
+        override fun fetchTradingAssessment(
+            instrumentId: InstrumentId,
+            callback: (ProviderResult<InstrumentTradingAssessment>) -> Unit,
+        ) {
+            callback(
+                tradingAssessmentOverride?.invoke(instrumentId)
+                    ?: ProviderResult.Failure(
+                        ProviderFailure(ProviderFailureKind.PROVIDER_UNAVAILABLE, "status unavailable", now, false),
+                    ),
+            )
         }
 
         override fun fetchClientTypeHistory(

@@ -117,6 +117,7 @@ data class StockHunterCandidate(
     val suggestedStopPrice: Double,
     val validSignal: Boolean,
     val provenance: HunterDataProvenance? = null,
+    val tradingAssessment: InstrumentTradingAssessment? = null,
 )
 
 data class HunterInput(

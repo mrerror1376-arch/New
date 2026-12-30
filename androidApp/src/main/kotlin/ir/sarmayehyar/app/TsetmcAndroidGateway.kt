@@ -175,7 +175,7 @@ class TsetmcAndroidGateway(
     ) = submit(callback) { snapshotProvider.fetchSnapshot(instrumentId) }
 
     /** Fetches the validated trading-state assessment from ClosingPriceInfo. */
-    fun fetchTradingAssessment(
+    override fun fetchTradingAssessment(
         instrumentId: InstrumentId,
         callback: (ProviderResult<InstrumentTradingAssessment>) -> Unit,
     ) = submit(callback) { tradingStatusProvider.fetchTradingAssessment(instrumentId) }
