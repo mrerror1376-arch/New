@@ -639,72 +639,8 @@ class HunterScanController(
                                                         flowReceivedAt = flowReceivedAt, flowTradingDate = quote.eventTradingDate(),
                                                     )
                                                 // Accuracy does not discard the symbol when this snapshot is unavailable.
-                                                if (intradayRequested >= INTRADAY_SYMBOL_LIMIT) {
-                                                    step(true)
-                                                    return@flowResult
-                                                }
-                                                intradayRequested++
-                                                val intradayFrom =
-                                                    now.atZone(TEHRAN_ZONE).toLocalDate()
-                                                        .minusDays(INTRADAY_CALENDAR_LOOKBACK_DAYS - 1)
-                                                        .atStartOfDay(TEHRAN_ZONE).toInstant()
-                                                val intradayIntervals =
-                                                    setOf(
-                                                        CandleInterval.FIVE_MINUTES,
-                                                        CandleInterval.ONE_HOUR,
-                                                        CandleInterval.THREE_HOURS,
-                                                    )
-                                                val finishIntraday =
-                                                    armRequestTimeout(
-                                                        token,
-                                                        timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS,
-                                                    ) {
-                                                        intradayByInstrument[quote.instrumentId.value] =
-                                                            unavailableIntraday(
-                                                                intradayIntervals,
-                                                                now,
-                                                                "مهلت دریافت داده درون‌روزی پایان یافت",
-                                                            )
-                                                        step(true)
-                                                    }
-                                                try {
-                                                    gateway.fetchIntradayIntervals(
-                                                        quote.instrumentId,
-                                                        intradayFrom,
-                                                        now,
-                                                        intradayIntervals,
-                                                    ) intradayResult@{ intradayResult ->
-                                                        if (!finishIntraday()) return@intradayResult
-                                                        if (token != generation) return@intradayResult
-                                                        intradayByInstrument[quote.instrumentId.value] =
-                                                            when (intradayResult) {
-                                                                is ProviderResult.Success ->
-                                                                    summarizeIntraday(
-                                                                        quote.instrumentId,
-                                                                        intradayResult.value,
-                                                                        intradayResult.receivedAt,
-                                                                        now,
-                                                                    )
-                                                                is ProviderResult.Failure ->
-                                                                    unavailableIntraday(
-                                                                        intradayIntervals,
-                                                                        intradayResult.error.occurredAt,
-                                                                        intradayResult.error.message,
-                                                                    )
-                                                            }
-                                                        step(true)
-                                                    }
-                                                } catch (_: Exception) {
-                                                    if (finishIntraday()) {
-                                                        intradayByInstrument[quote.instrumentId.value] =
-                                                            unavailableIntraday(
-                                                                intradayIntervals,
-                                                                now,
-                                                                "دریافت تاریخچه درون‌روزی ناموفق بود",
-                                                            )
-                                                        step(true)
-                                                    }
-                                                }
+                                                // Intraday requests are allocated once, after all flow callbacks complete.
+                                                step(true)
                                             }
                                         } catch (_: Exception) {
                                             if (finishFlow()) {
