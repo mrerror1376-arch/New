@@ -8,6 +8,8 @@ import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
+import ir.sarmayehyar.domain.HunterFlowSource
+import ir.sarmayehyar.domain.HunterFlowValueBasis
 import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.InstrumentTradingAssessment
 import ir.sarmayehyar.domain.InstrumentTradingCondition
