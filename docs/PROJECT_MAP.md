@@ -69,6 +69,7 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │   │       │   ├── MarketSnapshot.kt
 │   │       │   ├── PeakRadar.kt
 │   │       │   ├── OrderBook.kt
+│   │       │   ├── FinancialHealthScoring.kt
 │   │       │   ├── QuarterlyProfitabilityAnalyzer.kt
 │   │       │   ├── StockHunterScoring.kt
 │   │       │   ├── SuggestionScoring.kt
@@ -83,6 +84,7 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │   │           ├── MarketSnapshotTest.kt
 │   │           ├── PeakRadarTest.kt
 │   │           ├── OrderBookReconstructorTest.kt
+│   │           ├── FinancialHealthScoringTest.kt
 │   │           ├── QuarterlyProfitabilityAnalyzerTest.kt
 │   │           ├── StockHunterScoringTest.kt
 │   │           ├── TechnicalIndicatorsTest.kt
