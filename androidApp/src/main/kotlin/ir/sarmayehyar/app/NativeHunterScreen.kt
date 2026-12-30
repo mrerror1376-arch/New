@@ -1,5 +1,7 @@
 package ir.sarmayehyar.app
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,7 @@ import ir.sarmayehyar.domain.HunterFlowValueBasis
 import ir.sarmayehyar.domain.HunterHorizon
 import ir.sarmayehyar.domain.HunterMode
 import ir.sarmayehyar.domain.HunterRisk
+import ir.sarmayehyar.domain.QuarterlyProfitabilityAnalyzer
 import ir.sarmayehyar.domain.StockHunterCandidate
 import ir.sarmayehyar.domain.StockHunterScoring
 import java.math.BigDecimal
@@ -50,24 +53,44 @@ import java.text.DecimalFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicBoolean
 
 private enum class HunterScanOrder { TECHNICAL_FIRST, FUNDAMENTAL_FIRST }
 
-private enum class FundamentalScreenResult { ACCEPTED, BORDERLINE, REJECTED }
+internal enum class FundamentalScreenResult { ACCEPTED, BORDERLINE, REJECTED }
 
-private fun classifyFundamentalHistory(history: CodalQuarterlyFinancialHistory): FundamentalScreenResult {
-    if (!history.isComplete) return FundamentalScreenResult.BORDERLINE
-    val analysis = history.analysis
-    val eps = analysis.latestEpsYearOverYearGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
-    val revenue = analysis.latestRevenueYearOverYearGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
-    val netProfit = analysis.latestNetProfitYearOverYearGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
+internal fun classifyFundamentalGrowth(
+    historyComplete: Boolean,
+    epsGrowthPercent: BigDecimal?,
+    revenueGrowthPercent: BigDecimal?,
+    netProfitGrowthPercent: BigDecimal?,
+): FundamentalScreenResult {
+    if (!historyComplete) return FundamentalScreenResult.BORDERLINE
+    val eps = epsGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
+    val revenue = revenueGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
+    val netProfit = netProfitGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
     if (eps.signum() < 0 && revenue.signum() <= 0 && netProfit.signum() < 0) {
         return FundamentalScreenResult.REJECTED
     }
     return if (
-        (eps >= BigDecimal("25") && revenue.signum() > 0) ||
+        (eps >= QuarterlyProfitabilityAnalyzer.CAN_SLIM_MINIMUM_EPS_GROWTH_PERCENT &&
+            revenue.signum() > 0) ||
         (eps.signum() > 0 && revenue.signum() > 0 && netProfit.signum() > 0)
-    ) FundamentalScreenResult.ACCEPTED else FundamentalScreenResult.BORDERLINE
+    ) {
+        FundamentalScreenResult.ACCEPTED
+    } else {
+        FundamentalScreenResult.BORDERLINE
+    }
+}
+
+private fun classifyFundamentalHistory(history: CodalQuarterlyFinancialHistory): FundamentalScreenResult {
+    val analysis = history.analysis
+    return classifyFundamentalGrowth(
+        historyComplete = history.isComplete,
+        epsGrowthPercent = analysis.latestEpsYearOverYearGrowthPercent,
+        revenueGrowthPercent = analysis.latestRevenueYearOverYearGrowthPercent,
+        netProfitGrowthPercent = analysis.latestNetProfitYearOverYearGrowthPercent,
+    )
 }
 
 private val HunterPanel = Color(0xFF101010)
@@ -120,8 +143,18 @@ fun NativeHunterScreen(
     // Codal responses belong to one scan only; late responses from an older scan must not
     // populate the next scan or silently become its fundamental score.
     var fundamentalDataGeneration by remember { mutableStateOf(0L) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    var fundamentalMarketWatchTimeout by remember { mutableStateOf<Runnable?>(null) }
 
-    fun loadQuarterlyFinancials(symbol: String, onFinished: (CodalQuarterlyFinancialHistory?) -> Unit = {}) {
+    fun cancelFundamentalMarketWatchTimeout() {
+        fundamentalMarketWatchTimeout?.let(mainHandler::removeCallbacks)
+        fundamentalMarketWatchTimeout = null
+    }
+
+    fun loadQuarterlyFinancials(
+        symbol: String,
+        onFinished: (CodalQuarterlyFinancialHistory?) -> Unit = {},
+    ) {
         if (!screenActive || symbol in quarterlyLoadingSymbols) return
         val lifecycleGeneration = screenGeneration
         val requestGeneration = fundamentalDataGeneration
@@ -181,7 +214,11 @@ fun NativeHunterScreen(
     var progress by remember { mutableStateOf("") }
     val controller =
         remember(gateway) {
-            HunterScanController(gateway, onState = { state = it }, onProgress = { done, total -> progress = "$done از $total" })
+            HunterScanController(
+                gateway,
+                onState = { state = it },
+                onProgress = { done, total -> progress = "$done از $total" },
+            )
                 .also {
                     it.parallelism = 6
                     it.allowClosedMarket = true
@@ -205,6 +242,7 @@ fun NativeHunterScreen(
     }
 
     fun startHunterScan() {
+        cancelFundamentalMarketWatchTimeout()
         fundamentalDataGeneration++
         quarterlyBySymbol = emptyMap()
         quarterlyLoadingSymbols = emptySet()
@@ -223,63 +261,103 @@ fun NativeHunterScreen(
         preparingFundamentalFirst = true
         state = HunterScanUiState()
         fundamentalFirstProgress = "دریافت فهرست کامل نمادهای بازار..."
-        gateway.fetchMarketWatch(MarketWatchQuery(showTraded = false)) { marketResult ->
-            if (!screenActive || token != fundamentalFirstGeneration) return@fetchMarketWatch
-            when (marketResult) {
-                is ProviderResult.Failure -> {
-                    preparingFundamentalFirst = false
-                    fundamentalFirstError = "دریافت فهرست بازار ناموفق بود: " + marketResult.error.message
+        val requestCompleted = AtomicBoolean(false)
+        lateinit var marketWatchTimeout: Runnable
+        marketWatchTimeout = Runnable {
+            if (requestCompleted.compareAndSet(false, true) &&
+                screenActive && token == fundamentalFirstGeneration
+            ) {
+                if (fundamentalMarketWatchTimeout === marketWatchTimeout) {
+                    fundamentalMarketWatchTimeout = null
                 }
-                is ProviderResult.Success -> {
-                    val symbols = marketResult.value.map { it.symbol.trim() }.filter(String::isNotBlank).distinct()
-                    if (symbols.isEmpty()) {
+                preparingFundamentalFirst = false
+                fundamentalFirstError = "مهلت دریافت فهرست بازار به پایان رسید؛ اسکن بنیادی اجرا نشد."
+            }
+        }
+        fundamentalMarketWatchTimeout = marketWatchTimeout
+        mainHandler.postDelayed(marketWatchTimeout, 25_000L)
+        try {
+            gateway.fetchMarketWatch(MarketWatchQuery(showTraded = false)) { marketResult ->
+                if (!requestCompleted.compareAndSet(false, true)) return@fetchMarketWatch
+                mainHandler.removeCallbacks(marketWatchTimeout)
+                if (fundamentalMarketWatchTimeout === marketWatchTimeout) {
+                    fundamentalMarketWatchTimeout = null
+                }
+                if (!screenActive || token != fundamentalFirstGeneration) return@fetchMarketWatch
+                when (marketResult) {
+                    is ProviderResult.Failure -> {
                         preparingFundamentalFirst = false
-                        fundamentalFirstError = "فهرست بازار خالی است؛ غربال بنیادی اجرا نشد."
-                        return@fetchMarketWatch
+                        fundamentalFirstError = "دریافت فهرست بازار ناموفق بود: " + marketResult.error.message
                     }
-                    fundamentalTargets = symbols.toSet()
-                    fundamentalScanStartedFor = symbols.toSet()
-                    var next = 0
-                    var active = 0
-                    var completed = 0
-                    var accepted = 0
-                    var borderline = 0
-                    var rejected = 0
-                    val allowed = linkedSetOf<String>()
-                    lateinit var pump: () -> Unit
-                    pump = {
-                        if (screenActive && token == fundamentalFirstGeneration) {
-                            while (active < 3 && next < symbols.size) {
-                                val symbol = symbols[next++]
-                                active++
-                                loadQuarterlyFinancials(symbol) { history ->
-                                    if (screenActive && token == fundamentalFirstGeneration) {
-                                        active--
-                                        completed++
-                                        val screeningResult =
-                                            history?.let(::classifyFundamentalHistory)
-                                                ?: FundamentalScreenResult.BORDERLINE
-                                        when (screeningResult) {
-                                            FundamentalScreenResult.ACCEPTED -> { accepted++; allowed.add(symbol) }
-                                            FundamentalScreenResult.BORDERLINE -> { borderline++; allowed.add(symbol) }
-                                            FundamentalScreenResult.REJECTED -> rejected++
-                                        }
-                                        fundamentalFirstProgress =
-                                            "غربال بنیادی: $completed از ${symbols.size} · " +
-                                            "قبول $accepted · مرزی $borderline · رد $rejected"
-                                        if (completed == symbols.size && active == 0) {
-                                            preparingFundamentalFirst = false
-                                            beginTechnicalScan(allowed)
-                                        } else {
-                                            pump()
+                    is ProviderResult.Success -> {
+                        val symbols =
+                            marketResult.value.map { it.symbol.trim() }
+                                .filter(String::isNotBlank)
+                                .distinct()
+                        if (symbols.isEmpty()) {
+                            preparingFundamentalFirst = false
+                            fundamentalFirstError = "فهرست بازار خالی است؛ غربال بنیادی اجرا نشد."
+                            return@fetchMarketWatch
+                        }
+                        fundamentalTargets = symbols.toSet()
+                        fundamentalScanStartedFor = symbols.toSet()
+                        var next = 0
+                        var active = 0
+                        var completed = 0
+                        var accepted = 0
+                        var borderline = 0
+                        var rejected = 0
+                        val allowed = linkedSetOf<String>()
+                        lateinit var pump: () -> Unit
+                        pump = {
+                            if (screenActive && token == fundamentalFirstGeneration) {
+                                while (active < 3 && next < symbols.size) {
+                                    val symbol = symbols[next++]
+                                    active++
+                                    loadQuarterlyFinancials(symbol) { history ->
+                                        if (screenActive && token == fundamentalFirstGeneration) {
+                                            active--
+                                            completed++
+                                            val screeningResult =
+                                                history?.let(::classifyFundamentalHistory)
+                                                    ?: FundamentalScreenResult.BORDERLINE
+                                            when (screeningResult) {
+                                                FundamentalScreenResult.ACCEPTED -> {
+                                                    accepted++
+                                                    allowed.add(symbol)
+                                                }
+                                                FundamentalScreenResult.BORDERLINE -> {
+                                                    borderline++
+                                                    allowed.add(symbol)
+                                                }
+                                                FundamentalScreenResult.REJECTED -> rejected++
+                                            }
+                                            fundamentalFirstProgress =
+                                                "غربال بنیادی: $completed از ${symbols.size} · " +
+                                                    "قبول $accepted · مرزی $borderline · رد $rejected"
+                                            if (completed == symbols.size && active == 0) {
+                                                preparingFundamentalFirst = false
+                                                beginTechnicalScan(allowed)
+                                            } else {
+                                                pump()
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
+                        pump()
                     }
-                    pump()
                 }
+            }
+        } catch (_: Exception) {
+            if (requestCompleted.compareAndSet(false, true)) {
+                mainHandler.removeCallbacks(marketWatchTimeout)
+                if (fundamentalMarketWatchTimeout === marketWatchTimeout) {
+                    fundamentalMarketWatchTimeout = null
+                }
+                preparingFundamentalFirst = false
+                fundamentalFirstError = "شروع دریافت فهرست بازار ناموفق بود؛ اسکن بنیادی اجرا نشد."
             }
         }
     }
@@ -287,6 +365,9 @@ fun NativeHunterScreen(
         screenGeneration += 1
         screenActive = true
         onDispose {
+            cancelFundamentalMarketWatchTimeout()
+            fundamentalFirstGeneration++
+            fundamentalDataGeneration++
             screenActive = false
             screenGeneration += 1
             quarterlyLoadingSymbols = emptySet()
@@ -326,14 +407,19 @@ fun NativeHunterScreen(
 
     LaunchedEffect(state.candidates, quarterlyBySymbol) {
         if (state.candidates.isNotEmpty() && quarterlyBySymbol.isNotEmpty()) {
-            val rescored = state.candidates.map { candidate ->
-                val epsGrowth = quarterlyBySymbol[candidate.symbol]
-                    ?.takeIf { it.isComplete }
-                    ?.analysis
-                    ?.latestEpsYearOverYearGrowthPercent
-                    ?.toDouble()
-                if (epsGrowth != null) StockHunterScoring.applyFundamentalScore(candidate, epsGrowth) else candidate
-            }.sortedWith(
+            val rescored =
+                state.candidates.map { candidate ->
+                    val epsGrowth = quarterlyBySymbol[candidate.symbol]
+                        ?.takeIf { it.isComplete }
+                        ?.analysis
+                        ?.latestEpsYearOverYearGrowthPercent
+                        ?.toDouble()
+                    if (epsGrowth != null) {
+                        StockHunterScoring.applyFundamentalScore(candidate, epsGrowth)
+                    } else {
+                        candidate
+                    }
+                }.sortedWith(
                 compareByDescending<StockHunterCandidate> { it.score }
                     .thenByDescending { it.turnoverRial },
             )
@@ -452,10 +538,11 @@ fun NativeHunterScreen(
                         title = "ترتیب اجرا",
                         selectedLabel =
                             if (selectedScanOrder == HunterScanOrder.TECHNICAL_FIRST) "تکنیکال‌اول" else "بنیادی‌اول",
-                        options = listOf(
-                            HunterScanOrder.TECHNICAL_FIRST to "تکنیکال‌اول",
-                            HunterScanOrder.FUNDAMENTAL_FIRST to "بنیادی‌اول",
-                        ),
+                        options =
+                            listOf(
+                                HunterScanOrder.TECHNICAL_FIRST to "تکنیکال‌اول",
+                                HunterScanOrder.FUNDAMENTAL_FIRST to "بنیادی‌اول",
+                            ),
                         onSelected = { selectedScanOrder = it },
                     )
                     HunterDropdownSelector(
@@ -480,7 +567,7 @@ fun NativeHunterScreen(
                             enabled = !state.loading && !preparingFundamentalFirst,
                             colors = ButtonDefaults.buttonColors(containerColor = HunterAccent),
                         ) {
-                            if (state.loading) {
+                            if (state.loading || preparingFundamentalFirst) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.padding(end = 7.dp),
                                     color = Color(0xFF08110E),
@@ -488,16 +575,25 @@ fun NativeHunterScreen(
                                 )
                             }
                             Text(
-                                if (preparingFundamentalFirst) "در حال غربال بنیادی..."
-                                else if (state.loading) "در حال اسکن..."
-                                else "شروع اسکن",
+                                if (preparingFundamentalFirst) {
+                                    "در حال غربال بنیادی..."
+                                } else if (state.loading) {
+                                    "در حال اسکن..."
+                                } else {
+                                    "شروع اسکن"
+                                },
                                 color = Color(0xFF08110E),
                             )
                         }
                         if (state.loading || preparingFundamentalFirst) {
                             Button(onClick = {
+                                cancelFundamentalMarketWatchTimeout()
                                 fundamentalFirstGeneration++
+                                fundamentalDataGeneration++
                                 preparingFundamentalFirst = false
+                                quarterlyLoadingSymbols = emptySet()
+                                fundamentalTargets = emptySet()
+                                fundamentalScanStartedFor = emptySet()
                                 controller.invalidate()
                             }) { Text("توقف") }
                         }
