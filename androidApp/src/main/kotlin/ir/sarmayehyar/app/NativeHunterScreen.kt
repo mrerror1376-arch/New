@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.provider.MarketIndustryIndex
+import ir.sarmayehyar.data.provider.MarketInstrumentKind
 import ir.sarmayehyar.data.provider.MarketWatchQuery
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
@@ -124,6 +125,7 @@ fun NativeHunterScreen(
     var selectedHorizon by remember { mutableStateOf(HunterHorizon.SWING) }
     var selectedRisk by remember { mutableStateOf(HunterRisk.MEDIUM) }
     var selectedMode by remember { mutableStateOf(HunterMode.ALL) }
+    var selectedInstrumentKind by remember { mutableStateOf(MarketInstrumentKind.COMMON_STOCK) }
     var selectedScanOrder by remember { mutableStateOf(HunterScanOrder.TECHNICAL_FIRST) }
     var preparingFundamentalFirst by remember { mutableStateOf(false) }
     var fundamentalFirstProgress by remember { mutableStateOf("") }
@@ -243,6 +245,7 @@ fun NativeHunterScreen(
         controller.horizon = selectedHorizon
         controller.risk = selectedRisk
         controller.mode = selectedMode
+        controller.selectedInstrumentKind = selectedInstrumentKind
         controller.selectedIndustryName = selectedIndustryName
         controller.scan()
     }
@@ -257,7 +260,7 @@ fun NativeHunterScreen(
         fundamentalScanStartedFor = emptySet()
         fundamentalFirstError = null
         fundamentalFirstProgress = ""
-        if (selectedScanOrder == HunterScanOrder.TECHNICAL_FIRST) {
+        if (selectedScanOrder == HunterScanOrder.TECHNICAL_FIRST || selectedInstrumentKind != MarketInstrumentKind.COMMON_STOCK) {
             fundamentalFirstGeneration++
             preparingFundamentalFirst = false
             beginTechnicalScan()
@@ -298,7 +301,8 @@ fun NativeHunterScreen(
                     }
                     is ProviderResult.Success -> {
                         val symbols =
-                            marketResult.value.map { it.symbol.trim() }
+                            marketResult.value.filter { it.instrumentKind == MarketInstrumentKind.COMMON_STOCK }
+                                .map { it.symbol.trim() }
                                 .filter(String::isNotBlank)
                                 .distinct()
                         if (symbols.isEmpty()) {
@@ -511,6 +515,25 @@ fun NativeHunterScreen(
                             }
                         }
                     }
+                    HunterDropdownSelector(
+                        title = "گروه ابزار",
+                        selectedLabel = when (selectedInstrumentKind) {
+                            MarketInstrumentKind.COMMON_STOCK -> "سهام عادی"
+                            MarketInstrumentKind.OPTION -> "اختیار معامله"
+                            MarketInstrumentKind.PREEMPTIVE_RIGHT -> "حق‌تقدم"
+                            MarketInstrumentKind.OTHER -> "سایر"
+                        },
+                        options = buildList {
+                            add(MarketInstrumentKind.COMMON_STOCK to "سهام عادی")
+                            if ((state.availableInstrumentCounts[MarketInstrumentKind.OPTION] ?: 0) > 0) {
+                                add(MarketInstrumentKind.OPTION to "اختیار معامله (${state.availableInstrumentCounts[MarketInstrumentKind.OPTION]})")
+                            }
+                            if ((state.availableInstrumentCounts[MarketInstrumentKind.PREEMPTIVE_RIGHT] ?: 0) > 0) {
+                                add(MarketInstrumentKind.PREEMPTIVE_RIGHT to "حق‌تقدم (${state.availableInstrumentCounts[MarketInstrumentKind.PREEMPTIVE_RIGHT]})")
+                            }
+                        },
+                        onSelected = { selectedInstrumentKind = it },
+                    )
                     HunterDropdownSelector(
                         title = "افق شکار",
                         selectedLabel =

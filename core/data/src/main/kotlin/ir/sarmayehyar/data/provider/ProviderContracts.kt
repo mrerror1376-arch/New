@@ -148,6 +148,8 @@ data class MarketWatchQuote(
     val eventDate: Int?,
     val eventTime: Int?,
     val receivedAt: Instant,
+    /** TSETMC yVal asset-type code; null means the provider omitted it. */
+    val instrumentTypeCode: Int? = null,
 ) {
     init {
         require(symbol.isNotBlank() && fullName.isNotBlank())
@@ -176,6 +178,19 @@ data class MarketWatchQuote(
             "Market-watch event time must be a valid HHmmss time"
         }
     }
+
+    val instrumentKind: MarketInstrumentKind
+        get() {
+            val normalizedSymbol = symbol.trim()
+            val normalizedName = fullName.trim()
+            return when {
+                instrumentTypeCode == 301 || normalizedName.contains("حق تقدم") -> MarketInstrumentKind.PREEMPTIVE_RIGHT
+                normalizedSymbol.startsWith("ض") || normalizedSymbol.startsWith("ط") ||
+                    normalizedName.startsWith("اختیارخ") || normalizedName.startsWith("اختیارف") -> MarketInstrumentKind.OPTION
+                instrumentTypeCode == 300 -> MarketInstrumentKind.COMMON_STOCK
+                else -> MarketInstrumentKind.OTHER
+            }
+        }
 }
 
 private fun isValidEventDate(value: Int): Boolean {
@@ -199,6 +214,8 @@ private fun isValidEventTime(value: Int): Boolean {
     val second = normalized.substring(4, 6).toInt()
     return hour in 0..23 && minute in 0..59 && second in 0..59
 }
+
+enum class MarketInstrumentKind { COMMON_STOCK, OPTION, PREEMPTIVE_RIGHT, OTHER }
 
 data class MarketWatchQuery(
     val market: Int = 0,

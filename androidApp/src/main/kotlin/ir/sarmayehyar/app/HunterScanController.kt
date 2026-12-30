@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
 import ir.sarmayehyar.data.provider.InstrumentDetails
+import ir.sarmayehyar.data.provider.MarketInstrumentKind
 import ir.sarmayehyar.data.provider.MarketWatchQuery
 import ir.sarmayehyar.data.provider.MarketWatchQuote
 import ir.sarmayehyar.data.provider.ProviderFailure
@@ -212,6 +213,7 @@ data class HunterScanUiState(
     val receivedAt: Instant? = null,
     val closedMarket: Boolean = false,
     val fundamentalSymbols: List<String> = emptyList(),
+    val availableInstrumentCounts: Map<MarketInstrumentKind, Int> = emptyMap(),
 )
 
 /**
@@ -239,6 +241,7 @@ class HunterScanController(
     var horizon: HunterHorizon = HunterHorizon.SWING
     var risk: HunterRisk = HunterRisk.MEDIUM
     var mode: HunterMode = HunterMode.ALL
+    var selectedInstrumentKind: MarketInstrumentKind = MarketInstrumentKind.COMMON_STOCK
 
     /** تعداد نماد هم‌زمان؛ رابط کاربری آن را بالا می‌برد. */
     var parallelism: Int = 1
@@ -264,7 +267,7 @@ class HunterScanController(
     fun scan() {
         if (disposed || state.loading) return
         val token = ++generation
-        publish(HunterScanUiState(loading = true))
+        publish(HunterScanUiState(loading = true, availableInstrumentCounts = state.availableInstrumentCounts))
         val finishMarketWatch =
             armRequestTimeout(token) {
                 publish(HunterScanUiState(error = "مهلت دریافت اطلاعات بازار به پایان رسید"))
@@ -278,10 +281,15 @@ class HunterScanController(
                     is ProviderResult.Success -> {
                         // Keep digit-bearing symbols; only blank, duplicate, halted and no-trade
                         // instruments are excluded from the share hunter universe.
-                        val eligibleUniverse =
+                        val allInstruments =
                             result.value.asSequence()
                                 .filter { quote -> quote.symbol.isNotBlank() }
                                 .distinctBy { it.instrumentId.value }
+                                .toList()
+                        val availableInstrumentCounts = allInstruments.groupingBy { it.instrumentKind }.eachCount()
+                        val eligibleUniverse =
+                            allInstruments.asSequence()
+                                .filter { it.instrumentKind == selectedInstrumentKind }
                                 // Most traded first, as in Accuracy; the intraday limit applies to these.
                                 .sortedByDescending { it.tradedVolume ?: BigDecimal.ZERO }
                                 .toList()
@@ -303,7 +311,8 @@ class HunterScanController(
                             publish(
                                 HunterScanUiState(
                                     universeCount = eligibleUniverse.size,
-                                    error = "نماد دارای معامله و ارزش معاملات معتبر پیدا نشد",
+                                    availableInstrumentCounts = availableInstrumentCounts,
+                                    error = "در گروه انتخاب‌شده نماد دارای معامله و ارزش معاملات معتبر پیدا نشد",
                                 ),
                             )
                         } else {
@@ -419,11 +428,12 @@ class HunterScanController(
                                             // the technical/flow shortlist. Symbols without today's
                                             // turnover still receive a fundamental assessment.
                                             fundamentalSymbols =
-                                                eligibleUniverse.asSequence()
+                                                if (selectedInstrumentKind == MarketInstrumentKind.COMMON_STOCK) eligibleUniverse.asSequence()
                                                     .map { it.symbol.trim() }
                                                     .filter(String::isNotBlank)
                                                     .distinct()
-                                                    .toList(),
+                                                    .toList() else emptyList(),
+                                            availableInstrumentCounts = availableInstrumentCounts,
                                             error =
                                                 when {
                                                     scored.isNotEmpty() -> null
