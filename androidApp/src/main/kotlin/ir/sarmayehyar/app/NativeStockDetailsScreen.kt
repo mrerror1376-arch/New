@@ -35,6 +35,7 @@ import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
 import ir.sarmayehyar.data.provider.InstrumentDetails
 import ir.sarmayehyar.data.provider.ProviderResult
+import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitUpdate
 import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.StockHunterCandidate
 import java.math.BigDecimal
@@ -59,6 +60,7 @@ fun NativeStockDetailsScreen(
     var candles by remember(candidate.instrumentId) { mutableStateOf<List<MarketCandle>?>(null) }
     var clientHistory by remember(candidate.instrumentId) { mutableStateOf<List<ClientTypeDailyActivity>?>(null) }
     var quarterly by remember(candidate.instrumentId) { mutableStateOf<CodalQuarterlyFinancialHistory?>(null) }
+    var bestLimitUpdates by remember(candidate.instrumentId) { mutableStateOf<List<TsetmcBestLimitUpdate>?>(null) }
     var errors by remember(candidate.instrumentId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var loading by remember(candidate.instrumentId) { mutableStateOf(true) }
     var codalLoading by remember(candidate.instrumentId) { mutableStateOf(true) }
@@ -66,6 +68,12 @@ fun NativeStockDetailsScreen(
     LaunchedEffect(candidate.instrumentId) {
         val id = candidate.instrumentId
         val now = Instant.now()
+        gateway.fetchBestLimits(id) { result ->
+            when (result) {
+                is ProviderResult.Success -> bestLimitUpdates = result.value.updates.sortedBy { it.levelNumber }
+                is ProviderResult.Failure -> errors = errors + ("عرضه و تقاضا" to result.error.message)
+            }
+        }
         gateway.fetchInstrumentDetails(id) { result ->
             when (result) {
                 is ProviderResult.Success -> instrument = result.value
@@ -231,6 +239,40 @@ fun NativeStockDetailsScreen(
                 Detail("خالص خرید حقوقی", stockMoney(recentFlow.legalNetValue))
                 Detail("جریان حقیقی ۲۰ جلسه اخیر", monthFlow?.let(::stockMoney) ?: "ناموجود")
                 Detail("جریان حقوقی ۲۰ جلسه اخیر", monthLegalFlow?.let(::stockMoney) ?: "ناموجود")
+            }
+        }
+        StockDetailCard("عرضه و تقاضا · داده خام Best Limits از TSETMC") {
+            val levels = bestLimitUpdates
+            if (levels == null) {
+                Text("در حال دریافت سطوح عرضه و تقاضا...", color = StockDetailMuted, fontSize = 11.sp)
+            } else if (levels.isEmpty()) {
+                Text("TSETMC سطح سفارش معتبری برای این نماد برنگرداند.", color = StockDetailMuted, fontSize = 11.sp)
+            } else {
+                Text("این پاسخ، به‌تنهایی دفتر سفارش بازسازی‌شده یا صف قطعی نیست؛ فقط سطوح برگشتی منبع نمایش داده می‌شود.", color = StockDetailMuted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("سطح", color = StockDetailMuted, fontSize = 11.sp)
+                    Text("خرید · حجم / سفارش / قیمت", color = StockDetailAccent, fontSize = 11.sp)
+                    Text("فروش · قیمت / سفارش / حجم", color = Color(0xFFF04452), fontSize = 11.sp)
+                }
+                levels.forEach { level ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(level.levelNumber.toString(), color = StockDetailMuted, fontSize = 11.sp)
+                        Text(
+                            "${level.buyVolume?.let(::stockNumber) ?: "—"} / ${level.buyOrderCount ?: "—"} / ${level.buyPrice?.let(::stockNumber) ?: "—"}",
+                            color = StockDetailAccent,
+                            fontSize = 10.sp,
+                        )
+                        Text(
+                            "${level.sellPrice?.let(::stockNumber) ?: "—"} / ${level.sellOrderCount ?: "—"} / ${level.sellVolume?.let(::stockNumber) ?: "—"}",
+                            color = Color(0xFFF04452),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+                val buyQueue = levels.mapNotNull { it.buyVolume }.fold(BigDecimal.ZERO, BigDecimal::add)
+                val sellQueue = levels.mapNotNull { it.sellVolume }.fold(BigDecimal.ZERO, BigDecimal::add)
+                Detail("مجموع حجم سطوح خرید برگشتی", stockNumber(buyQueue))
+                Detail("مجموع حجم سطوح فروش برگشتی", stockNumber(sellQueue))
             }
         }
         StockDetailCard("بنیادی · کدال") {
