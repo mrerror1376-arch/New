@@ -71,7 +71,18 @@ class TsetmcAndroidGatewayTest {
                     TsetmcHttpResponse(
                         200,
                         """
-                        {"clientType":{"buy_I_Volume":1200,"buy_N_Volume":300,"sell_I_Volume":800,"sell_N_Volume":200,"buy_CountI":12,"buy_CountN":3,"sell_CountI":8,"sell_CountN":2}}
+                        {
+                          "clientType": {
+                            "buy_I_Volume": 1200,
+                            "buy_N_Volume": 300,
+                            "sell_I_Volume": 800,
+                            "sell_N_Volume": 200,
+                            "buy_CountI": 12,
+                            "buy_CountN": 3,
+                            "sell_CountI": 8,
+                            "sell_CountN": 2
+                          }
+                        }
                         """.trimIndent(),
                         Instant.parse("2026-12-23T09:00:00Z"),
                         "application/json",
