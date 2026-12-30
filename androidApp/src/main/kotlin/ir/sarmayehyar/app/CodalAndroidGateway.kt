@@ -144,7 +144,7 @@ class CodalAndroidGateway(
         return ((remainingNanos + 999_999L) / 1_000_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
-    private val client = CodalRawClient(transport, minRequestIntervalMillis = 1500)
+    private val client = CodalRawClient(transport, minRequestIntervalMillis = 4000)
     private val search = CodalDisclosureSearchAdapter(client)
     private val referenceData = CodalReferenceDataClient(client)
     private val statementSheets = CodalStatementSheetClient(CodalDocumentClient(transport))
@@ -153,7 +153,7 @@ class CodalAndroidGateway(
             search = search,
             sheets = CodalStatementSheetLoader { url, sheetId -> statementSheets.loadSheet(url, sheetId) },
             maxSearchPages = 100,
-            parallelSheets = 3,
+            parallelSheets = 1,
         )
 
     private data class CachedQuarterlyHistory(

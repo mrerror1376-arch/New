@@ -42,6 +42,35 @@ class TsetmcTradeHistoryParserTest {
     }
 
     @Test
+    fun `accepts nullable cancellation flag and excludes only explicitly cancelled rows`() {
+        val payload = """{"tradeHistory":[
+            {"hEven":90000,"pTran":100,"qTitTran":10,"canceled":null},
+            {"hEven":90100,"pTran":101,"qTitTran":5,"canceled":false},
+            {"hEven":90200,"pTran":102,"qTitTran":7,"canceled":true}
+        ]}"""
+        val result =
+            assertIs<ProviderResult.Success<List<TsetmcTradeHistoryParser.Trade>>>(
+                parser.parse(payload, code, date, receivedAt),
+            )
+        assertEquals(2, result.value.size)
+        assertEquals(listOf(BigDecimal("100"), BigDecimal("101")), result.value.map { it.price })
+    }
+
+    @Test
+    fun `accepts numeric cancellation flags used by compatible payloads`() {
+        val payload = """{"tradeHistory":[
+            {"hEven":90000,"pTran":100,"qTitTran":10,"canceled":0},
+            {"hEven":90100,"pTran":101,"qTitTran":5,"canceled":1}
+        ]}"""
+        val result =
+            assertIs<ProviderResult.Success<List<TsetmcTradeHistoryParser.Trade>>>(
+                parser.parse(payload, code, date, receivedAt),
+            )
+        assertEquals(1, result.value.size)
+        assertEquals(BigDecimal("100"), result.value.single().price)
+    }
+
+    @Test
     fun `fails closed when cancellation flag is missing`() {
         val payload = """{"tradeHistory":[{"hEven":90000,"pTran":100,"qTitTran":10}]}"""
         assertIs<ProviderResult.Failure>(parser.parse(payload, code, date, receivedAt))

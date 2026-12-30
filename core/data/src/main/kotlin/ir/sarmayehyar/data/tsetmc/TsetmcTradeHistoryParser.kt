@@ -11,7 +11,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.contentOrNull
 import java.math.BigDecimal
 import java.time.Duration
@@ -65,7 +66,7 @@ class TsetmcTradeHistoryParser(
                             "Trade row belongs to another instrument"
                         }
                     }
-                    val cancelled = row.requiredBoolean("canceled")
+                    val cancelled = row.nullableBoolean("canceled")
                     if (cancelled) return@mapIndexedNotNull null
 
                     val time = parseTradeTime(row.requiredLong("hEven"), tradingDate)
@@ -80,8 +81,8 @@ class TsetmcTradeHistoryParser(
                 "Trade history contains a future timestamp"
             }
             ProviderResult.Success(trades, receivedAt)
-        } catch (_: Exception) {
-            invalid(receivedAt, "Malformed TSETMC detailed trade-history payload")
+        } catch (error: Exception) {
+            invalid(receivedAt, "Malformed TSETMC detailed trade-history payload: ${error.message ?: "invalid row"}")
         }
 
     /** Aggregate real trades into fixed local-session buckets without synthetic bars. */
@@ -138,12 +139,29 @@ class TsetmcTradeHistoryParser(
             ?: throw IllegalArgumentException("Invalid primitive field: $key")
     }
 
-    private fun JsonObject.requiredBoolean(key: String): Boolean {
-        val value =
-            this[key] as? JsonPrimitive
-                ?: throw IllegalArgumentException("Missing boolean field: $key")
-        require(value.isString.not()) { "Boolean field must not be a string: $key" }
-        return value.boolean
+    /**
+     * TSETMC's detailed endpoint exposes canceled as a nullable boolean.
+     * A JSON null means the provider did not mark the trade as cancelled;
+     * explicit true rows are discarded. Missing or malformed fields still fail
+     * validation so a schema change cannot silently contaminate OHLCV.
+     */
+    private fun JsonObject.nullableBoolean(key: String): Boolean {
+        val raw = this[key] ?: throw IllegalArgumentException("Missing boolean field: $key")
+        if (raw == JsonNull) return false
+        val value = raw as? JsonPrimitive
+            ?: throw IllegalArgumentException("Invalid boolean field: $key")
+        value.booleanOrNull?.let { return it }
+        if (value.isString) {
+            return when (value.content.lowercase()) {
+                "true", "1" -> true
+                "false", "0" -> false
+                else -> throw IllegalArgumentException("Invalid boolean text: $key")
+            }
+        }
+        value.intOrNull?.let {
+            if (it == 0 || it == 1) return it == 1
+        }
+        throw IllegalArgumentException("Invalid boolean field: $key")
     }
 
     private fun JsonObject.requiredLong(key: String): Long =
