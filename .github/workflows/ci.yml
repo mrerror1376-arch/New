@@ -1,4 +1,5 @@
 name: CI
+# APK packaging is opt-in via [build-apk] in a push commit message.
 
 on:
   push:
