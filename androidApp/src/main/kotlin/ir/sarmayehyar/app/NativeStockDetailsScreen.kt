@@ -248,7 +248,12 @@ fun NativeStockDetailsScreen(
             } else if (levels.isEmpty()) {
                 Text("TSETMC سطح سفارش معتبری برای این نماد برنگرداند.", color = StockDetailMuted, fontSize = 11.sp)
             } else {
-                Text("این پاسخ، به‌تنهایی دفتر سفارش بازسازی‌شده یا صف قطعی نیست؛ فقط سطوح برگشتی منبع نمایش داده می‌شود.", color = StockDetailMuted, fontSize = 10.sp)
+                Text(
+                    "این پاسخ، به‌تنهایی دفتر سفارش بازسازی‌شده یا صف قطعی نیست؛ " +
+                        "فقط سطوح برگشتی منبع نمایش داده می‌شود.",
+                    color = StockDetailMuted,
+                    fontSize = 10.sp,
+                )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("سطح", color = StockDetailMuted, fontSize = 11.sp)
                     Text("خرید · حجم / سفارش / قیمت", color = StockDetailAccent, fontSize = 11.sp)
@@ -258,12 +263,20 @@ fun NativeStockDetailsScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(level.levelNumber.toString(), color = StockDetailMuted, fontSize = 11.sp)
                         Text(
-                            "${level.buyVolume?.let(::stockNumber) ?: "—"} / ${level.buyOrderCount ?: "—"} / ${level.buyPrice?.let(::stockNumber) ?: "—"}",
+                            listOf(
+                                level.buyVolume?.let(::stockNumber) ?: "—",
+                                level.buyOrderCount?.toString() ?: "—",
+                                level.buyPrice?.let(::stockNumber) ?: "—",
+                            ).joinToString(" / "),
                             color = StockDetailAccent,
                             fontSize = 10.sp,
                         )
                         Text(
-                            "${level.sellPrice?.let(::stockNumber) ?: "—"} / ${level.sellOrderCount ?: "—"} / ${level.sellVolume?.let(::stockNumber) ?: "—"}",
+                            listOf(
+                                level.sellPrice?.let(::stockNumber) ?: "—",
+                                level.sellOrderCount?.toString() ?: "—",
+                                level.sellVolume?.let(::stockNumber) ?: "—",
+                            ).joinToString(" / "),
                             color = Color(0xFFF04452),
                             fontSize = 10.sp,
                         )
