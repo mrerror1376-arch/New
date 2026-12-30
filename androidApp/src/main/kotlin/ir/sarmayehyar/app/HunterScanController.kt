@@ -287,7 +287,6 @@ class HunterScanController(
                                     >()
                             var skipped = 0
                             var technicalQualified = 0
-                            var intradayRequested = 0
                             val benchmarkReturns = mutableListOf<Double>()
                             val now = result.receivedAt
                             var nextIndex = 0
@@ -398,11 +397,97 @@ class HunterScanController(
                                             receivedAt = now,
                                             closedMarket = closedMarket,
                                         )
-                                    val industry = selectedIndustryName?.trim()?.takeIf { it.isNotEmpty() }
-                                    if (industry == null || scored.isEmpty()) {
-                                        publish(completedState)
+                                    // Intraday priority is independent of the final Hunter score.
+                                    // BestLimits is currently an unsequenced raw update feed, not a
+                                    // verified order-book snapshot; queue strength therefore remains unknown.
+                                    val intradayCandidates =
+                                        scored.sortedWith(
+                                            compareByDescending<StockHunterCandidate> { intradayPriorityScore(it) }
+                                                .thenByDescending { it.turnoverRial }
+                                                .thenBy { it.instrumentId.value },
+                                        ).take(INTRADAY_SYMBOL_LIMIT)
+                                    if (intradayCandidates.isEmpty()) {
+                                        publishCompletedState(token, completedState, scored)
                                     } else {
-                                        filterCandidatesByIndustry(token, industry, scored, completedState)
+                                        var intradayRemaining = intradayCandidates.size
+                                        val intradayLock = Any()
+                                        fun finishIntraday() {
+                                            val allFinished =
+                                                synchronized(intradayLock) {
+                                                    intradayRemaining--
+                                                    intradayRemaining == 0
+                                                }
+                                            if (allFinished && token == generation) {
+                                                val finalState =
+                                                    completedState.copy(
+                                                        intradayByInstrument = intradayByInstrument.toMap(),
+                                                    )
+                                                publishCompletedState(token, finalState, scored)
+                                            }
+                                        }
+                                        val intradayFrom =
+                                            now.atZone(TEHRAN_ZONE).toLocalDate()
+                                                .minusDays(INTRADAY_CALENDAR_LOOKBACK_DAYS - 1)
+                                                .atStartOfDay(TEHRAN_ZONE).toInstant()
+                                        val intradayIntervals =
+                                            setOf(
+                                                CandleInterval.FIVE_MINUTES,
+                                                CandleInterval.ONE_HOUR,
+                                                CandleInterval.THREE_HOURS,
+                                            )
+                                        intradayCandidates.forEach { candidate ->
+                                            val finishIntradayRequest =
+                                                armRequestTimeout(
+                                                    token,
+                                                    timeoutMillis = INTRADAY_REQUEST_TIMEOUT_MILLIS,
+                                                ) {
+                                                    intradayByInstrument[candidate.instrumentId.value] =
+                                                        unavailableIntraday(
+                                                            intradayIntervals,
+                                                            now,
+                                                            "مهلت دریافت داده درون‌روزی پایان یافت",
+                                                        )
+                                                    finishIntraday()
+                                                }
+                                            try {
+                                                gateway.fetchIntradayIntervals(
+                                                    candidate.instrumentId,
+                                                    intradayFrom,
+                                                    now,
+                                                    intradayIntervals,
+                                                ) intradayResult@{ intradayResult ->
+                                                    if (!finishIntradayRequest()) return@intradayResult
+                                                    if (token != generation) return@intradayResult
+                                                    intradayByInstrument[candidate.instrumentId.value] =
+                                                        when (intradayResult) {
+                                                            is ProviderResult.Success ->
+                                                                summarizeIntraday(
+                                                                    candidate.instrumentId,
+                                                                    intradayResult.value,
+                                                                    intradayResult.receivedAt,
+                                                                    now,
+                                                                )
+                                                            is ProviderResult.Failure ->
+                                                                unavailableIntraday(
+                                                                    intradayIntervals,
+                                                                    intradayResult.error.occurredAt,
+                                                                    intradayResult.error.message,
+                                                                )
+                                                        }
+                                                    finishIntraday()
+                                                }
+                                            } catch (_: Exception) {
+                                                if (finishIntradayRequest()) {
+                                                    intradayByInstrument[candidate.instrumentId.value] =
+                                                        unavailableIntraday(
+                                                            intradayIntervals,
+                                                            now,
+                                                            "دریافت تاریخچه درون‌روزی ناموفق بود",
+                                                        )
+                                                    finishIntraday()
+                                                }
+                                            }
+                                        }
                                     }
                                     return
                                 }
@@ -647,6 +732,39 @@ class HunterScanController(
             }
         } catch (_: Exception) {
             if (finishMarketWatch()) publish(HunterScanUiState(error = "دریافت اطلاعات بازار ناموفق بود"))
+        }
+    }
+
+    /**
+     * Independent priority for allocating the scarce intraday requests.
+     * Queue/order-book strength is intentionally absent until TSETMC exposes
+     * a verified, timestamped snapshot; unavailable queue data is not zero-filled.
+     */
+    private fun intradayPriorityScore(candidate: StockHunterCandidate): Double {
+        val parts = candidate.breakdown
+        return (
+            parts.flow * 0.25 +
+                parts.relativeStrength * 0.15 +
+                parts.volume * 0.12 +
+                parts.breakout * 0.18 +
+                parts.rsiMacd * 0.10 +
+                parts.ichimoku * 0.08 +
+                parts.turnover * 0.07 +
+                (if (candidate.validSignal) 100.0 else 0.0) * 0.05
+        ).takeIf { it.isFinite() } ?: 0.0
+    }
+
+    private fun publishCompletedState(
+        token: Int,
+        completedState: HunterScanUiState,
+        scored: List<StockHunterCandidate>,
+    ) {
+        if (disposed || token != generation) return
+        val industry = selectedIndustryName?.trim()?.takeIf { it.isNotEmpty() }
+        if (industry == null || scored.isEmpty()) {
+            publish(completedState)
+        } else {
+            filterCandidatesByIndustry(token, industry, scored, completedState)
         }
     }
 
