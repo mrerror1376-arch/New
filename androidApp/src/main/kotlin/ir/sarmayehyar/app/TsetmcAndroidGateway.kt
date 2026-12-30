@@ -34,6 +34,8 @@ import ir.sarmayehyar.data.tsetmc.TsetmcTradingStatusProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcUrlConnectionTransport
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.HunterFlow
+import ir.sarmayehyar.domain.HunterFlowSource
+import ir.sarmayehyar.domain.HunterFlowValueBasis
 import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.InstrumentTradingAssessment
 import ir.sarmayehyar.domain.MarketCandle
@@ -209,6 +211,9 @@ class TsetmcAndroidGateway(
                             individualSellCount = snapshot.naturalSellCount.toIntExact(),
                             individualBuyValueRial = snapshot.naturalBuyVolume.multiply(price),
                             individualSellValueRial = snapshot.naturalSellVolume.multiply(price),
+                            tradingDate = null,
+                            source = HunterFlowSource.CURRENT_CLIENT_TYPE_SNAPSHOT,
+                            valueBasis = HunterFlowValueBasis.ESTIMATED_FROM_VOLUME_AND_PRICE,
                         ),
                         result.receivedAt,
                     )

@@ -28,6 +28,10 @@ enum class HunterRisk(val minimumTurnoverRial: Double, val stopLossPercent: Doub
     HIGH(50_000_000_000.0, 8.0),
 }
 
+enum class HunterFlowSource { CURRENT_CLIENT_TYPE_SNAPSHOT, DAILY_CLIENT_TYPE_HISTORY, UNAVAILABLE }
+
+enum class HunterFlowValueBasis { PROVIDER_REPORTED, ESTIMATED_FROM_VOLUME_AND_PRICE, UNAVAILABLE }
+
 data class HunterFlow(
     val individualBuyVolume: Long,
     val individualSellVolume: Long,
@@ -35,6 +39,9 @@ data class HunterFlow(
     val individualSellCount: Int,
     val individualBuyValueRial: BigDecimal = BigDecimal.ZERO,
     val individualSellValueRial: BigDecimal = BigDecimal.ZERO,
+    val tradingDate: LocalDate? = null,
+    val source: HunterFlowSource = HunterFlowSource.UNAVAILABLE,
+    val valueBasis: HunterFlowValueBasis = HunterFlowValueBasis.UNAVAILABLE,
 ) {
     init {
         require(individualBuyVolume >= 0 && individualSellVolume >= 0)
@@ -91,6 +98,8 @@ data class HunterDataProvenance(
     val candlesReceivedAt: Instant,
     val clientFlowReceivedAt: Instant,
     val clientFlowTradingDate: LocalDate?,
+    val clientFlowSource: HunterFlowSource = HunterFlowSource.UNAVAILABLE,
+    val clientFlowValueBasis: HunterFlowValueBasis = HunterFlowValueBasis.UNAVAILABLE,
 )
 
 data class StockHunterCandidate(

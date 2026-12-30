@@ -100,7 +100,33 @@ class HunterScanControllerTest {
         assertEquals(now, provenance.candlesReceivedAt)
         assertEquals(now, provenance.clientFlowReceivedAt)
         assertEquals(LocalDate.parse("2026-12-23"), provenance.clientFlowTradingDate)
+        assertEquals(HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY, provenance.clientFlowSource)
+        assertEquals(HunterFlowValueBasis.PROVIDER_REPORTED, provenance.clientFlowValueBasis)
         assertFalse(states.last().loading)
+    }
+
+    @Test
+    fun clientFlowTradingDateComesFromItsDailyRowNotMarketWatchEventDate() {
+        val gateway = FakeHunterGateway().apply {
+            flowOverride = ProviderResult.Success(
+                listOf(validFlow(LocalDate.parse("2026-12-22"))),
+                now,
+            )
+        }
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(
+                listOf(quote(1, 60_000_000_000L).copy(eventDate = 20261223)),
+                now,
+            ),
+        )
+
+        val provenance = states.last().candidates.single().provenance!!
+        assertEquals(LocalDate.parse("2026-12-22"), provenance.clientFlowTradingDate)
+        assertEquals(HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY, provenance.clientFlowSource)
+        assertEquals(HunterFlowValueBasis.PROVIDER_REPORTED, provenance.clientFlowValueBasis)
     }
 
     @Test

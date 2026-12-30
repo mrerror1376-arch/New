@@ -12,6 +12,8 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.HunterDataProvenance
 import ir.sarmayehyar.domain.HunterFlow
+import ir.sarmayehyar.domain.HunterFlowSource
+import ir.sarmayehyar.domain.HunterFlowValueBasis
 import ir.sarmayehyar.domain.HunterHorizon
 import ir.sarmayehyar.domain.HunterInput
 import ir.sarmayehyar.domain.HunterMode
@@ -44,12 +46,6 @@ fun interface HunterScanTimeoutScheduler {
 }
 
 private fun neutralHunterFlow() = HunterFlow(0L, 0L, 0, 0)
-
-/** TSETMC market-watch event date is the trading date of its current client-flow snapshot. */
-private fun MarketWatchQuote.eventTradingDate(): LocalDate? {
-    val raw = eventDate ?: return null
-    return runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
-}
 
 private fun Long.toIntExact(): Int {
     if (this < 0L || this > Int.MAX_VALUE) throw ArithmeticException("Count outside Int range")
@@ -131,9 +127,7 @@ interface HunterScanGateway {
         callback: (ProviderResult<HunterFlow>) -> Unit,
     ) {
         val throughDate =
-            quote.eventDate?.let { raw ->
-                runCatching { LocalDate.of(raw / 10000, (raw / 100) % 100, raw % 100) }.getOrNull()
-            } ?: LocalDate.now(ZoneId.of("Asia/Tehran"))
+            quote.receivedAt.atZone(ZoneId.of("Asia/Tehran")).toLocalDate()
         fetchClientTypeHistory(quote.instrumentId, throughDate.minusDays(14), throughDate) { result ->
             val receivedAt =
                 when (result) {
@@ -157,6 +151,9 @@ interface HunterScanGateway {
                             individualSellCount = latest.naturalSellCount.toIntExact(),
                             individualBuyValueRial = latest.naturalBuyValue,
                             individualSellValueRial = latest.naturalSellValue,
+                            tradingDate = latest.tradingDate,
+                            source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
+                            valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
                         )
                     }
                 } catch (_: ArithmeticException) {
@@ -235,7 +232,6 @@ class HunterScanController(
         val flow: HunterFlow,
         val candlesReceivedAt: Instant,
         val flowReceivedAt: Instant,
-        val flowTradingDate: LocalDate?,
         val tradingAssessment: InstrumentTradingAssessment?,
     )
 
@@ -383,7 +379,9 @@ class HunterScanController(
                                                         marketWatchEventTime = item.quote.eventTime,
                                                         candlesReceivedAt = item.candlesReceivedAt,
                                                         clientFlowReceivedAt = item.flowReceivedAt,
-                                                        clientFlowTradingDate = item.flowTradingDate,
+                                                        clientFlowTradingDate = item.flow.tradingDate,
+                                                        clientFlowSource = item.flow.source,
+                                                        clientFlowValueBasis = item.flow.valueBasis,
                                                     ),
                                                 tradingAssessment = item.tradingAssessment,
                                             )
@@ -647,7 +645,6 @@ class HunterScanController(
                                                             flow = neutralHunterFlow(),
                                                             candlesReceivedAt = candleResult.receivedAt,
                                                             flowReceivedAt = now,
-                                                            flowTradingDate = quote.eventTradingDate(),
                                                             tradingAssessment = tradingAssessment,
                                                         )
                                                     step(true)
@@ -673,7 +670,6 @@ class HunterScanController(
                                                             flow = flow,
                                                             candlesReceivedAt = candleResult.receivedAt,
                                                             flowReceivedAt = flowReceivedAt,
-                                                            flowTradingDate = quote.eventTradingDate(),
                                                             tradingAssessment = tradingAssessment,
                                                         )
                                                     step(true)
@@ -687,7 +683,6 @@ class HunterScanController(
                                                             flow = neutralHunterFlow(),
                                                             candlesReceivedAt = candleResult.receivedAt,
                                                             flowReceivedAt = now,
-                                                            flowTradingDate = quote.eventTradingDate(),
                                                             tradingAssessment = tradingAssessment,
                                                         )
                                                     step(true)

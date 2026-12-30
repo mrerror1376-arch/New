@@ -3,15 +3,19 @@ package ir.sarmayehyar.app
 import ir.sarmayehyar.data.provider.InstrumentSearchResult
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
+import ir.sarmayehyar.data.provider.MarketWatchQuote
 import ir.sarmayehyar.data.tsetmc.TsetmcHttpResponse
 import ir.sarmayehyar.data.tsetmc.TsetmcHttpTransport
 import ir.sarmayehyar.data.tsetmc.TsetmcRawClient
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.MarketCandle
+import ir.sarmayehyar.domain.HunterFlowSource
+import ir.sarmayehyar.domain.HunterFlowValueBasis
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
 import java.time.Instant
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.CountDownLatch
@@ -53,6 +57,63 @@ class TsetmcAndroidGatewayTest {
             assertTrue("Intraday request should complete", completed.await(5, TimeUnit.SECONDS))
             assertEquals(1, calls)
             assertTrue(result is ProviderResult.Failure)
+        } finally {
+            gateway.close()
+        }
+    }
+
+    @Test
+    fun currentClientSnapshotHasNoInventedTradingDateAndMarksEstimatedMoneyValues() {
+        val worker = Executors.newSingleThreadExecutor()
+        val client = TsetmcRawClient(
+            TsetmcHttpTransport {
+                TsetmcHttpResponse(
+                    200,
+                    """{"clientType":{"buy_I_Volume":1200,"buy_N_Volume":300,"sell_I_Volume":800,"sell_N_Volume":200,"buy_CountI":12,"buy_CountN":3,"sell_CountI":8,"sell_CountN":2}}""",
+                    Instant.parse("2026-12-23T09:00:00Z"),
+                    "application/json",
+                )
+            },
+        )
+        val gateway = TsetmcAndroidGateway(
+            worker = worker,
+            client = client,
+            callbackDispatcher = { command -> command.run() },
+        )
+        val completed = CountDownLatch(1)
+        var result: ProviderResult<ir.sarmayehyar.domain.HunterFlow>? = null
+        val quote = MarketWatchQuote(
+            instrumentId = InstrumentId("46348559193224090"),
+            symbol = "TEST",
+            fullName = "Test",
+            marketFlow = null,
+            lastTradePrice = BigDecimal("100"),
+            closingPrice = BigDecimal("99"),
+            previousClose = BigDecimal("98"),
+            firstPrice = null,
+            minimumPrice = null,
+            maximumPrice = null,
+            tradedVolume = BigDecimal("1000"),
+            tradedValueRial = BigDecimal("100000"),
+            tradeCount = 10,
+            baseVolume = null,
+            eventDate = 20261223,
+            eventTime = 120000,
+            receivedAt = Instant.parse("2026-12-23T09:00:00Z"),
+        )
+
+        try {
+            gateway.fetchCurrentClientFlow(quote) {
+                result = it
+                completed.countDown()
+            }
+            assertTrue("Current client snapshot should complete", completed.await(5, TimeUnit.SECONDS))
+            val flow = (result as ProviderResult.Success).value
+            assertEquals(null, flow.tradingDate)
+            assertEquals(HunterFlowSource.CURRENT_CLIENT_TYPE_SNAPSHOT, flow.source)
+            assertEquals(HunterFlowValueBasis.ESTIMATED_FROM_VOLUME_AND_PRICE, flow.valueBasis)
+            assertEquals(BigDecimal("120000"), flow.individualBuyValueRial)
+            assertEquals(BigDecimal("80000"), flow.individualSellValueRial)
         } finally {
             gateway.close()
         }
