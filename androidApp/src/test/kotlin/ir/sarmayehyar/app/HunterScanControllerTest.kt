@@ -458,13 +458,11 @@ class HunterScanControllerTest {
         val gateway = FakeHunterGateway()
         gateway.candleOverride = { id ->
             val history = candles(id)
-            ProviderResult.Success(
-                history.dropLast(1) + history.last().copy(
-                    volume = 0L,
-                    tradedValueRial = BigDecimal.ZERO,
-                ),
-                now,
+            val zeroVolumeLast = history.last().copy(
+                volume = 0L,
+                tradedValueRial = BigDecimal.ZERO,
             )
+            ProviderResult.Success(history.dropLast(1) + zeroVolumeLast, now)
         }
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
