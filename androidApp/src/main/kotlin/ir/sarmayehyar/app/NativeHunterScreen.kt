@@ -464,10 +464,19 @@ fun NativeHunterScreen(
                                     strokeWidth = 2.dp,
                                 )
                             }
-                            Text(if (state.loading) "در حال اسکن..." else "شروع اسکن", color = Color(0xFF08110E))
+                            Text(
+                                if (preparingFundamentalFirst) "در حال غربال بنیادی..."
+                                else if (state.loading) "در حال اسکن..."
+                                else "شروع اسکن",
+                                color = Color(0xFF08110E),
+                            )
                         }
-                        if (state.loading) {
-                            Button(onClick = { controller.invalidate() }) { Text("توقف") }
+                        if (state.loading || preparingFundamentalFirst) {
+                            Button(onClick = {
+                                fundamentalFirstGeneration++
+                                preparingFundamentalFirst = false
+                                controller.invalidate()
+                            }) { Text("توقف") }
                         }
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -480,7 +489,11 @@ fun NativeHunterScreen(
                             fontSize = 12.sp,
                         )
                     }
+                    fundamentalFirstError?.let { Text(it, color = HunterNegative, fontSize = 13.sp) }
                     state.error?.let { Text(it, color = HunterNegative, fontSize = 13.sp) }
+                    if (preparingFundamentalFirst || fundamentalFirstProgress.isNotBlank()) {
+                        Text(fundamentalFirstProgress, color = HunterMuted, fontSize = 12.sp)
+                    }
                     if (!state.loading) {
                         Text(
                             "مرحله ۱ تکنیکال: ${state.technicalCandidateCount} · " +
