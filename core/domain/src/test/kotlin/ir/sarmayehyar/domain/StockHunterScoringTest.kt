@@ -101,6 +101,86 @@ class StockHunterScoringTest {
         )
 
     @Test
+    fun detectsAccumulationOnlyWhenVolumePriceCloseAndDatedFlowAgree() {
+        val base = input()
+        val lastDate = base.candles.last().closeTime.atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
+        val candles = base.candles.mapIndexed { index, candle ->
+            when {
+                index >= base.candles.size - 5 -> candle.copy(
+                    open = BigDecimal("98"),
+                    high = BigDecimal("101"),
+                    low = BigDecimal("97"),
+                    close = BigDecimal("100"),
+                    volume = 2_000,
+                )
+                else -> candle.copy(volume = 1_000)
+            }
+        }
+        val flow = HunterFlow(
+            2_000, 1_000, 10, 10,
+            individualBuyValueRial = BigDecimal("300000"),
+            individualSellValueRial = BigDecimal("100000"),
+            tradingDate = lastDate,
+            source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
+            valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
+        )
+        val result = StockHunterScoring.evaluate(base.copy(candles = candles, flow = flow))
+        assertNotNull(result)
+        assertEquals(AccumulationDistributionDirection.ACCUMULATION, result.accumulationDistribution.direction)
+        assertTrue(result.accumulationDistribution.confidence in 1..100)
+    }
+
+    @Test
+    fun detectsDistributionWhenHighVolumeWeakCloseAndNegativeFlowAgree() {
+        val base = input()
+        val lastDate = base.candles.last().closeTime.atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
+        val candles = base.candles.mapIndexed { index, candle ->
+            when {
+                index >= base.candles.size - 5 -> candle.copy(
+                    open = BigDecimal("100"),
+                    high = BigDecimal("101"),
+                    low = BigDecimal("94"),
+                    close = BigDecimal("95"),
+                    volume = 2_000,
+                )
+                else -> candle.copy(volume = 1_000)
+            }
+        }
+        val flow = HunterFlow(
+            1_000, 2_000, 10, 10,
+            individualBuyValueRial = BigDecimal("100000"),
+            individualSellValueRial = BigDecimal("300000"),
+            tradingDate = lastDate,
+            source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
+            valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
+        )
+        val result = StockHunterScoring.evaluate(base.copy(candles = candles, flow = flow))
+        assertNotNull(result)
+        assertEquals(AccumulationDistributionDirection.DISTRIBUTION, result.accumulationDistribution.direction)
+    }
+
+    @Test
+    fun accumulationDistributionStaysUnavailableWithoutSameDayDatedFlow() {
+        val base = input()
+        val result = StockHunterScoring.evaluate(base)
+        assertNotNull(result)
+        assertEquals(AccumulationDistributionDirection.UNAVAILABLE, result.accumulationDistribution.direction)
+    }
+
+    @Test
+    fun accumulationDistributionDoesNotChangeHunterRankingScore() {
+        val base = input()
+        val withoutSignal = StockHunterScoring.evaluate(base)
+        val lastDate = base.candles.last().closeTime.atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
+        val flow = base.flow.copy(tradingDate = lastDate, source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY)
+        val withSignal = StockHunterScoring.evaluate(base.copy(flow = flow))
+        assertNotNull(withoutSignal)
+        assertNotNull(withSignal)
+        assertEquals(withoutSignal.score, withSignal.score)
+        assertEquals(withoutSignal.breakdown, withSignal.breakdown)
+    }
+
+    @Test
     fun eachHorizonScoresWithItsExactRequiredHistory() {
         val cases =
             listOf(

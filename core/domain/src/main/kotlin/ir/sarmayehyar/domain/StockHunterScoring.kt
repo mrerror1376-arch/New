@@ -3,6 +3,7 @@ package ir.sarmayehyar.domain
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
@@ -66,6 +67,18 @@ data class HunterFlow(
             buyValueConsistent && sellValueConsistent
     }
 }
+
+enum class AccumulationDistributionDirection { ACCUMULATION, DISTRIBUTION, NEUTRAL, UNAVAILABLE }
+
+data class AccumulationDistributionSignal(
+    val direction: AccumulationDistributionDirection,
+    val confidence: Int,
+    val fiveSessionVolumeRatio: Double?,
+    val fiveSessionReturnPercent: Double?,
+    val latestCloseLocation: Double?,
+    val netIndividualMoneyRial: Double?,
+    val explanation: String,
+)
 
 data class HunterScoreBreakdown(
     val flow: Double,
@@ -131,6 +144,16 @@ data class StockHunterCandidate(
     val validSignal: Boolean,
     val provenance: HunterDataProvenance? = null,
     val tradingAssessment: InstrumentTradingAssessment? = null,
+    val accumulationDistribution: AccumulationDistributionSignal =
+        AccumulationDistributionSignal(
+            AccumulationDistributionDirection.UNAVAILABLE,
+            0,
+            null,
+            null,
+            null,
+            null,
+            "Insufficient or unverified data",
+        ),
 )
 
 data class HunterInput(
@@ -151,6 +174,92 @@ data class HunterInput(
 
 object StockHunterScoring {
     private const val EPSILON = 1e-9
+
+    /**
+     * Independent five-session accumulation/distribution diagnostic.
+     * Requires 20 prior completed sessions and same-session dated individual flow.
+     * It deliberately does not contribute to HunterScoreBreakdown or ranking.
+     */
+    private fun accumulationDistribution(
+        candles: List<MarketCandle>,
+        adjustedClose: List<Double>,
+        adjustedHigh: List<Double>,
+        adjustedLow: List<Double>,
+        flow: HunterFlow,
+    ): AccumulationDistributionSignal {
+        val unavailable = AccumulationDistributionSignal(
+            AccumulationDistributionDirection.UNAVAILABLE,
+            0,
+            null,
+            null,
+            null,
+            null,
+            "Insufficient history or dated individual-flow data",
+        )
+        if (candles.size < 25 || !flow.isUsableObservation() || flow.tradingDate == null) {
+            return unavailable
+        }
+        val latestDate = candles.last().closeTime.atZone(ZoneId.of("Asia/Tehran")).toLocalDate()
+        if (flow.tradingDate != latestDate) return unavailable
+
+        val recentStart = candles.lastIndex - 4
+        val baselineStart = recentStart - 20
+        val baselineVolumes = candles.subList(baselineStart, recentStart).map { it.volume.toDouble() }
+        val recentVolumes = candles.subList(recentStart, candles.size).map { it.volume.toDouble() }
+        if (baselineVolumes.any { !it.isFinite() || it <= 0.0 } ||
+            recentVolumes.any { !it.isFinite() || it <= 0.0 }
+        ) return unavailable
+
+        val baselineAverage = baselineVolumes.average()
+        val recentAverage = recentVolumes.average()
+        val volumeRatio = recentAverage / baselineAverage
+        val priceReturn = (adjustedClose.last() / adjustedClose[recentStart] - 1.0) * 100.0
+        val range = adjustedHigh.last() - adjustedLow.last()
+        if (!volumeRatio.isFinite() || !priceReturn.isFinite() || range <= 0.0) return unavailable
+        val closeLocation = (adjustedClose.last() - adjustedLow.last()) / range
+        val netMoney = flow.individualBuyValueRial.subtract(flow.individualSellValueRial).toDouble()
+        if (!closeLocation.isFinite() || !netMoney.isFinite()) return unavailable
+
+        val highParticipation = volumeRatio >= 1.2
+        val accumulation = highParticipation && priceReturn >= -1.0 &&
+            closeLocation >= 0.60 && netMoney > 0.0
+        val distribution = highParticipation && priceReturn <= 0.5 &&
+            closeLocation <= 0.40 && netMoney < 0.0
+        val direction = when {
+            accumulation -> AccumulationDistributionDirection.ACCUMULATION
+            distribution -> AccumulationDistributionDirection.DISTRIBUTION
+            else -> AccumulationDistributionDirection.NEUTRAL
+        }
+        val volumeEvidence = ((volumeRatio - 1.0) / 1.0).coerceIn(0.0, 1.0)
+        val priceEvidence = (kotlin.math.abs(priceReturn) / 3.0).coerceIn(0.0, 1.0)
+        val closeEvidence = when (direction) {
+            AccumulationDistributionDirection.ACCUMULATION -> ((closeLocation - 0.5) * 2.0).coerceIn(0.0, 1.0)
+            AccumulationDistributionDirection.DISTRIBUTION -> ((0.5 - closeLocation) * 2.0).coerceIn(0.0, 1.0)
+            else -> 0.0
+        }
+        val flowEvidence = (kotlin.math.abs(netMoney) /
+            (flow.individualBuyValueRial.add(flow.individualSellValueRial).toDouble().coerceAtLeast(1.0))
+            ).coerceIn(0.0, 1.0)
+        val confidence = if (direction == AccumulationDistributionDirection.NEUTRAL) 0 else
+            (volumeEvidence * 30.0 + priceEvidence * 20.0 + closeEvidence * 25.0 + flowEvidence * 25.0)
+                .roundToInt().coerceIn(0, 100)
+        val explanation = when (direction) {
+            AccumulationDistributionDirection.ACCUMULATION ->
+                "High participation, resilient price, strong close and positive individual net flow"
+            AccumulationDistributionDirection.DISTRIBUTION ->
+                "High participation, weak price/close and negative individual net flow"
+            else -> "Volume, price action, close location and individual flow do not align"
+        }
+        return AccumulationDistributionSignal(
+            direction,
+            confidence,
+            volumeRatio,
+            priceReturn,
+            closeLocation,
+            netMoney,
+            explanation,
+        )
+    }
 
     /**
      * CAN SLIM's 25% quarterly EPS growth threshold maps to 75/100.
@@ -479,6 +588,14 @@ object StockHunterScoring {
             breakout && compression && volumeRatio >= 1.5 &&
                 netMoney > 0.0 && (buyerPower ?: 0.0) > 1.0
 
+        val accumulationDistribution = accumulationDistribution(
+            candles,
+            close,
+            high,
+            low,
+            input.flow,
+        )
+
         return StockHunterCandidate(
             instrumentId = input.instrumentId,
             symbol = input.symbol,
@@ -505,6 +622,7 @@ object StockHunterScoring {
             breakdown = breakdown,
             suggestedStopPrice = suggestedStopPrice,
             validSignal = validSignal,
+            accumulationDistribution = accumulationDistribution,
         )
     }
 
