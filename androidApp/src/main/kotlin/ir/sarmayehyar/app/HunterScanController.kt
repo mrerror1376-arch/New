@@ -472,13 +472,13 @@ class HunterScanController(
                                                 when {
                                                     scored.isNotEmpty() -> null
                                                     technicalQualified == 0 && candleRequestFailures > 0 ->
-                                                        "دریافت کندل TSETMC برای ${candleRequestFailures} نماد ناموفق بود؛ " +
+                                                        "دریافت کندل TSETMC برای $candleRequestFailures نماد ناموفق بود؛ " +
                                                             "این نمادها رد تکنیکال محسوب نمی‌شوند"
                                                     technicalQualified == 0 && insufficientCandleHistory > 0 ->
-                                                        "برای ${insufficientCandleHistory} نماد سابقهٔ کندل کافی دریافت نشد؛ " +
+                                                        "برای $insufficientCandleHistory نماد سابقهٔ کندل کافی دریافت نشد؛ " +
                                                             "رد تکنیکال واقعی هنوز قابل نتیجه‌گیری نیست"
                                                     technicalQualified == 0 && invalidCandleSeries > 0 ->
-                                                        "دادهٔ کندل ${invalidCandleSeries} نماد از نظر توالی یا شناسه معتبر نبود"
+                                                        "دادهٔ کندل $invalidCandleSeries نماد از نظر توالی یا شناسه معتبر نبود"
                                                     technicalQualified == 0 ->
                                                         "هیچ نمادی از غربال تکنیکال عبور نکرد؛ " +
                                                             "قیمت، ارزش معاملات و شروط افق شکار را بررسی کنید"
