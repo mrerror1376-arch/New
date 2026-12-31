@@ -313,14 +313,32 @@ object StockHunterScoring {
         val resistanceEnd = lastIndex - 3
         val resistanceStart = max(0, resistanceEnd - input.horizon.resistanceLookback)
         if (resistanceEnd - resistanceStart < 5) return null
-        val support = low.subList(resistanceStart, resistanceEnd).minOrNull() ?: return null
-        val resistance = high.subList(resistanceStart, resistanceEnd).maxOrNull() ?: return null
+        val supportPivotLevels =
+            (resistanceStart + 2 until resistanceEnd - 2)
+                .filter { index ->
+                    (index - 2..index + 2).all { neighbor -> low[index] <= low[neighbor] }
+                }
+                .map { low[it] }
+                .filter { it <= last }
+        val resistancePivotLevels =
+            (resistanceStart + 2 until resistanceEnd - 2)
+                .filter { index ->
+                    (index - 2..index + 2).all { neighbor -> high[index] >= high[neighbor] }
+                }
+                .map { high[it] }
+                .filter { it >= last }
+        val support = supportPivotLevels.maxOrNull()
+            ?: low.subList(resistanceStart, resistanceEnd).minOrNull()
+            ?: return null
+        val resistance = resistancePivotLevels.minOrNull()
+            ?: high.subList(resistanceStart, resistanceEnd).maxOrNull()
+            ?: return null
         val peak50 = high.subList(max(0, lastIndex - 50), lastIndex).maxOrNull() ?: return null
         if (support <= 0.0 || resistance <= 0.0 || peak50 <= 0.0) return null
 
         val gap = (1.0 - last / peak50) * 100.0
         // Volatility-adaptive proximity: use 1.25x ATR(14), with a 1.5% price floor.
-        // This replaces fixed 3%/7% peak-distance buckets and scales across symbols.
+        // The closer valid pivot wins if both levels fall inside the tolerance.
         val atr14 = average(
             candles.indices.takeLast(14).map { index ->
                 val previousClose = if (index > 0) close[index - 1] else close[index]
@@ -332,8 +350,10 @@ object StockHunterScoring {
         )
         if (!atr14.isFinite() || atr14 <= 0.0) return null
         val proximity = max(atr14 * 1.25, last * 0.015)
-        val nearSupport = abs(last - support) <= proximity
-        val nearResistance = abs(resistance - last) <= proximity
+        val supportDistance = abs(last - support)
+        val resistanceDistance = abs(resistance - last)
+        val nearSupport = supportDistance <= proximity && supportDistance <= resistanceDistance
+        val nearResistance = resistanceDistance <= proximity && resistanceDistance < supportDistance
         val rsi = rsi(close, 14)
         if (input.enforceMinimumTurnover && input.turnoverRial < input.risk.minimumTurnoverRial) return null
         if (input.risk == HunterRisk.LOW && rsi > 70.0) return null
