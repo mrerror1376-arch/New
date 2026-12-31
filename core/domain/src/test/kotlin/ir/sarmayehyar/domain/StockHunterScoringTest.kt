@@ -208,7 +208,7 @@ class StockHunterScoringTest {
                         candles = base.candles.takeLast(requiredCandles),
                         horizon = horizon,
                     ),
-                )
+            )
             assertNotNull(candidate)
         }
     }
@@ -343,7 +343,7 @@ class StockHunterScoringTest {
             StockHunterScoring.evaluate(
                 base.copy(candles = base.candles.dropLast(1) + lastCandle),
             ),
-        )
+            )
     }
 
     @Test
@@ -455,16 +455,16 @@ class StockHunterScoringTest {
         val base = withConfirmedSupportAndResistance(input())
         val last =
             base.candles.last().copy(
-            open = BigDecimal("103"),
-            high = BigDecimal("107"),
-            low = BigDecimal("102"),
-            close = BigDecimal("105"),
-            volume = 2_000,
-        )
+                open = BigDecimal("103"),
+                high = BigDecimal("107"),
+                low = BigDecimal("102"),
+                close = BigDecimal("105"),
+                volume = 2_000,
+            )
         val result =
             StockHunterScoring.evaluate(
-            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 105.0),
-        )
+                base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 105.0),
+            )
         assertNotNull(result)
         assertEquals(HunterBreakoutDirection.RESISTANCE_UP, result.breakoutAssessment.direction)
         assertEquals(HunterBreakoutStatus.CONFIRMED, result.breakoutAssessment.status)
@@ -476,16 +476,16 @@ class StockHunterScoringTest {
         val base = withConfirmedSupportAndResistance(input())
         val last =
             base.candles.last().copy(
-            open = BigDecimal("103"),
-            high = BigDecimal("106"),
-            low = BigDecimal("102"),
-            close = BigDecimal("103.5"),
-            volume = 2_000,
-        )
+                open = BigDecimal("103"),
+                high = BigDecimal("106"),
+                low = BigDecimal("102"),
+                close = BigDecimal("103.5"),
+                volume = 2_000,
+            )
         val result =
             StockHunterScoring.evaluate(
-            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 103.5),
-        )
+                base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 103.5),
+            )
         assertNotNull(result)
         assertEquals(HunterBreakoutDirection.RESISTANCE_UP, result.breakoutAssessment.direction)
         assertEquals(HunterBreakoutStatus.FAILED_REJECTION, result.breakoutAssessment.status)
@@ -496,16 +496,16 @@ class StockHunterScoringTest {
         val base = withConfirmedSupportAndResistance(input())
         val last =
             base.candles.last().copy(
-            open = BigDecimal("94"),
-            high = BigDecimal("95"),
-            low = BigDecimal("91"),
-            close = BigDecimal("92"),
-            volume = 2_000,
-        )
+                open = BigDecimal("94"),
+                high = BigDecimal("95"),
+                low = BigDecimal("91"),
+                close = BigDecimal("92"),
+                volume = 2_000,
+            )
         val result =
             StockHunterScoring.evaluate(
-            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 92.0),
-        )
+                base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 92.0),
+            )
         assertNotNull(result)
         assertEquals(HunterBreakoutDirection.SUPPORT_DOWN, result.breakoutAssessment.direction)
         assertEquals(HunterBreakoutStatus.CONFIRMED, result.breakoutAssessment.status)
@@ -517,16 +517,16 @@ class StockHunterScoringTest {
         val base = withConfirmedSupportAndResistance(input())
         val last =
             base.candles.last().copy(
-            open = BigDecimal("94"),
-            high = BigDecimal("96"),
-            low = BigDecimal("92"),
-            close = BigDecimal("95"),
-            volume = 2_000,
-        )
+                open = BigDecimal("94"),
+                high = BigDecimal("96"),
+                low = BigDecimal("92"),
+                close = BigDecimal("95"),
+                volume = 2_000,
+            )
         val result =
             StockHunterScoring.evaluate(
-            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 95.0),
-        )
+                base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 95.0),
+            )
         assertNotNull(result)
         assertEquals(HunterBreakoutDirection.SUPPORT_DOWN, result.breakoutAssessment.direction)
         assertEquals(HunterBreakoutStatus.FAILED_REJECTION, result.breakoutAssessment.status)
@@ -537,16 +537,16 @@ class StockHunterScoringTest {
         val base = withConfirmedSupportAndResistance(input())
         val last =
             base.candles.last().copy(
-            open = BigDecimal("103"),
-            high = BigDecimal("107"),
-            low = BigDecimal("102"),
-            close = BigDecimal("105"),
-            volume = 1_000,
-        )
+                open = BigDecimal("103"),
+                high = BigDecimal("107"),
+                low = BigDecimal("102"),
+                close = BigDecimal("105"),
+                volume = 1_000,
+            )
         val result =
             StockHunterScoring.evaluate(
-            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 105.0),
-        )
+                base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 105.0),
+            )
         assertNotNull(result)
         assertEquals(HunterBreakoutStatus.UNCONFIRMED, result.breakoutAssessment.status)
     }
@@ -598,7 +598,7 @@ class StockHunterScoringTest {
                         candles = input().candles.take(availableCandles),
                         horizon = horizon,
                     ),
-                )
+            )
             assertNull(result)
         }
     }
@@ -632,7 +632,7 @@ class StockHunterScoringTest {
             base.candles.dropLast(1) +
                 base.candles.last().copy(
                     openTime = base.candles[68].closeTime.minusSeconds(1L),
-                )
+            )
         assertNull(StockHunterScoring.evaluate(base.copy(candles = candles)))
     }
 
@@ -733,7 +733,7 @@ class StockHunterScoringTest {
                     marketAverageOneMonthReturnPercent = Double.NaN,
                 ),
             ),
-        )
+            )
     }
 
     @Test
@@ -767,13 +767,13 @@ class StockHunterScoringTest {
                     high = BigDecimal("1E308"),
                     low = BigDecimal("1E308"),
                     close = BigDecimal("1E308"),
-                )
+            )
         assertNull(StockHunterScoring.evaluate(base.copy(candles = extreme)))
         assertNull(
             StockHunterScoring.evaluate(
                 input().copy(averageDailyTurnoverRial20 = Double.MIN_VALUE),
             ),
-        )
+            )
     }
 
     @Test
