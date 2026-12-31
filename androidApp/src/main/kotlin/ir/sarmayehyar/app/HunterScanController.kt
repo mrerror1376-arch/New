@@ -325,10 +325,10 @@ class HunterScanController(
                                     availableInstrumentCounts = availableInstrumentCounts,
                                     error =
                                         if (allowClosedMarket && traded.isEmpty() && !closedMarket) {
-                                        "وضعیت بسته‌بودن بازار از دادهٔ TSETMC تأیید نشد؛ اسکن با قیمت تاریخی انجام نشد"
-                                    } else {
-                                        "در گروه انتخاب‌شده نماد دارای معامله و ارزش معاملات معتبر پیدا نشد"
-                                    },
+                                            "وضعیت بسته‌بودن بازار از دادهٔ TSETMC تأیید نشد؛ اسکن با قیمت تاریخی انجام نشد"
+                                        } else {
+                                            "در گروه انتخاب‌شده نماد دارای معامله و ارزش معاملات معتبر پیدا نشد"
+                                        },
                                 ),
                             )
                         } else {
