@@ -826,7 +826,8 @@ private fun HunterCandidateRow(
                 when {
                     candidate.nearSupport -> "موقعیت: نزدیک حمایت"
                     candidate.nearResistance -> "موقعیت: نزدیک مقاومت"
-                    else -> "موقعیت: بین حمایت و مقاومت"
+                    candidate.support != null && candidate.resistance != null -> "موقعیت: بین حمایت و مقاومت"
+                    else -> "موقعیت: سطح معتبر کافی نیست"
                 },
                 color = if (candidate.nearSupport || candidate.nearResistance) HunterAccent else HunterMuted,
                 fontSize = 12.sp,
