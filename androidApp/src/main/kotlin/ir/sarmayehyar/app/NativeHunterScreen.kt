@@ -790,7 +790,8 @@ private fun HunterCandidateRow(
                     when {
                         candidate.nearSupport -> "نزدیک حمایت"
                         candidate.nearResistance -> "نزدیک مقاومت"
-                        else -> "بین حمایت و مقاومت"
+                        candidate.support != null && candidate.resistance != null -> "بین حمایت و مقاومت"
+                    else -> "سطح معتبر کافی نیست"
                     },
                     color = if (candidate.nearSupport || candidate.nearResistance) HunterAccent else HunterMuted,
                     fontSize = 12.sp,
@@ -817,8 +818,8 @@ private fun HunterCandidateRow(
                 Detail("بازده ۶ ماه", candidate.returnSixMonthsPercent?.let { formatPercent(it) } ?: "—", Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Detail("حمایت", formatToman(candidate.support))
-                Detail("مقاومت", formatToman(candidate.resistance))
+                Detail("حمایت", candidate.support?.let { formatToman(it) } ?: "نامشخص")
+                Detail("مقاومت", candidate.resistance?.let { formatToman(it) } ?: "نامشخص")
                 Detail("حد ضرر", formatToman(candidate.suggestedStopPrice))
             }
             Text(
