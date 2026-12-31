@@ -232,20 +232,20 @@ object StockHunterScoring {
                 closeLocation <= 0.40 && netMoney < 0.0
         val direction =
             when {
-            accumulation -> AccumulationDistributionDirection.ACCUMULATION
-            distribution -> AccumulationDistributionDirection.DISTRIBUTION
-            else -> AccumulationDistributionDirection.NEUTRAL
-        }
+                accumulation -> AccumulationDistributionDirection.ACCUMULATION
+                distribution -> AccumulationDistributionDirection.DISTRIBUTION
+                else -> AccumulationDistributionDirection.NEUTRAL
+            }
         val volumeEvidence = ((volumeRatio - 1.0) / 1.0).coerceIn(0.0, 1.0)
         val priceEvidence = (kotlin.math.abs(priceReturn) / 3.0).coerceIn(0.0, 1.0)
         val closeEvidence =
             when (direction) {
-            AccumulationDistributionDirection.ACCUMULATION ->
-                ((closeLocation - 0.5) * 2.0).coerceIn(0.0, 1.0)
-            AccumulationDistributionDirection.DISTRIBUTION ->
-                ((0.5 - closeLocation) * 2.0).coerceIn(0.0, 1.0)
-            else -> 0.0
-        }
+                AccumulationDistributionDirection.ACCUMULATION ->
+                    ((closeLocation - 0.5) * 2.0).coerceIn(0.0, 1.0)
+                AccumulationDistributionDirection.DISTRIBUTION ->
+                    ((0.5 - closeLocation) * 2.0).coerceIn(0.0, 1.0)
+                else -> 0.0
+            }
         val totalIndividualMoney = flow.individualBuyValueRial.add(flow.individualSellValueRial)
         val flowEvidence =
             (kotlin.math.abs(netMoney) / totalIndividualMoney.toDouble().coerceAtLeast(1.0))
@@ -259,12 +259,12 @@ object StockHunterScoring {
             }
         val explanation =
             when (direction) {
-            AccumulationDistributionDirection.ACCUMULATION ->
-                "High participation, resilient price, strong close and positive individual net flow"
-            AccumulationDistributionDirection.DISTRIBUTION ->
-                "High participation, weak price/close and negative individual net flow"
-            else -> "Volume, price action, close location and individual flow do not align"
-        }
+                AccumulationDistributionDirection.ACCUMULATION ->
+                    "High participation, resilient price, strong close and positive individual net flow"
+                AccumulationDistributionDirection.DISTRIBUTION ->
+                    "High participation, weak price/close and negative individual net flow"
+                else -> "Volume, price action, close location and individual flow do not align"
+            }
         return AccumulationDistributionSignal(
             direction,
             confidence,
