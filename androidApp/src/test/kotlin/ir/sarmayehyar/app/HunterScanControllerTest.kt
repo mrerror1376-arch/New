@@ -180,7 +180,7 @@ class HunterScanControllerTest {
         val gateway = FakeHunterGateway()
         val states = mutableListOf<HunterScanUiState>()
         val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
-        controller.mode = ir.sarmayehyar.domain.HunterMode.ABOVE_PEAK
+        controller.mode = ir.sarmayehyar.domain.HunterMode.NEAR_RESISTANCE
         controller.scan()
         gateway.marketWatchCallback!!(
             ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now),
