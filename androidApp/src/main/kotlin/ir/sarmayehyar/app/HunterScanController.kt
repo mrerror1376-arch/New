@@ -300,7 +300,18 @@ class HunterScanController(
                             eligibleUniverse.asSequence()
                                 .filter { (it.tradedVolume ?: BigDecimal.ZERO).signum() > 0 }
                                 .toList()
-                        val closedMarket = allowClosedMarket && traded.isEmpty()
+                        val marketDate = result.receivedAt.atZone(TEHRAN_ZONE).toLocalDate()
+                        val latestMarketEventDate =
+                            eligibleUniverse.mapNotNull { quote ->
+                                quote.eventDate?.takeIf { it in 13000101..99991231 }
+                            }.maxOrNull()
+                        // Zero traded volume alone is not proof that the exchange is closed:
+                        // missing/partial MarketWatch fields during an open session must not
+                        // silently switch Hunter to stale daily candles.
+                        val closedMarket =
+                            allowClosedMarket && traded.isEmpty() &&
+                                latestMarketEventDate != null &&
+                                latestMarketEventDate < marketDate.year * 10_000 + marketDate.monthValue * 100 + marketDate.dayOfMonth
                         val marketShortlist = if (closedMarket) eligibleUniverse else traded
                         val allowedSymbols = fundamentalFirstAllowedSymbols
                         val shortlist =
@@ -312,7 +323,11 @@ class HunterScanController(
                                 HunterScanUiState(
                                     universeCount = eligibleUniverse.size,
                                     availableInstrumentCounts = availableInstrumentCounts,
-                                    error = "در گروه انتخاب‌شده نماد دارای معامله و ارزش معاملات معتبر پیدا نشد",
+                                    error = if (allowClosedMarket && traded.isEmpty() && !closedMarket) {
+                                        "وضعیت بسته‌بودن بازار از دادهٔ TSETMC تأیید نشد؛ اسکن با قیمت تاریخی انجام نشد"
+                                    } else {
+                                        "در گروه انتخاب‌شده نماد دارای معامله و ارزش معاملات معتبر پیدا نشد"
+                                    },
                                 ),
                             )
                         } else {

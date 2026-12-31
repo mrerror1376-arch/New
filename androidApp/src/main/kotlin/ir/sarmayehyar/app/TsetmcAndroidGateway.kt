@@ -22,7 +22,6 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcClientTypeHistoryProvider
-import ir.sarmayehyar.data.tsetmc.TsetmcCurrentClientTypeProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcIndustryIndexProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentDetailsProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentSearchProvider
@@ -40,9 +39,9 @@ import ir.sarmayehyar.domain.InstrumentId
 import ir.sarmayehyar.domain.InstrumentTradingAssessment
 import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.MarketSnapshot
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -69,7 +68,6 @@ class TsetmcAndroidGateway(
     private val candleHistoryProvider: CandleHistoryProvider = TsetmcCandleHistoryProvider(client)
     private val intradayCandleHistoryProvider = TsetmcIntradayCandleHistoryProvider(client)
     private val clientTypeHistoryProvider: ClientTypeHistoryProvider = TsetmcClientTypeHistoryProvider(client)
-    private val currentClientTypeProvider = TsetmcCurrentClientTypeProvider(client)
     private val snapshotProvider: MarketSnapshotProvider = TsetmcMarketSnapshotProvider(client)
     private val marketWatchProvider: MarketWatchProvider = TsetmcMarketWatchProvider(client)
     private val tradingStatusProvider = TsetmcTradingStatusProvider(client)
@@ -197,36 +195,59 @@ class TsetmcAndroidGateway(
         quote: MarketWatchQuote,
         callback: (ProviderResult<HunterFlow>) -> Unit,
     ) = submit(callback) {
-        when (val result = currentClientTypeProvider.fetchCurrentClientType(quote.instrumentId)) {
+        // The current snapshot has no trading date and may contain all-zero values
+        // outside market hours. Hunter scoring must use the latest dated daily row.
+        val throughDate = quote.receivedAt.atZone(ZoneId.of("Asia/Tehran")).toLocalDate()
+        when (
+            val result =
+                clientTypeHistoryProvider.fetchClientTypeHistory(
+                    ClientTypeHistoryQuery(quote.instrumentId, throughDate.minusDays(14), throughDate),
+                )
+        ) {
             is ProviderResult.Failure -> result
-            is ProviderResult.Success ->
-                try {
-                    val snapshot = result.value
-                    val price = quote.lastTradePrice ?: quote.closingPrice ?: BigDecimal.ZERO
-                    ProviderResult.Success(
-                        HunterFlow(
-                            individualBuyVolume = snapshot.naturalBuyVolume.longValueExact(),
-                            individualSellVolume = snapshot.naturalSellVolume.longValueExact(),
-                            individualBuyCount = snapshot.naturalBuyCount.toIntExact(),
-                            individualSellCount = snapshot.naturalSellCount.toIntExact(),
-                            individualBuyValueRial = snapshot.naturalBuyVolume.multiply(price),
-                            individualSellValueRial = snapshot.naturalSellVolume.multiply(price),
-                            tradingDate = null,
-                            source = HunterFlowSource.CURRENT_CLIENT_TYPE_SNAPSHOT,
-                            valueBasis = HunterFlowValueBasis.ESTIMATED_FROM_VOLUME_AND_PRICE,
-                        ),
-                        result.receivedAt,
-                    )
-                } catch (_: ArithmeticException) {
+            is ProviderResult.Success -> {
+                val latest =
+                    result.value.asSequence()
+                        .filter { !it.tradingDate.isAfter(throughDate) }
+                        .filter { !it.tradingDate.isBefore(throughDate.minusDays(14)) }
+                        .maxByOrNull { it.tradingDate }
+                if (latest == null) {
                     ProviderResult.Failure(
                         ProviderFailure(
-                            ProviderFailureKind.INVALID_PAYLOAD,
-                            "TSETMC client-type snapshot exceeds supported numeric range",
+                            ProviderFailureKind.NOT_FOUND,
+                            "TSETMC has no dated client-type activity in the recent trading window",
                             result.receivedAt,
                             false,
                         ),
                     )
+                } else {
+                    try {
+                        ProviderResult.Success(
+                            HunterFlow(
+                                individualBuyVolume = latest.naturalBuyVolume.longValueExact(),
+                                individualSellVolume = latest.naturalSellVolume.longValueExact(),
+                                individualBuyCount = latest.naturalBuyCount.toIntExact(),
+                                individualSellCount = latest.naturalSellCount.toIntExact(),
+                                individualBuyValueRial = latest.naturalBuyValue,
+                                individualSellValueRial = latest.naturalSellValue,
+                                tradingDate = latest.tradingDate,
+                                source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
+                                valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
+                            ),
+                            result.receivedAt,
+                        )
+                    } catch (_: ArithmeticException) {
+                        ProviderResult.Failure(
+                            ProviderFailure(
+                                ProviderFailureKind.INVALID_PAYLOAD,
+                                "TSETMC client-type history exceeds supported numeric range",
+                                result.receivedAt,
+                                false,
+                            ),
+                        )
+                    }
                 }
+            }
         }
     }
 
@@ -238,11 +259,11 @@ class TsetmcAndroidGateway(
     /**
      * Retries only explicitly retryable provider failures. Invalid payloads,
      * rejected requests and other permanent failures are never retried.
-     * Every request is bounded to three attempts and reports one terminal result.
+     * The HTTP transport already performs bounded CDN retries; avoid multiplying its timeout here.
      */
     private fun <T> submit(
         callback: (ProviderResult<T>) -> Unit,
-        maxAttempts: Int = 3,
+        maxAttempts: Int = 1,
         request: () -> ProviderResult<T>,
     ) {
         require(maxAttempts in 1..3)

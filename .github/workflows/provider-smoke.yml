@@ -378,9 +378,12 @@ jobs:
           for index, trade in enumerate(trade_history):
               if not isinstance(trade, dict):
                   raise RuntimeError(f"Trade history row {index} is not an object")
-              if not isinstance(trade.get("canceled"), bool):
-                  raise RuntimeError(f"Trade history row {index} has no boolean canceled flag")
-              if trade["canceled"]:
+              if "canceled" not in trade:
+                  raise RuntimeError(f"Trade history row {index} has no canceled flag")
+              canceled = trade["canceled"]
+              if canceled not in (None, False, True, 0, 1) or type(canceled) not in (bool, int, type(None)):
+                  raise RuntimeError(f"Trade history row {index} has an invalid canceled flag")
+              if canceled is True or canceled == 1:
                   continue
               raw_time = str(trade.get("hEven", ""))
               if not raw_time.isdigit() or len(raw_time) > 6:

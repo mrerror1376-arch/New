@@ -470,13 +470,29 @@ class HunterScanControllerTest {
         controller.allowClosedMarket = true
         controller.scan()
         gateway.marketWatchCallback!!(
-            ProviderResult.Success(listOf(quote(1, 0L, volume = 0L)), now),
+            ProviderResult.Success(listOf(quote(1, 0L, volume = 0L).copy(eventDate = 20261222)), now),
         )
 
         assertEquals(1, states.last().candidates.size)
         assertEquals(100_000.0, states.last().candidates.single().turnoverRial, 0.0001)
         assertTrue(states.last().closedMarket)
         assertFalse(states.last().loading)
+    }
+
+    @Test
+    fun sameDayZeroVolumeDoesNotAssumeMarketIsClosedOrUseHistoricalPrice() {
+        val gateway = FakeHunterGateway()
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.allowClosedMarket = true
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(listOf(quote(1, 0L, volume = 0L).copy(eventDate = 20261223)), now),
+        )
+
+        assertFalse(states.last().closedMarket)
+        assertTrue(gateway.candleRequests.isEmpty())
+        assertNotNull(states.last().error)
     }
 
     @Test
