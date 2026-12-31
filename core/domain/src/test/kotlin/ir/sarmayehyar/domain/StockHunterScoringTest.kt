@@ -440,6 +440,97 @@ class StockHunterScoringTest {
     }
 
     @Test
+    fun confirmsResistanceBreakOnlyAfterCloseAndVolumeConfirmation() {
+        val base = withConfirmedSupportAndResistance(input())
+        val last = base.candles.last().copy(
+            open = BigDecimal("103"),
+            high = BigDecimal("107"),
+            low = BigDecimal("102"),
+            close = BigDecimal("105"),
+            volume = 2_000,
+        )
+        val result = StockHunterScoring.evaluate(
+            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 105.0),
+        )
+        assertNotNull(result)
+        assertEquals(HunterBreakoutDirection.RESISTANCE_UP, result.breakoutAssessment.direction)
+        assertEquals(HunterBreakoutStatus.CONFIRMED, result.breakoutAssessment.status)
+        assertEquals(104.0, result.breakoutAssessment.level!!, 0.0001)
+    }
+
+    @Test
+    fun marksResistanceWickThatClosesBelowLevelAsFailedRejection() {
+        val base = withConfirmedSupportAndResistance(input())
+        val last = base.candles.last().copy(
+            open = BigDecimal("103"),
+            high = BigDecimal("106"),
+            low = BigDecimal("102"),
+            close = BigDecimal("103.5"),
+            volume = 2_000,
+        )
+        val result = StockHunterScoring.evaluate(
+            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 103.5),
+        )
+        assertNotNull(result)
+        assertEquals(HunterBreakoutDirection.RESISTANCE_UP, result.breakoutAssessment.direction)
+        assertEquals(HunterBreakoutStatus.FAILED_REJECTION, result.breakoutAssessment.status)
+    }
+
+    @Test
+    fun confirmsSupportBreakOnlyAfterCloseAndVolumeConfirmation() {
+        val base = withConfirmedSupportAndResistance(input())
+        val last = base.candles.last().copy(
+            open = BigDecimal("94"),
+            high = BigDecimal("95"),
+            low = BigDecimal("91"),
+            close = BigDecimal("92"),
+            volume = 2_000,
+        )
+        val result = StockHunterScoring.evaluate(
+            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 92.0),
+        )
+        assertNotNull(result)
+        assertEquals(HunterBreakoutDirection.SUPPORT_DOWN, result.breakoutAssessment.direction)
+        assertEquals(HunterBreakoutStatus.CONFIRMED, result.breakoutAssessment.status)
+        assertEquals(94.0, result.breakoutAssessment.level!!, 0.0001)
+    }
+
+    @Test
+    fun marksSupportWickThatClosesAboveLevelAsFailedRejection() {
+        val base = withConfirmedSupportAndResistance(input())
+        val last = base.candles.last().copy(
+            open = BigDecimal("94"),
+            high = BigDecimal("96"),
+            low = BigDecimal("92"),
+            close = BigDecimal("95"),
+            volume = 2_000,
+        )
+        val result = StockHunterScoring.evaluate(
+            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 95.0),
+        )
+        assertNotNull(result)
+        assertEquals(HunterBreakoutDirection.SUPPORT_DOWN, result.breakoutAssessment.direction)
+        assertEquals(HunterBreakoutStatus.FAILED_REJECTION, result.breakoutAssessment.status)
+    }
+
+    @Test
+    fun breakoutWithoutRequiredVolumeRemainsUnconfirmed() {
+        val base = withConfirmedSupportAndResistance(input())
+        val last = base.candles.last().copy(
+            open = BigDecimal("103"),
+            high = BigDecimal("107"),
+            low = BigDecimal("102"),
+            close = BigDecimal("105"),
+            volume = 1_000,
+        )
+        val result = StockHunterScoring.evaluate(
+            base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 105.0),
+        )
+        assertNotNull(result)
+        assertEquals(HunterBreakoutStatus.UNCONFIRMED, result.breakoutAssessment.status)
+    }
+
+    @Test
     fun proximityModesRejectCandidatesWhenNoConfirmedPivotExists() {
         assertNull(StockHunterScoring.evaluate(input(mode = HunterMode.NEAR_SUPPORT)))
         assertNull(StockHunterScoring.evaluate(input(mode = HunterMode.NEAR_RESISTANCE)))

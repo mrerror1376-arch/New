@@ -68,6 +68,17 @@ data class HunterFlow(
     }
 }
 
+enum class HunterBreakoutDirection { RESISTANCE_UP, SUPPORT_DOWN, NONE }
+
+enum class HunterBreakoutStatus { CONFIRMED, FAILED_REJECTION, UNCONFIRMED, UNAVAILABLE }
+
+data class HunterBreakoutAssessment(
+    val direction: HunterBreakoutDirection,
+    val status: HunterBreakoutStatus,
+    val level: Double?,
+    val explanation: String,
+)
+
 enum class AccumulationDistributionDirection { ACCUMULATION, DISTRIBUTION, NEUTRAL, UNAVAILABLE }
 
 data class AccumulationDistributionSignal(
@@ -144,6 +155,13 @@ data class StockHunterCandidate(
     val validSignal: Boolean,
     val provenance: HunterDataProvenance? = null,
     val tradingAssessment: InstrumentTradingAssessment? = null,
+    val breakoutAssessment: HunterBreakoutAssessment =
+        HunterBreakoutAssessment(
+            HunterBreakoutDirection.NONE,
+            HunterBreakoutStatus.UNAVAILABLE,
+            null,
+            "Breakout not assessed",
+        ),
     val accumulationDistribution: AccumulationDistributionSignal =
         AccumulationDistributionSignal(
             AccumulationDistributionDirection.UNAVAILABLE,
@@ -273,6 +291,110 @@ object StockHunterScoring {
             closeLocation,
             netMoney,
             explanation,
+        )
+    }
+
+    /**
+     * Classifies a pivot break using the latest candle only. A close beyond the
+     * level with at least 1.2x prior-20-session volume confirms the break;
+     * an intraday pierce that closes back across the level is a failed rejection.
+     * This diagnostic is independent of the ranking score.
+     */
+    private fun assessBreakout(
+        candles: List<MarketCandle>,
+        close: List<Double>,
+        high: List<Double>,
+        low: List<Double>,
+        volume: List<Double>,
+        supportLevels: List<Double>,
+        resistanceLevels: List<Double>,
+    ): HunterBreakoutAssessment {
+        if (candles.size < 22) {
+            return HunterBreakoutAssessment(
+                HunterBreakoutDirection.NONE,
+                HunterBreakoutStatus.UNAVAILABLE,
+                null,
+                "Insufficient history for breakout confirmation",
+            )
+        }
+        val previousClose = close[close.lastIndex - 1]
+        val latestClose = close.last()
+        val latestHigh = high.last()
+        val latestLow = low.last()
+        val resistance = resistanceLevels.filter { it > previousClose }.minOrNull()
+        val support = supportLevels.filter { it < previousClose }.maxOrNull()
+        val resistancePierced = resistance != null && latestHigh > resistance
+        val supportPierced = support != null && latestLow < support
+        if (resistancePierced && supportPierced) {
+            return HunterBreakoutAssessment(
+                HunterBreakoutDirection.NONE,
+                HunterBreakoutStatus.UNAVAILABLE,
+                null,
+                "Both sides of the recent range were pierced; direction is ambiguous",
+            )
+        }
+        if (!resistancePierced && !supportPierced) {
+            return HunterBreakoutAssessment(
+                HunterBreakoutDirection.NONE,
+                HunterBreakoutStatus.UNCONFIRMED,
+                null,
+                "No confirmed pivot level was crossed by the latest candle",
+            )
+        }
+        val priorVolumeAverage = volume.dropLast(1).takeLast(20).average()
+        val volumeConfirmed = priorVolumeAverage > 0.0 &&
+            volume.last() / priorVolumeAverage >= 1.2
+        if (resistancePierced && resistance != null) {
+            val closedAbove = latestClose > resistance
+            val status =
+                when {
+                    !closedAbove -> HunterBreakoutStatus.FAILED_REJECTION
+                    volumeConfirmed -> HunterBreakoutStatus.CONFIRMED
+                    else -> HunterBreakoutStatus.UNCONFIRMED
+                }
+            val explanation =
+                when (status) {
+                    HunterBreakoutStatus.CONFIRMED ->
+                        "Close moved above resistance with at least 1.2x prior volume"
+                    HunterBreakoutStatus.FAILED_REJECTION ->
+                        "Price pierced resistance intraday but closed back below it"
+                    else -> "Close is above resistance but volume confirmation is insufficient"
+                }
+            return HunterBreakoutAssessment(
+                HunterBreakoutDirection.RESISTANCE_UP,
+                status,
+                resistance,
+                explanation,
+            )
+        }
+        if (supportPierced && support != null) {
+            val closedBelow = latestClose < support
+            val status =
+                when {
+                    !closedBelow -> HunterBreakoutStatus.FAILED_REJECTION
+                    volumeConfirmed -> HunterBreakoutStatus.CONFIRMED
+                    else -> HunterBreakoutStatus.UNCONFIRMED
+                }
+            val explanation =
+                when (status) {
+                    HunterBreakoutStatus.CONFIRMED ->
+                        "Close moved below support with at least 1.2x prior volume"
+                    HunterBreakoutStatus.FAILED_REJECTION ->
+                        "Price pierced support intraday but closed back above it"
+                    else -> "Close is below support but volume confirmation is insufficient"
+                }
+            return HunterBreakoutAssessment(
+                HunterBreakoutDirection.SUPPORT_DOWN,
+                status,
+                support,
+                explanation,
+            )
+        }
+        return HunterBreakoutAssessment(
+            HunterBreakoutDirection.NONE,
+            HunterBreakoutStatus.UNAVAILABLE,
+            null,
+            "Breakout evidence is incomplete",
         )
     }
 
@@ -440,7 +562,7 @@ object StockHunterScoring {
         // A pivot is confirmed only when it is an extremum against two candles
         // on both sides. Require a strict move on each side so flat ranges do not
         // manufacture dozens of false support/resistance levels.
-        val supportPivotLevels =
+        val historicalSupportPivotLevels =
             (resistanceStart + 2 until resistanceEnd - 2)
                 .filter { index ->
                     (index - 2..index + 2).all { neighbor -> low[index] <= low[neighbor] } &&
@@ -448,8 +570,7 @@ object StockHunterScoring {
                         (index + 1..index + 2).any { neighbor -> low[index] < low[neighbor] }
                 }
                 .map { low[it] }
-                .filter { it < last }
-        val resistancePivotLevels =
+        val historicalResistancePivotLevels =
             (resistanceStart + 2 until resistanceEnd - 2)
                 .filter { index ->
                     (index - 2..index + 2).all { neighbor -> high[index] >= high[neighbor] } &&
@@ -457,7 +578,8 @@ object StockHunterScoring {
                         (index + 1..index + 2).any { neighbor -> high[index] > high[neighbor] }
                 }
                 .map { high[it] }
-                .filter { it > last }
+        val supportPivotLevels = historicalSupportPivotLevels.filter { it < last }
+        val resistancePivotLevels = historicalResistancePivotLevels.filter { it > last }
         // Missing pivots stay missing. Do not relabel the range's absolute low/high
         // as structural levels; ALL mode remains eligible without either level.
         val support = supportPivotLevels.maxOrNull()
@@ -603,6 +725,17 @@ object StockHunterScoring {
             breakout && compression && volumeRatio >= 1.5 &&
                 netMoney > 0.0 && (buyerPower ?: 0.0) > 1.0
 
+        val breakoutAssessment =
+            assessBreakout(
+                candles,
+                close,
+                high,
+                low,
+                volume,
+                historicalSupportPivotLevels,
+                historicalResistancePivotLevels,
+            )
+
         val accumulationDistribution =
             accumulationDistribution(
                 candles,
@@ -638,6 +771,7 @@ object StockHunterScoring {
             breakdown = breakdown,
             suggestedStopPrice = suggestedStopPrice,
             validSignal = validSignal,
+            breakoutAssessment = breakoutAssessment,
             accumulationDistribution = accumulationDistribution,
         )
     }
