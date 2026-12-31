@@ -1035,6 +1035,41 @@ class HunterScanControllerTest {
     }
 
     @Test
+    fun intradayBarsAfterProviderReceiptAreExcludedFromAnalysis() {
+        val gateway = FakeHunterGateway()
+        val instrument = InstrumentId("INS1")
+        val receivedAt = now.minusSeconds(9_000)
+        gateway.intradayOverride =
+            ProviderResult.Success(
+                mapOf(
+                    CandleInterval.FIVE_MINUTES to
+                        intradayCandles(
+                            instrument,
+                            CandleInterval.FIVE_MINUTES,
+                            listOf("2026-12-23"),
+                            20,
+                        ),
+                ),
+                receivedAt,
+            )
+        val states = mutableListOf<HunterScanUiState>()
+        val controller = HunterScanController(gateway, states::add, FakeTimeoutScheduler())
+        controller.scan()
+        gateway.marketWatchCallback!!(
+            ProviderResult.Success(listOf(quote(1, 60_000_000_000L)), now),
+        )
+
+        val summary =
+            states.last().intradayByInstrument.getValue("INS1")
+                .getValue(CandleInterval.FIVE_MINUTES)
+        assertTrue(summary.sufficientHistory)
+        assertEquals(12, summary.candleCount)
+        assertNull(summary.rsi14)
+        assertEquals(1, states.last().candidates.size)
+        assertFalse(states.last().loading)
+    }
+
+    @Test
     fun intradayTimeoutKeepsDailyCandidateAndMarksEachResolutionUnavailable() {
         val gateway = FakeHunterGateway().apply { deferIntraday = true }
         val scheduler = FakeTimeoutScheduler()

@@ -971,14 +971,20 @@ class HunterScanController(
                 CandleInterval.THREE_HOURS to 3,
             )
         return requirements.mapValues { (interval, requiredSessions) ->
-            val series = data[interval].orEmpty().filter { !it.closeTime.isAfter(now) }.sortedBy { it.closeTime }
+            val allCandles = data[interval].orEmpty().sortedBy { it.closeTime }
+            val invalidInstrument =
+                allCandles.any { it.instrumentId != instrumentId || it.interval != interval }
+            // Keep the scan point-in-time consistent: data arriving after the
+            // market snapshot or after its own provider receipt cannot be used.
+            val analysisCutoff = minOf(now, receivedAt)
+            val series = allCandles.filter { !it.closeTime.isAfter(analysisCutoff) }
             val invalid =
-                series.any { it.instrumentId != instrumentId || it.interval != interval } ||
+                invalidInstrument ||
                     series.zipWithNext().any { (a, b) ->
                         !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
                     }
             val sessionDates = series.map { it.openTime.atZone(TEHRAN_ZONE).toLocalDate() }.distinct()
-            val sufficient = !invalid && sessionDates.size >= requiredSessions
+            val sufficient = sessionDates.size >= requiredSessions
             val selectedDates = sessionDates.takeLast(requiredSessions).toSet()
             val selected = series.filter { it.openTime.atZone(TEHRAN_ZONE).toLocalDate() in selectedDates }
             val closes = selected.map { it.close.toDouble() }
@@ -995,7 +1001,7 @@ class HunterScanController(
                 receivedAt = receivedAt,
                 message =
                     when {
-                        invalid -> "داده تکراری، هم‌پوشان یا متعلق به نماد دیگر"
+                        invalid -> "داده نامعتبر، هم‌پوشان یا متعلق به نماد/بازه دیگر"
                         !sufficient -> "تاریخچه کافی نیست"
                         else -> null
                     },

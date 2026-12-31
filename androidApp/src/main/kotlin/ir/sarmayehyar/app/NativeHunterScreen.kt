@@ -864,8 +864,11 @@ private fun HunterCandidateRow(
                 val status =
                     when {
                         summary == null -> "در انتظار داده"
-                        summary.sufficientHistory -> "کافی · ${summary.candleCount} کندل"
-                        else -> summary.message ?: "تاریخچه ناکافی · ${summary.candleCount} کندل"
+                        summary.sufficientHistory ->
+                            "پوشش ${summary.tradingSessionCount}/${summary.requiredTradingSessions} جلسه · " +
+                                "${summary.candleCount} کندل"
+                        else ->
+                            summary.message ?: "پوشش جلسات ناکافی · ${summary.candleCount} کندل"
                     }
                 val indicators =
                     summary?.let {
