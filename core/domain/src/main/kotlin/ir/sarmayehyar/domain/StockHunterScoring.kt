@@ -119,8 +119,8 @@ data class StockHunterCandidate(
     val netIndividualMoneyRial: Double,
     val volumeRatio: Double,
     val rsi14: Double,
-    val support: Double,
-    val resistance: Double,
+    val support: Double?,
+    val resistance: Double?,
     val nearSupport: Boolean,
     val nearResistance: Boolean,
     val compressedBelowResistance: Boolean,
@@ -313,28 +313,35 @@ object StockHunterScoring {
         val resistanceEnd = lastIndex - 3
         val resistanceStart = max(0, resistanceEnd - input.horizon.resistanceLookback)
         if (resistanceEnd - resistanceStart < 5) return null
+        // A pivot is confirmed only when it is an extremum against two candles
+        // on both sides. Require a strict move on each side so flat ranges do not
+        // manufacture dozens of false support/resistance levels.
         val supportPivotLevels =
             (resistanceStart + 2 until resistanceEnd - 2)
                 .filter { index ->
-                    (index - 2..index + 2).all { neighbor -> low[index] <= low[neighbor] }
+                    (index - 2..index + 2).all { neighbor -> low[index] <= low[neighbor] } &&
+                        (index - 2 until index).any { neighbor -> low[index] < low[neighbor] } &&
+                        (index + 1..index + 2).any { neighbor -> low[index] < low[neighbor] }
                 }
                 .map { low[it] }
-                .filter { it <= last }
+                .filter { it < last }
         val resistancePivotLevels =
             (resistanceStart + 2 until resistanceEnd - 2)
                 .filter { index ->
-                    (index - 2..index + 2).all { neighbor -> high[index] >= high[neighbor] }
+                    (index - 2..index + 2).all { neighbor -> high[index] >= high[neighbor] } &&
+                        (index - 2 until index).any { neighbor -> high[index] > high[neighbor] } &&
+                        (index + 1..index + 2).any { neighbor -> high[index] > high[neighbor] }
                 }
                 .map { high[it] }
-                .filter { it >= last }
+                .filter { it > last }
+        // Missing pivots stay missing. Do not relabel the range's absolute low/high
+        // as structural levels; ALL mode remains eligible without either level.
         val support = supportPivotLevels.maxOrNull()
-            ?: low.subList(resistanceStart, resistanceEnd).minOrNull()
-            ?: return null
         val resistance = resistancePivotLevels.minOrNull()
-            ?: high.subList(resistanceStart, resistanceEnd).maxOrNull()
-            ?: return null
+        val technicalResistance =
+            resistance ?: high.subList(resistanceStart, resistanceEnd).maxOrNull() ?: return null
         val peak50 = high.subList(max(0, lastIndex - 50), lastIndex).maxOrNull() ?: return null
-        if (support <= 0.0 || resistance <= 0.0 || peak50 <= 0.0) return null
+        if (technicalResistance <= 0.0 || peak50 <= 0.0) return null
 
         val gap = (1.0 - last / peak50) * 100.0
         // Volatility-adaptive proximity: use 1.25x ATR(14), with a 1.5% price floor.
@@ -350,10 +357,16 @@ object StockHunterScoring {
         )
         if (!atr14.isFinite() || atr14 <= 0.0) return null
         val proximity = max(atr14 * 1.25, last * 0.015)
-        val supportDistance = abs(last - support)
-        val resistanceDistance = abs(resistance - last)
-        val nearSupport = support <= last && supportDistance <= proximity && supportDistance <= resistanceDistance
-        val nearResistance = resistance >= last && resistanceDistance <= proximity && resistanceDistance < supportDistance
+        val supportDistance = support?.let { last - it }
+        val resistanceDistance = resistance?.let { it - last }
+        val nearSupport =
+            supportDistance != null && supportDistance >= 0.0 &&
+                supportDistance <= proximity &&
+                (resistanceDistance == null || supportDistance <= resistanceDistance)
+        val nearResistance =
+            resistanceDistance != null && resistanceDistance >= 0.0 &&
+                resistanceDistance <= proximity &&
+                (supportDistance == null || resistanceDistance < supportDistance)
         val rsi = rsi(close, 14)
         if (input.enforceMinimumTurnover && input.turnoverRial < input.risk.minimumTurnoverRial) return null
         if (input.risk == HunterRisk.LOW && rsi > 70.0) return null
@@ -409,10 +422,10 @@ object StockHunterScoring {
                 ?: averagePreviousTurnoverRial20(candles)
         val turnoverRatio = historicalTurnoverAverage?.let { input.turnoverRial / it }
         val turnoverScore = turnoverRatio?.let { clamp(50.0 + (it - 1.0) * 25.0) } ?: 50.0
-        val breakoutRatio = last / resistance
+        val breakoutRatio = last / technicalResistance
         val cloudRatio = if (cloudTop > 0.0) last / cloudTop else 1.0
         val breakout = last >= resistance * 1.02
-        val compression = (lastIndex - 3 until lastIndex).all { high[it] <= resistance * 1.005 }
+        val compression = (lastIndex - 3 until lastIndex).all { high[it] <= technicalResistance * 1.005 }
         val netMoney = buyValue - sellValue
         val suggestedStopPrice = last * (1.0 - input.risk.stopLossPercent / 100.0)
 
