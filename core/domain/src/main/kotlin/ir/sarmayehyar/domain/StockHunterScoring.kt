@@ -472,20 +472,28 @@ object StockHunterScoring {
             HunterBreakoutStatus.UNAVAILABLE -> Unit
         }
         if (nearSupport && support != null) {
-            invalidations += "بسته‌شدن روزانه زیر حمایت معتبر " + BigDecimal.valueOf(support).movePointLeft(1).stripTrailingZeros().toPlainString() + " تومان"
+            val supportToman = BigDecimal.valueOf(support).movePointLeft(1).stripTrailingZeros().toPlainString()
+            invalidations += "بسته‌شدن روزانه زیر حمایت معتبر " + supportToman + " تومان"
         }
         if (nearResistance && resistance != null) {
-            invalidations += "ناتوانی در تثبیت بالای مقاومت معتبر " + BigDecimal.valueOf(resistance).movePointLeft(1).stripTrailingZeros().toPlainString() + " تومان"
+            val resistanceToman = BigDecimal.valueOf(resistance).movePointLeft(1).stripTrailingZeros().toPlainString()
+            invalidations += "ناتوانی در تثبیت بالای مقاومت معتبر " + resistanceToman + " تومان"
         }
         if (breakoutAssessment.status == HunterBreakoutStatus.CONFIRMED &&
             breakoutAssessment.direction == HunterBreakoutDirection.RESISTANCE_UP &&
             breakoutAssessment.level != null
         ) {
             invalidations += "بسته‌شدن مجدد زیر مقاومت شکسته‌شده " +
-                BigDecimal.valueOf(breakoutAssessment.level).movePointLeft(1).stripTrailingZeros().toPlainString() + " تومان"
+                BigDecimal.valueOf(breakoutAssessment.level)
+                    .movePointLeft(1)
+                    .stripTrailingZeros()
+                    .toPlainString() + " تومان"
         }
         invalidations += "رسیدن قیمت به حد زیان محاسباتی " +
-            BigDecimal.valueOf(suggestedStopPrice).movePointLeft(1).stripTrailingZeros().toPlainString() + " تومان؛ بازبینی سناریو لازم است"
+            BigDecimal.valueOf(suggestedStopPrice)
+                .movePointLeft(1)
+                .stripTrailingZeros()
+                .toPlainString() + " تومان؛ بازبینی سناریو لازم است"
         return HunterDecisionExplanation(
             positiveFactors = positive.distinct(),
             riskFactors = risks.distinct(),
