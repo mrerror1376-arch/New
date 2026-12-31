@@ -472,11 +472,19 @@ object StockHunterScoring {
             HunterBreakoutStatus.UNAVAILABLE -> Unit
         }
         if (nearSupport && support != null) {
-            val supportToman = BigDecimal.valueOf(support).movePointLeft(1).stripTrailingZeros().toPlainString()
+            val supportToman =
+                BigDecimal.valueOf(support)
+                    .movePointLeft(1)
+                    .stripTrailingZeros()
+                    .toPlainString()
             invalidations += "بسته‌شدن روزانه زیر حمایت معتبر " + supportToman + " تومان"
         }
         if (nearResistance && resistance != null) {
-            val resistanceToman = BigDecimal.valueOf(resistance).movePointLeft(1).stripTrailingZeros().toPlainString()
+            val resistanceToman =
+                BigDecimal.valueOf(resistance)
+                    .movePointLeft(1)
+                    .stripTrailingZeros()
+                    .toPlainString()
             invalidations += "ناتوانی در تثبیت بالای مقاومت معتبر " + resistanceToman + " تومان"
         }
         if (breakoutAssessment.status == HunterBreakoutStatus.CONFIRMED &&
