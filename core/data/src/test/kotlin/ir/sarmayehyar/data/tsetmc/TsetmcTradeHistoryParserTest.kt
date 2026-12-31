@@ -143,6 +143,44 @@ class TsetmcTradeHistoryParserTest {
         }
     }
 
+    @Test
+    fun `clips final intraday bars to the applicable session close and excludes preopen and TAL`() {
+        val revisedScheduleTrades =
+            listOf(
+                trade("2026-12-30T08:55:00+03:30", "90", 2),
+                trade("2026-12-30T12:05:00+03:30", "100", 10),
+                trade("2026-12-30T12:59:00+03:30", "105", 20),
+                trade("2026-12-30T13:15:00+03:30", "110", 30),
+            )
+
+        val hourly = parser.toCandles(revisedScheduleTrades, instrument, CandleInterval.ONE_HOUR)
+        assertEquals(1, hourly.size)
+        assertEquals(Instant.parse("2026-12-30T08:30:00Z"), hourly.single().openTime)
+        assertEquals(Instant.parse("2026-12-30T09:30:00Z"), hourly.single().closeTime)
+        assertEquals(30L, hourly.single().volume)
+
+        val threeHourly = parser.toCandles(revisedScheduleTrades, instrument, CandleInterval.THREE_HOURS)
+        assertEquals(1, threeHourly.size)
+        assertEquals(Instant.parse("2026-12-30T09:30:00Z"), threeHourly.single().closeTime)
+        assertEquals(30L, threeHourly.single().volume)
+
+        val fiveMinute = parser.toCandles(revisedScheduleTrades, instrument, CandleInterval.FIVE_MINUTES)
+        assertEquals(2, fiveMinute.size)
+        assertEquals(Instant.parse("2026-12-30T09:30:00Z"), fiveMinute.last().closeTime)
+        assertEquals(30L, fiveMinute.last().volume)
+
+        val previousScheduleTrades =
+            listOf(
+                trade("2026-12-23T12:29:00+03:30", "100", 7),
+                trade("2026-12-23T12:45:00+03:30", "120", 50),
+            )
+        val previousSchedule =
+            parser.toCandles(previousScheduleTrades, instrument, CandleInterval.ONE_HOUR)
+        assertEquals(1, previousSchedule.size)
+        assertEquals(Instant.parse("2026-12-23T09:00:00Z"), previousSchedule.single().closeTime)
+        assertEquals(7L, previousSchedule.single().volume)
+    }
+
     private fun trade(
         time: String,
         price: String,
