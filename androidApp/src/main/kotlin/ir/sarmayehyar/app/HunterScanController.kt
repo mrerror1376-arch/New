@@ -206,6 +206,11 @@ data class HunterScanUiState(
     val evaluatedCount: Int = 0,
     val skippedCount: Int = 0,
     val technicalCandidateCount: Int = 0,
+    val candleRequestFailureCount: Int = 0,
+    val insufficientCandleHistoryCount: Int = 0,
+    val invalidCandleSeriesCount: Int = 0,
+    val invalidMarketDataCount: Int = 0,
+    val technicalRejectedCount: Int = 0,
     /** Number of candidates with a usable, internally consistent TSETMC flow observation. */
     val flowEvaluatedCount: Int = 0,
     val tradingStatusUnknownCount: Int = 0,
@@ -340,6 +345,11 @@ class HunterScanController(
                                     >()
                             var skipped = 0
                             var technicalQualified = 0
+                            var candleRequestFailures = 0
+                            var insufficientCandleHistory = 0
+                            var invalidCandleSeries = 0
+                            var invalidMarketData = 0
+                            var technicalRejected = 0
                             val now = result.receivedAt
                             var nextIndex = 0
                             var completed = 0
@@ -433,6 +443,11 @@ class HunterScanController(
                                             evaluatedCount = raw.size,
                                             skippedCount = skipped + raw.size - scored.size,
                                             technicalCandidateCount = technicalQualified,
+                                            candleRequestFailureCount = candleRequestFailures,
+                                            insufficientCandleHistoryCount = insufficientCandleHistory,
+                                            invalidCandleSeriesCount = invalidCandleSeries,
+                                            invalidMarketDataCount = invalidMarketData,
+                                            technicalRejectedCount = technicalRejected,
                                             flowEvaluatedCount = raw.count { it.flow.isUsableObservation() },
                                             tradingStatusUnknownCount =
                                                 raw.count {
@@ -456,9 +471,17 @@ class HunterScanController(
                                             error =
                                                 when {
                                                     scored.isNotEmpty() -> null
+                                                    technicalQualified == 0 && candleRequestFailures > 0 ->
+                                                        "دریافت کندل TSETMC برای ${candleRequestFailures} نماد ناموفق بود؛ " +
+                                                            "این نمادها رد تکنیکال محسوب نمی‌شوند"
+                                                    technicalQualified == 0 && insufficientCandleHistory > 0 ->
+                                                        "برای ${insufficientCandleHistory} نماد سابقهٔ کندل کافی دریافت نشد؛ " +
+                                                            "رد تکنیکال واقعی هنوز قابل نتیجه‌گیری نیست"
+                                                    technicalQualified == 0 && invalidCandleSeries > 0 ->
+                                                        "دادهٔ کندل ${invalidCandleSeries} نماد از نظر توالی یا شناسه معتبر نبود"
                                                     technicalQualified == 0 ->
                                                         "هیچ نمادی از غربال تکنیکال عبور نکرد؛ " +
-                                                            "سابقهٔ کندل، قیمت، ارزش معاملات و افق شکار را بررسی کنید"
+                                                            "قیمت، ارزش معاملات و شروط افق شکار را بررسی کنید"
                                                     raw.isEmpty() ->
                                                         "نامزد تکنیکال پیدا شد، اما دریافت جریان پول یا دادهٔ معتبر مرحلهٔ دوم کامل نشد"
                                                     else ->
@@ -580,6 +603,7 @@ class HunterScanController(
                                         if (!finishCandles()) return@candleResult
                                         if (token != generation) return@candleResult
                                         if (candleResult !is ProviderResult.Success) {
+                                            candleRequestFailures++
                                             skipped++
                                             step(true)
                                             return@candleResult
@@ -607,6 +631,11 @@ class HunterScanController(
                                         if (containsInvalidSeries || containsDuplicateTimes || containsOverlappingPeriods ||
                                             completedCandles.count { it.volume > 0 } < horizon.minimumHistory
                                         ) {
+                                            if (containsInvalidSeries || containsDuplicateTimes || containsOverlappingPeriods) {
+                                                invalidCandleSeries++
+                                            } else {
+                                                insufficientCandleHistory++
+                                            }
                                             skipped++
                                             step(true)
                                             return@candleResult
@@ -650,6 +679,7 @@ class HunterScanController(
                                         if (!preliminaryTurnover.isFinite() ||
                                             preliminaryTurnover <= 0.0 || invalidLivePrice
                                         ) {
+                                            invalidMarketData++
                                             skipped++
                                             step(true)
                                             return@candleResult
@@ -675,6 +705,7 @@ class HunterScanController(
                                                 ),
                                             )
                                         if (technicalCandidate == null) {
+                                            technicalRejected++
                                             skipped++
                                             step(true)
                                             return@candleResult
