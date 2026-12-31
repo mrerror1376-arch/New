@@ -323,7 +323,8 @@ class HunterScanController(
                                 HunterScanUiState(
                                     universeCount = eligibleUniverse.size,
                                     availableInstrumentCounts = availableInstrumentCounts,
-                                    error = if (allowClosedMarket && traded.isEmpty() && !closedMarket) {
+                                    error =
+                                        if (allowClosedMarket && traded.isEmpty() && !closedMarket) {
                                         "وضعیت بسته‌بودن بازار از دادهٔ TSETMC تأیید نشد؛ اسکن با قیمت تاریخی انجام نشد"
                                     } else {
                                         "در گروه انتخاب‌شده نماد دارای معامله و ارزش معاملات معتبر پیدا نشد"
