@@ -116,6 +116,12 @@ data class HunterScoreBreakdown(
     }
 }
 
+data class HunterDecisionExplanation(
+    val positiveFactors: List<String>,
+    val riskFactors: List<String>,
+    val invalidationConditions: List<String>,
+)
+
 data class HunterDataProvenance(
     val marketWatchReceivedAt: Instant,
     val marketWatchEventDate: Int?,
@@ -172,6 +178,8 @@ data class StockHunterCandidate(
             null,
             "Insufficient or unverified data",
         ),
+    val decisionExplanation: HunterDecisionExplanation =
+        HunterDecisionExplanation(emptyList(), emptyList(), emptyList()),
 )
 
 data class HunterInput(
@@ -395,6 +403,93 @@ object StockHunterScoring {
             HunterBreakoutStatus.UNAVAILABLE,
             null,
             "Breakout evidence is incomplete",
+        )
+    }
+
+    private fun buildDecisionExplanation(
+        breakdown: HunterScoreBreakdown,
+        usableFlow: Boolean,
+        netMoney: Double,
+        buyerPower: Double?,
+        volumeRatio: Double,
+        rsi: Double,
+        validSignal: Boolean,
+        breakoutAssessment: HunterBreakoutAssessment,
+        support: Double?,
+        resistance: Double?,
+        nearSupport: Boolean,
+        nearResistance: Boolean,
+        suggestedStopPrice: Double,
+    ): HunterDecisionExplanation {
+        val positive = mutableListOf<String>()
+        val risks = mutableListOf<String>()
+        val invalidations = mutableListOf<String>()
+        val components =
+            listOf(
+                "جریان پول حقیقی" to breakdown.flow,
+                "حجم" to breakdown.volume,
+                "قدرت نسبی" to breakdown.relativeStrength,
+                "موقعیت شکست" to breakdown.breakout,
+                "مومنتوم" to breakdown.rsiMacd,
+                "ابر ایچیموکو" to breakdown.ichimoku,
+                "ارزش معاملات" to breakdown.turnover,
+                "بنیادی کدال" to breakdown.fundamentalNeutral,
+            )
+        components.forEach { (label, value) ->
+            when {
+                value >= 60.0 -> positive += "$" + label + ": مؤلفهٔ تقویت‌کننده (" + value.toInt() + "/100)"
+                value <= 40.0 -> risks += "$" + label + ": مؤلفهٔ تضعیف‌کننده (" + value.toInt() + "/100)"
+            }
+        }
+        if (breakdown.relativeStrength == 50.0) {
+            risks += "قدرت نسبی خنثی است؛ benchmark رسمی هم‌تاریخ هنوز تأیید نشده"
+        }
+        if (!usableFlow) {
+            risks += "دادهٔ معتبر جریان پول حقیقی در امتیاز این نماد موجود نیست"
+        } else if (netMoney < 0.0) {
+            risks += "خالص پول حقیقی منفی است"
+        } else if (buyerPower != null && buyerPower <= 1.0) {
+            risks += "قدرت خریدار حقیقی از فروشنده بیشتر نیست"
+        }
+        if (volumeRatio < 1.0) risks += "حجم آخرین جلسه پایین‌تر از میانگین ۲۰ جلسه است"
+        if (rsi >= 70.0) risks += "RSI در محدودهٔ داغ است؛ ریسک کشیدگی قیمت وجود دارد"
+        if (validSignal) {
+            positive += "شرایط فعلی سیگنال ترکیبی Hunter برقرار است"
+        } else {
+            risks += "شرایط سیگنال ترکیبی Hunter کامل نیست؛ امتیاز به‌تنهایی تأیید خرید نیست"
+        }
+        when (breakoutAssessment.status) {
+            HunterBreakoutStatus.CONFIRMED ->
+                if (breakoutAssessment.direction == HunterBreakoutDirection.RESISTANCE_UP) {
+                    positive += "شکست مقاومت با تأیید بسته‌شدن و حجم ثبت شده"
+                } else if (breakoutAssessment.direction == HunterBreakoutDirection.SUPPORT_DOWN) {
+                    risks += "شکست حمایت به سمت پایین تأیید شده"
+                }
+            HunterBreakoutStatus.FAILED_REJECTION ->
+                risks += "عبور درون‌روزی از سطح با بسته‌شدن ناموفق همراه بوده"
+            HunterBreakoutStatus.UNCONFIRMED ->
+                risks += "شکست سطح هنوز تأیید نشده است"
+            HunterBreakoutStatus.UNAVAILABLE -> Unit
+        }
+        if (nearSupport && support != null) {
+            invalidations += "بسته‌شدن روزانه زیر حمایت معتبر " + support.toLong() + " تومان"
+        }
+        if (nearResistance && resistance != null) {
+            invalidations += "ناتوانی در تثبیت بالای مقاومت معتبر " + resistance.toLong() + " تومان"
+        }
+        if (breakoutAssessment.status == HunterBreakoutStatus.CONFIRMED &&
+            breakoutAssessment.direction == HunterBreakoutDirection.RESISTANCE_UP &&
+            breakoutAssessment.level != null
+        ) {
+            invalidations += "بسته‌شدن مجدد زیر مقاومت شکسته‌شده " +
+                breakoutAssessment.level.toLong() + " تومان"
+        }
+        invalidations += "رسیدن قیمت به حد زیان محاسباتی " +
+            suggestedStopPrice.toLong() + " تومان؛ بازبینی سناریو لازم است"
+        return HunterDecisionExplanation(
+            positiveFactors = positive.distinct(),
+            riskFactors = risks.distinct(),
+            invalidationConditions = invalidations.distinct(),
         )
     }
 
@@ -744,6 +839,22 @@ object StockHunterScoring {
                 low,
                 input.flow,
             )
+        val decisionExplanation =
+            buildDecisionExplanation(
+                breakdown,
+                usableFlow,
+                netMoney,
+                buyerPower,
+                volumeRatio,
+                rsi,
+                validSignal,
+                breakoutAssessment,
+                support,
+                resistance,
+                nearSupport,
+                nearResistance,
+                suggestedStopPrice,
+            )
 
         return StockHunterCandidate(
             instrumentId = input.instrumentId,
@@ -773,6 +884,7 @@ object StockHunterScoring {
             validSignal = validSignal,
             breakoutAssessment = breakoutAssessment,
             accumulationDistribution = accumulationDistribution,
+            decisionExplanation = decisionExplanation,
         )
     }
 
