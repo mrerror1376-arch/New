@@ -208,7 +208,7 @@ class StockHunterScoringTest {
                         candles = base.candles.takeLast(requiredCandles),
                         horizon = horizon,
                     ),
-            )
+                )
             assertNotNull(candidate)
         }
     }
@@ -343,7 +343,7 @@ class StockHunterScoringTest {
             StockHunterScoring.evaluate(
                 base.copy(candles = base.candles.dropLast(1) + lastCandle),
             ),
-            )
+        )
     }
 
     @Test
@@ -598,7 +598,7 @@ class StockHunterScoringTest {
                         candles = input().candles.take(availableCandles),
                         horizon = horizon,
                     ),
-            )
+                )
             assertNull(result)
         }
     }
@@ -632,7 +632,7 @@ class StockHunterScoringTest {
             base.candles.dropLast(1) +
                 base.candles.last().copy(
                     openTime = base.candles[68].closeTime.minusSeconds(1L),
-            )
+                )
         assertNull(StockHunterScoring.evaluate(base.copy(candles = candles)))
     }
 
@@ -733,7 +733,7 @@ class StockHunterScoringTest {
                     marketAverageOneMonthReturnPercent = Double.NaN,
                 ),
             ),
-            )
+        )
     }
 
     @Test
@@ -767,13 +767,13 @@ class StockHunterScoringTest {
                     high = BigDecimal("1E308"),
                     low = BigDecimal("1E308"),
                     close = BigDecimal("1E308"),
-            )
+                )
         assertNull(StockHunterScoring.evaluate(base.copy(candles = extreme)))
         assertNull(
             StockHunterScoring.evaluate(
                 input().copy(averageDailyTurnoverRial20 = Double.MIN_VALUE),
             ),
-            )
+        )
     }
 
     @Test
