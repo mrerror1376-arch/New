@@ -26,7 +26,8 @@ class TsetmcBestLimitsHistoryProviderTest {
         bidVolume: Int = 1000 * level,
         askVolume: Int = 900 * level,
     ): String {
-        return """{"hEven":$time,"number":$level,"zOrdMeDem":2,"zOrdMeOf":3,"pMeDem":$bid,"pMeOf":$ask,"qTitMeDem":$bidVolume,"qTitMeOf":$askVolume}"""
+        return "{\"hEven\":$time,\"number\":$level,\"zOrdMeDem\":2,\"zOrdMeOf\":3," +
+            "\"pMeDem\":$bid,\"pMeOf\":$ask,\"qTitMeDem\":$bidVolume,\"qTitMeOf\":$askVolume}"
     }
 
     private fun payload(vararg rows: String): String {

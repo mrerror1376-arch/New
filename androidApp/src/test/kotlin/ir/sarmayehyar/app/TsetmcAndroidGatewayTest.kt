@@ -93,7 +93,7 @@ class TsetmcAndroidGatewayTest {
                 client =
                     TsetmcRawClient(
                         TsetmcHttpTransport { url ->
-                        requestedUrl = url
+                            requestedUrl = url
                             TsetmcHttpResponse(200, body, receivedAt, "application/json")
                         },
                     ),
