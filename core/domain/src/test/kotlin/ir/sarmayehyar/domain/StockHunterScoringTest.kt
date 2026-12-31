@@ -76,6 +76,30 @@ class StockHunterScoringTest {
                 },
         )
 
+    private fun withConfirmedSupportAndResistance(base: HunterInput): HunterInput =
+        base.copy(
+            candles =
+                base.candles.mapIndexed { index, candle ->
+                    when (index) {
+                        110 ->
+                            candle.copy(
+                                open = BigDecimal("97"),
+                                high = BigDecimal("99"),
+                                low = BigDecimal("94"),
+                                close = BigDecimal("98"),
+                            )
+                        115 ->
+                            candle.copy(
+                                open = BigDecimal("98"),
+                                high = BigDecimal("104"),
+                                low = BigDecimal("97"),
+                                close = BigDecimal("99"),
+                            )
+                        else -> candle
+                    }
+                },
+        )
+
     @Test
     fun eachHorizonScoresWithItsExactRequiredHistory() {
         val cases =
@@ -281,25 +305,44 @@ class StockHunterScoringTest {
     }
 
     @Test
-    fun nearSupportModeSelectsByAtrAdjustedSupportDistance() {
-        val result =
-            StockHunterScoring.evaluate(
-                input(mode = HunterMode.NEAR_SUPPORT).copy(currentMarketPrice = 97.0),
-            )
+    fun allModeKeepsCandidateWhenNoConfirmedSupportOrResistanceExists() {
+        val result = StockHunterScoring.evaluate(input(mode = HunterMode.ALL))
         assertNotNull(result)
-        assertTrue(result.nearSupport)
-        assertTrue(kotlin.math.abs(result.lastPrice - result.support) < 2.0)
+        assertNull(result.support)
+        assertNull(result.resistance)
+        assertTrue(!result.nearSupport && !result.nearResistance)
     }
 
     @Test
-    fun nearResistanceModeSelectsByAtrAdjustedResistanceDistance() {
+    fun nearSupportModeSelectsByAtrAdjustedConfirmedPivotDistance() {
         val result =
             StockHunterScoring.evaluate(
-                input(mode = HunterMode.NEAR_RESISTANCE).copy(currentMarketPrice = 99.0),
+                withConfirmedSupportAndResistance(input(mode = HunterMode.NEAR_SUPPORT))
+                    .copy(currentMarketPrice = 97.0),
+            )
+        assertNotNull(result)
+        assertTrue(result.nearSupport)
+        assertEquals(94.0, result.support!!, 0.0001)
+        assertEquals(104.0, result.resistance!!, 0.0001)
+    }
+
+    @Test
+    fun nearResistanceModeSelectsByAtrAdjustedConfirmedPivotDistance() {
+        val result =
+            StockHunterScoring.evaluate(
+                withConfirmedSupportAndResistance(input(mode = HunterMode.NEAR_RESISTANCE))
+                    .copy(currentMarketPrice = 101.0),
             )
         assertNotNull(result)
         assertTrue(result.nearResistance)
-        assertTrue(kotlin.math.abs(result.resistance - result.lastPrice) < 2.0)
+        assertEquals(94.0, result.support!!, 0.0001)
+        assertEquals(104.0, result.resistance!!, 0.0001)
+    }
+
+    @Test
+    fun proximityModesRejectCandidatesWhenNoConfirmedPivotExists() {
+        assertNull(StockHunterScoring.evaluate(input(mode = HunterMode.NEAR_SUPPORT)))
+        assertNull(StockHunterScoring.evaluate(input(mode = HunterMode.NEAR_RESISTANCE)))
     }
 
     @Test
