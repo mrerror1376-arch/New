@@ -348,14 +348,14 @@ object StockHunterScoring {
         // The closer valid pivot wins if both levels fall inside the tolerance.
         val atr14 =
             average(
-            candles.indices.takeLast(14).map { index ->
-                val previousClose = if (index > 0) close[index - 1] else close[index]
-                max(
-                    high[index] - low[index],
-                    max(abs(high[index] - previousClose), abs(low[index] - previousClose)),
-                )
-            },
-        )
+                candles.indices.takeLast(14).map { index ->
+                    val previousClose = if (index > 0) close[index - 1] else close[index]
+                    max(
+                        high[index] - low[index],
+                        max(abs(high[index] - previousClose), abs(low[index] - previousClose)),
+                    )
+                },
+            )
         if (!atr14.isFinite() || atr14 <= 0.0) return null
         val proximity = max(atr14 * 1.25, last * 0.015)
         val supportDistance = support?.let { last - it }
