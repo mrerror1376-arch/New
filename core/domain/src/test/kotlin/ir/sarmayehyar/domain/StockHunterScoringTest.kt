@@ -128,7 +128,8 @@ class StockHunterScoringTest {
                 source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
                 valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
             )
-        val result = StockHunterScoring.evaluate(base.copy(candles = candles, flow = flow))
+        val result =
+            StockHunterScoring.evaluate(base.copy(candles = candles, flow = flow))
         assertNotNull(result)
         assertEquals(AccumulationDistributionDirection.ACCUMULATION, result.accumulationDistribution.direction)
         assertTrue(result.accumulationDistribution.confidence in 1..100)
@@ -162,7 +163,8 @@ class StockHunterScoringTest {
                 source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
                 valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
             )
-        val result = StockHunterScoring.evaluate(base.copy(candles = candles, flow = flow))
+        val result =
+            StockHunterScoring.evaluate(base.copy(candles = candles, flow = flow))
         assertNotNull(result)
         assertEquals(AccumulationDistributionDirection.DISTRIBUTION, result.accumulationDistribution.direction)
     }
@@ -170,7 +172,8 @@ class StockHunterScoringTest {
     @Test
     fun accumulationDistributionStaysUnavailableWithoutSameDayDatedFlow() {
         val base = input()
-        val result = StockHunterScoring.evaluate(base)
+        val result =
+            StockHunterScoring.evaluate(base)
         assertNotNull(result)
         assertEquals(AccumulationDistributionDirection.UNAVAILABLE, result.accumulationDistribution.direction)
     }
@@ -241,7 +244,8 @@ class StockHunterScoringTest {
                     candle
                 }
             }
-        val result = StockHunterScoring.evaluate(base.copy(candles = candles))
+        val result =
+            StockHunterScoring.evaluate(base.copy(candles = candles))
         assertNotNull(result)
         assertEquals(62.5, result.breakdown.turnover, 0.0001)
     }
@@ -257,14 +261,16 @@ class StockHunterScoringTest {
                     candle
                 }
             }
-        val result = StockHunterScoring.evaluate(base.copy(candles = candles))
+        val result =
+            StockHunterScoring.evaluate(base.copy(candles = candles))
         assertNotNull(result)
         assertEquals(50.0, result.breakdown.turnover, 0.0001)
     }
 
     @Test
     fun scoresAccuracyComponentsWithExpectedWeights() {
-        val result = StockHunterScoring.evaluate(input())
+        val result =
+            StockHunterScoring.evaluate(input())
         assertNotNull(result)
         assertTrue(result.score in 0..100)
         assertEquals(2.0, result.buyerPower!!, 0.0001)
@@ -354,21 +360,24 @@ class StockHunterScoringTest {
 
     @Test
     fun flatDailyPricesProduceNeutralRsi() {
-        val result = StockHunterScoring.evaluate(withClosingPrices(input()) { 98.0 })
+        val result =
+            StockHunterScoring.evaluate(withClosingPrices(input()) { 98.0 })
         assertNotNull(result)
         assertEquals(50.0, result.rsi14, 0.0001)
     }
 
     @Test
     fun steadilyRisingDailyPricesProduceMaximumRsi() {
-        val result = StockHunterScoring.evaluate(withClosingPrices(input()) { 90.0 + it * 0.05 })
+        val result =
+            StockHunterScoring.evaluate(withClosingPrices(input()) { 90.0 + it * 0.05 })
         assertNotNull(result)
         assertEquals(100.0, result.rsi14, 0.0001)
     }
 
     @Test
     fun steadilyFallingDailyPricesProduceMinimumRsi() {
-        val result = StockHunterScoring.evaluate(withClosingPrices(input()) { 110.0 - it * 0.1 })
+        val result =
+            StockHunterScoring.evaluate(withClosingPrices(input()) { 110.0 - it * 0.1 })
         assertNotNull(result)
         assertEquals(0.0, result.rsi14, 0.0001)
     }
@@ -387,7 +396,8 @@ class StockHunterScoringTest {
 
     @Test
     fun missingMarketBenchmarkKeepsRelativeStrengthNeutral() {
-        val result = StockHunterScoring.evaluate(input().copy(marketAverageOneMonthReturnPercent = null))
+        val result =
+            StockHunterScoring.evaluate(input().copy(marketAverageOneMonthReturnPercent = null))
         assertNotNull(result)
         assertEquals(50.0, result.breakdown.relativeStrength, 0.0001)
     }
@@ -406,7 +416,8 @@ class StockHunterScoringTest {
 
     @Test
     fun allModeKeepsCandidateWhenNoConfirmedSupportOrResistanceExists() {
-        val result = StockHunterScoring.evaluate(input(mode = HunterMode.ALL))
+        val result =
+            StockHunterScoring.evaluate(input(mode = HunterMode.ALL))
         assertNotNull(result)
         assertNull(result.support)
         assertNull(result.resistance)
@@ -442,14 +453,16 @@ class StockHunterScoringTest {
     @Test
     fun confirmsResistanceBreakOnlyAfterCloseAndVolumeConfirmation() {
         val base = withConfirmedSupportAndResistance(input())
-        val last = base.candles.last().copy(
+        val last =
+            base.candles.last().copy(
             open = BigDecimal("103"),
             high = BigDecimal("107"),
             low = BigDecimal("102"),
             close = BigDecimal("105"),
             volume = 2_000,
         )
-        val result = StockHunterScoring.evaluate(
+        val result =
+            StockHunterScoring.evaluate(
             base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 105.0),
         )
         assertNotNull(result)
@@ -461,14 +474,16 @@ class StockHunterScoringTest {
     @Test
     fun marksResistanceWickThatClosesBelowLevelAsFailedRejection() {
         val base = withConfirmedSupportAndResistance(input())
-        val last = base.candles.last().copy(
+        val last =
+            base.candles.last().copy(
             open = BigDecimal("103"),
             high = BigDecimal("106"),
             low = BigDecimal("102"),
             close = BigDecimal("103.5"),
             volume = 2_000,
         )
-        val result = StockHunterScoring.evaluate(
+        val result =
+            StockHunterScoring.evaluate(
             base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 103.5),
         )
         assertNotNull(result)
@@ -479,14 +494,16 @@ class StockHunterScoringTest {
     @Test
     fun confirmsSupportBreakOnlyAfterCloseAndVolumeConfirmation() {
         val base = withConfirmedSupportAndResistance(input())
-        val last = base.candles.last().copy(
+        val last =
+            base.candles.last().copy(
             open = BigDecimal("94"),
             high = BigDecimal("95"),
             low = BigDecimal("91"),
             close = BigDecimal("92"),
             volume = 2_000,
         )
-        val result = StockHunterScoring.evaluate(
+        val result =
+            StockHunterScoring.evaluate(
             base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 92.0),
         )
         assertNotNull(result)
@@ -498,14 +515,16 @@ class StockHunterScoringTest {
     @Test
     fun marksSupportWickThatClosesAboveLevelAsFailedRejection() {
         val base = withConfirmedSupportAndResistance(input())
-        val last = base.candles.last().copy(
+        val last =
+            base.candles.last().copy(
             open = BigDecimal("94"),
             high = BigDecimal("96"),
             low = BigDecimal("92"),
             close = BigDecimal("95"),
             volume = 2_000,
         )
-        val result = StockHunterScoring.evaluate(
+        val result =
+            StockHunterScoring.evaluate(
             base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 95.0),
         )
         assertNotNull(result)
@@ -516,14 +535,16 @@ class StockHunterScoringTest {
     @Test
     fun breakoutWithoutRequiredVolumeRemainsUnconfirmed() {
         val base = withConfirmedSupportAndResistance(input())
-        val last = base.candles.last().copy(
+        val last =
+            base.candles.last().copy(
             open = BigDecimal("103"),
             high = BigDecimal("107"),
             low = BigDecimal("102"),
             close = BigDecimal("105"),
             volume = 1_000,
         )
-        val result = StockHunterScoring.evaluate(
+        val result =
+            StockHunterScoring.evaluate(
             base.copy(candles = base.candles.dropLast(1) + last, currentMarketPrice = 105.0),
         )
         assertNotNull(result)
@@ -556,7 +577,8 @@ class StockHunterScoringTest {
 
     @Test
     fun oneHundredTwentySessionsAreScoredWhileSixMonthReturnRemainsUnavailable() {
-        val result = StockHunterScoring.evaluate(input().copy(candles = input().candles.take(120)))
+        val result =
+            StockHunterScoring.evaluate(input().copy(candles = input().candles.take(120)))
         assertNotNull(result)
         assertNull(result.returnSixMonthsPercent)
     }
@@ -589,14 +611,16 @@ class StockHunterScoringTest {
                 if (index >= 70) candle.copy(volume = 0L) else candle
             }
 
-        val result = StockHunterScoring.evaluate(base.copy(candles = candles))
+        val result =
+            StockHunterScoring.evaluate(base.copy(candles = candles))
         assertNotNull(result)
         assertNull(result.returnSixMonthsPercent)
     }
 
     @Test
     fun exactlyOneHundredTwentyOneSessionsProduceSixMonthReturn() {
-        val result = StockHunterScoring.evaluate(input().copy(candles = input().candles.take(121)))
+        val result =
+            StockHunterScoring.evaluate(input().copy(candles = input().candles.take(121)))
         assertNotNull(result)
         assertNotNull(result.returnSixMonthsPercent)
     }
@@ -614,7 +638,8 @@ class StockHunterScoringTest {
 
     @Test
     fun unavailableZeroClientFlowKeepsSymbolWithNeutralFlowScore() {
-        val result = StockHunterScoring.evaluate(input().copy(flow = HunterFlow(0, 0, 0, 0)))
+        val result =
+            StockHunterScoring.evaluate(input().copy(flow = HunterFlow(0, 0, 0, 0)))
         assertNotNull(result)
         assertEquals(50.0, result.breakdown.flow, 0.0001)
         assertEquals(0.0, result.netIndividualMoneyRial, 0.0001)
@@ -757,7 +782,8 @@ class StockHunterScoringTest {
             input().copy(
                 marketAverageOneMonthReturnPercent = Double.MAX_VALUE,
             )
-        val result = StockHunterScoring.evaluate(extremeBenchmark)
+        val result =
+            StockHunterScoring.evaluate(extremeBenchmark)
         assertNotNull(result)
         assertEquals(50.0, result.breakdown.relativeStrength, 0.0001)
     }
@@ -785,7 +811,8 @@ class StockHunterScoringTest {
                 )
             }
 
-        val result = StockHunterScoring.evaluate(input().copy(candles = candles))
+        val result =
+            StockHunterScoring.evaluate(input().copy(candles = candles))
 
         assertNotNull(result)
         assertEquals(0.0, result.returnOneMonthPercent!!, 0.0001)
