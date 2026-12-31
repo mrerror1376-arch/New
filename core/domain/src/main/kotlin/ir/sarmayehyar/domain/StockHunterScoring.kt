@@ -342,8 +342,8 @@ object StockHunterScoring {
             )
         }
         val priorVolumeAverage = volume.dropLast(1).takeLast(20).average()
-        val volumeConfirmed = priorVolumeAverage > 0.0 &&
-            volume.last() / priorVolumeAverage >= 1.2
+        val volumeConfirmed =
+            priorVolumeAverage > 0.0 && volume.last() / priorVolumeAverage >= 1.2
         if (resistancePierced && resistance != null) {
             val closedAbove = latestClose > resistance
             val status =
