@@ -339,7 +339,7 @@ class CodalQuarterlyFinancialsClientTest {
             ).load("فولاد", requiredQuarters = 2)
         val history = assertIs<ProviderResult.Success<CodalQuarterlyFinancialHistory>>(result).value
         assertNull(history.reports.single().financials)
-        assertEquals("No recognized income-statement rows were found", history.reports.single().sheetFailure)
+        assertEquals("هیچ ردیف مالی شناخته‌شده‌ای در صورت سود و زیان پیدا نشد", history.reports.single().sheetFailure)
         assertFalse(history.isComplete)
     }
 
