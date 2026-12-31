@@ -3,6 +3,7 @@ package ir.sarmayehyar.domain
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -312,7 +313,6 @@ object StockHunterScoring {
         val resistanceEnd = lastIndex - 3
         val resistanceStart = max(0, resistanceEnd - input.horizon.resistanceLookback)
         if (resistanceEnd - resistanceStart < 5) return null
-        val resistanceWindow = resistanceStart until resistanceEnd
         val support = low.subList(resistanceStart, resistanceEnd).minOrNull() ?: return null
         val resistance = high.subList(resistanceStart, resistanceEnd).maxOrNull() ?: return null
         val peak50 = high.subList(max(0, lastIndex - 50), lastIndex).maxOrNull() ?: return null
