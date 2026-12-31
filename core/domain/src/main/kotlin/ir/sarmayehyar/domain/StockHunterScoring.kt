@@ -437,8 +437,8 @@ object StockHunterScoring {
             )
         components.forEach { (label, value) ->
             when {
-                value >= 60.0 -> positive += "$" + label + ": مؤلفهٔ تقویت‌کننده (" + value.toInt() + "/100)"
-                value <= 40.0 -> risks += "$" + label + ": مؤلفهٔ تضعیف‌کننده (" + value.toInt() + "/100)"
+                value >= 60.0 -> positive += label + ": مؤلفهٔ تقویت‌کننده (" + value.toInt() + "/100)"
+                value <= 40.0 -> risks += label + ": مؤلفهٔ تضعیف‌کننده (" + value.toInt() + "/100)"
             }
         }
         if (breakdown.relativeStrength == 50.0) {
@@ -472,20 +472,20 @@ object StockHunterScoring {
             HunterBreakoutStatus.UNAVAILABLE -> Unit
         }
         if (nearSupport && support != null) {
-            invalidations += "بسته‌شدن روزانه زیر حمایت معتبر " + support.toLong() + " تومان"
+            invalidations += "بسته‌شدن روزانه زیر حمایت معتبر " + BigDecimal.valueOf(support).movePointLeft(1).stripTrailingZeros().toPlainString() + " تومان"
         }
         if (nearResistance && resistance != null) {
-            invalidations += "ناتوانی در تثبیت بالای مقاومت معتبر " + resistance.toLong() + " تومان"
+            invalidations += "ناتوانی در تثبیت بالای مقاومت معتبر " + BigDecimal.valueOf(resistance).movePointLeft(1).stripTrailingZeros().toPlainString() + " تومان"
         }
         if (breakoutAssessment.status == HunterBreakoutStatus.CONFIRMED &&
             breakoutAssessment.direction == HunterBreakoutDirection.RESISTANCE_UP &&
             breakoutAssessment.level != null
         ) {
             invalidations += "بسته‌شدن مجدد زیر مقاومت شکسته‌شده " +
-                breakoutAssessment.level.toLong() + " تومان"
+                BigDecimal.valueOf(breakoutAssessment.level).movePointLeft(1).stripTrailingZeros().toPlainString() + " تومان"
         }
         invalidations += "رسیدن قیمت به حد زیان محاسباتی " +
-            suggestedStopPrice.toLong() + " تومان؛ بازبینی سناریو لازم است"
+            BigDecimal.valueOf(suggestedStopPrice).movePointLeft(1).stripTrailingZeros().toPlainString() + " تومان؛ بازبینی سناریو لازم است"
         return HunterDecisionExplanation(
             positiveFactors = positive.distinct(),
             riskFactors = risks.distinct(),
