@@ -58,7 +58,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 private enum class HunterScanOrder { TECHNICAL_FIRST, FUNDAMENTAL_FIRST }
 
-internal enum class FundamentalScreenResult { ACCEPTED, BORDERLINE, REJECTED }
+internal enum class FundamentalScreenResult { ACCEPTED, BORDERLINE, REJECTED, UNAVAILABLE }
 
 internal fun classifyFundamentalGrowth(
     historyComplete: Boolean,
@@ -66,10 +66,10 @@ internal fun classifyFundamentalGrowth(
     revenueGrowthPercent: BigDecimal?,
     netProfitGrowthPercent: BigDecimal?,
 ): FundamentalScreenResult {
-    if (!historyComplete) return FundamentalScreenResult.BORDERLINE
-    val eps = epsGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
-    val revenue = revenueGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
-    val netProfit = netProfitGrowthPercent ?: return FundamentalScreenResult.BORDERLINE
+    if (!historyComplete) return FundamentalScreenResult.UNAVAILABLE
+    val eps = epsGrowthPercent ?: return FundamentalScreenResult.UNAVAILABLE
+    val revenue = revenueGrowthPercent ?: return FundamentalScreenResult.UNAVAILABLE
+    val netProfit = netProfitGrowthPercent ?: return FundamentalScreenResult.UNAVAILABLE
     if (eps.signum() < 0 && revenue.signum() <= 0 && netProfit.signum() < 0) {
         return FundamentalScreenResult.REJECTED
     }
@@ -318,6 +318,7 @@ fun NativeHunterScreen(
                         var accepted = 0
                         var borderline = 0
                         var rejected = 0
+                        var unavailable = 0
                         val allowed = linkedSetOf<String>()
                         lateinit var pump: () -> Unit
                         pump = {
@@ -331,7 +332,7 @@ fun NativeHunterScreen(
                                             completed++
                                             val screeningResult =
                                                 history?.let(::classifyFundamentalHistory)
-                                                    ?: FundamentalScreenResult.BORDERLINE
+                                                    ?: FundamentalScreenResult.UNAVAILABLE
                                             when (screeningResult) {
                                                 FundamentalScreenResult.ACCEPTED -> {
                                                     accepted++
@@ -342,10 +343,16 @@ fun NativeHunterScreen(
                                                     allowed.add(symbol)
                                                 }
                                                 FundamentalScreenResult.REJECTED -> rejected++
+                                                FundamentalScreenResult.UNAVAILABLE -> {
+                                                    unavailable++
+                                                    // Unknown Codal data is not a negative fundamental verdict.
+                                                    // Keep the symbol eligible for technical analysis, but report it separately.
+                                                    allowed.add(symbol)
+                                                }
                                             }
                                             fundamentalFirstProgress =
                                                 "غربال بنیادی: $completed از ${symbols.size} · " +
-                                                "قبول $accepted · مرزی $borderline · رد $rejected"
+                                                "قبول $accepted · مرزی $borderline · رد $rejected · نامشخص $unavailable"
                                             if (completed == symbols.size && active == 0) {
                                                 preparingFundamentalFirst = false
                                                 beginTechnicalScan(allowed)
