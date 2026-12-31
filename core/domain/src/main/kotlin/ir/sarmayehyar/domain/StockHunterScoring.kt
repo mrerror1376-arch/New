@@ -187,15 +187,16 @@ object StockHunterScoring {
         adjustedLow: List<Double>,
         flow: HunterFlow,
     ): AccumulationDistributionSignal {
-        val unavailable = AccumulationDistributionSignal(
-            AccumulationDistributionDirection.UNAVAILABLE,
-            0,
-            null,
-            null,
-            null,
-            null,
-            "Insufficient history or dated individual-flow data",
-        )
+        val unavailable =
+            AccumulationDistributionSignal(
+                AccumulationDistributionDirection.UNAVAILABLE,
+                0,
+                null,
+                null,
+                null,
+                null,
+                "Insufficient history or dated individual-flow data",
+            )
         if (candles.size < 25 || !flow.isUsableObservation() || flow.tradingDate == null) {
             return unavailable
         }
@@ -208,7 +209,9 @@ object StockHunterScoring {
         val recentVolumes = candles.subList(recentStart, candles.size).map { it.volume.toDouble() }
         if (baselineVolumes.any { !it.isFinite() || it <= 0.0 } ||
             recentVolumes.any { !it.isFinite() || it <= 0.0 }
-        ) return unavailable
+        ) {
+            return unavailable
+        }
 
         val baselineAverage = baselineVolumes.average()
         val recentAverage = recentVolumes.average()
@@ -221,10 +224,12 @@ object StockHunterScoring {
         if (!closeLocation.isFinite() || !netMoney.isFinite()) return unavailable
 
         val highParticipation = volumeRatio >= 1.2
-        val accumulation = highParticipation && priceReturn >= -1.0 &&
-            closeLocation >= 0.60 && netMoney > 0.0
-        val distribution = highParticipation && priceReturn <= 0.5 &&
-            closeLocation <= 0.40 && netMoney < 0.0
+        val accumulation =
+            highParticipation && priceReturn >= -1.0 &&
+                closeLocation >= 0.60 && netMoney > 0.0
+        val distribution =
+            highParticipation && priceReturn <= 0.5 &&
+                closeLocation <= 0.40 && netMoney < 0.0
         val direction = when {
             accumulation -> AccumulationDistributionDirection.ACCUMULATION
             distribution -> AccumulationDistributionDirection.DISTRIBUTION
@@ -233,16 +238,23 @@ object StockHunterScoring {
         val volumeEvidence = ((volumeRatio - 1.0) / 1.0).coerceIn(0.0, 1.0)
         val priceEvidence = (kotlin.math.abs(priceReturn) / 3.0).coerceIn(0.0, 1.0)
         val closeEvidence = when (direction) {
-            AccumulationDistributionDirection.ACCUMULATION -> ((closeLocation - 0.5) * 2.0).coerceIn(0.0, 1.0)
-            AccumulationDistributionDirection.DISTRIBUTION -> ((0.5 - closeLocation) * 2.0).coerceIn(0.0, 1.0)
+            AccumulationDistributionDirection.ACCUMULATION ->
+                ((closeLocation - 0.5) * 2.0).coerceIn(0.0, 1.0)
+            AccumulationDistributionDirection.DISTRIBUTION ->
+                ((0.5 - closeLocation) * 2.0).coerceIn(0.0, 1.0)
             else -> 0.0
         }
-        val flowEvidence = (kotlin.math.abs(netMoney) /
-            (flow.individualBuyValueRial.add(flow.individualSellValueRial).toDouble().coerceAtLeast(1.0))
-            ).coerceIn(0.0, 1.0)
-        val confidence = if (direction == AccumulationDistributionDirection.NEUTRAL) 0 else
-            (volumeEvidence * 30.0 + priceEvidence * 20.0 + closeEvidence * 25.0 + flowEvidence * 25.0)
-                .roundToInt().coerceIn(0, 100)
+        val totalIndividualMoney = flow.individualBuyValueRial.add(flow.individualSellValueRial)
+        val flowEvidence =
+            (kotlin.math.abs(netMoney) / totalIndividualMoney.toDouble().coerceAtLeast(1.0))
+                .coerceIn(0.0, 1.0)
+        val confidence =
+            if (direction == AccumulationDistributionDirection.NEUTRAL) {
+                0
+            } else {
+                (volumeEvidence * 30.0 + priceEvidence * 20.0 + closeEvidence * 25.0 + flowEvidence * 25.0)
+                    .roundToInt().coerceIn(0, 100)
+            }
         val explanation = when (direction) {
             AccumulationDistributionDirection.ACCUMULATION ->
                 "High participation, resilient price, strong close and positive individual net flow"
@@ -588,13 +600,14 @@ object StockHunterScoring {
             breakout && compression && volumeRatio >= 1.5 &&
                 netMoney > 0.0 && (buyerPower ?: 0.0) > 1.0
 
-        val accumulationDistribution = accumulationDistribution(
-            candles,
-            close,
-            high,
-            low,
-            input.flow,
-        )
+        val accumulationDistribution =
+            accumulationDistribution(
+                candles,
+                close,
+                high,
+                low,
+                input.flow,
+            )
 
         return StockHunterCandidate(
             instrumentId = input.instrumentId,

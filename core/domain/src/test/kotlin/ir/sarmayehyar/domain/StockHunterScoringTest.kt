@@ -103,27 +103,31 @@ class StockHunterScoringTest {
     @Test
     fun detectsAccumulationOnlyWhenVolumePriceCloseAndDatedFlowAgree() {
         val base = input()
-        val lastDate = base.candles.last().closeTime.atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
-        val candles = base.candles.mapIndexed { index, candle ->
-            when {
-                index >= base.candles.size - 5 -> candle.copy(
-                    open = BigDecimal("98"),
-                    high = BigDecimal("101"),
-                    low = BigDecimal("97"),
-                    close = BigDecimal("100"),
-                    volume = 2_000,
-                )
-                else -> candle.copy(volume = 1_000)
+        val lastDate =
+            base.candles.last().closeTime.atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
+        val candles =
+            base.candles.mapIndexed { index, candle ->
+                when {
+                    index >= base.candles.size - 5 ->
+                        candle.copy(
+                            open = BigDecimal("98"),
+                            high = BigDecimal("101"),
+                            low = BigDecimal("97"),
+                            close = BigDecimal("100"),
+                            volume = 2_000,
+                        )
+                    else -> candle.copy(volume = 1_000)
+                }
             }
-        }
-        val flow = HunterFlow(
-            2_000, 1_000, 10, 10,
-            individualBuyValueRial = BigDecimal("300000"),
-            individualSellValueRial = BigDecimal("100000"),
-            tradingDate = lastDate,
-            source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
-            valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
-        )
+        val flow =
+            HunterFlow(
+                2_000, 1_000, 10, 10,
+                individualBuyValueRial = BigDecimal("300000"),
+                individualSellValueRial = BigDecimal("100000"),
+                tradingDate = lastDate,
+                source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
+                valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
+            )
         val result = StockHunterScoring.evaluate(base.copy(candles = candles, flow = flow))
         assertNotNull(result)
         assertEquals(AccumulationDistributionDirection.ACCUMULATION, result.accumulationDistribution.direction)
@@ -133,27 +137,31 @@ class StockHunterScoringTest {
     @Test
     fun detectsDistributionWhenHighVolumeWeakCloseAndNegativeFlowAgree() {
         val base = input()
-        val lastDate = base.candles.last().closeTime.atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
-        val candles = base.candles.mapIndexed { index, candle ->
-            when {
-                index >= base.candles.size - 5 -> candle.copy(
-                    open = BigDecimal("100"),
-                    high = BigDecimal("101"),
-                    low = BigDecimal("94"),
-                    close = BigDecimal("95"),
-                    volume = 2_000,
-                )
-                else -> candle.copy(volume = 1_000)
+        val lastDate =
+            base.candles.last().closeTime.atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
+        val candles =
+            base.candles.mapIndexed { index, candle ->
+                when {
+                    index >= base.candles.size - 5 ->
+                        candle.copy(
+                            open = BigDecimal("100"),
+                            high = BigDecimal("101"),
+                            low = BigDecimal("94"),
+                            close = BigDecimal("95"),
+                            volume = 2_000,
+                        )
+                    else -> candle.copy(volume = 1_000)
+                }
             }
-        }
-        val flow = HunterFlow(
-            1_000, 2_000, 10, 10,
-            individualBuyValueRial = BigDecimal("100000"),
-            individualSellValueRial = BigDecimal("300000"),
-            tradingDate = lastDate,
-            source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
-            valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
-        )
+        val flow =
+            HunterFlow(
+                1_000, 2_000, 10, 10,
+                individualBuyValueRial = BigDecimal("100000"),
+                individualSellValueRial = BigDecimal("300000"),
+                tradingDate = lastDate,
+                source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
+                valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
+            )
         val result = StockHunterScoring.evaluate(base.copy(candles = candles, flow = flow))
         assertNotNull(result)
         assertEquals(AccumulationDistributionDirection.DISTRIBUTION, result.accumulationDistribution.direction)
