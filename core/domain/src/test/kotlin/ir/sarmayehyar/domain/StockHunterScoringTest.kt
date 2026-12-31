@@ -306,10 +306,10 @@ class StockHunterScoringTest {
 
     @Test
     fun unverifiedUniverseAverageMustNotChangeRelativeStrengthRanking() {
-        val baseline = StockHunterScoring.evaluate(input().copy(marketAverageOneMonthReturnPercent = null))
-        val arbitraryUniverseAverage = StockHunterScoring.evaluate(
-            input().copy(marketAverageOneMonthReturnPercent = 18.5),
-        )
+        val baseline =
+            StockHunterScoring.evaluate(input().copy(marketAverageOneMonthReturnPercent = null))
+        val arbitraryUniverseAverage =
+            StockHunterScoring.evaluate(input().copy(marketAverageOneMonthReturnPercent = 18.5))
         assertNotNull(baseline)
         assertNotNull(arbitraryUniverseAverage)
         assertEquals(50.0, arbitraryUniverseAverage.breakdown.relativeStrength, 0.0001)
@@ -573,12 +573,14 @@ class StockHunterScoringTest {
     }
 
     @Test
-    fun rejectsNonFiniteRawScoreExpressionsBeforeClamping() {
+    fun ignoresUnverifiedExtremeBenchmarkAndKeepsRelativeStrengthNeutral() {
         val extremeBenchmark =
             input().copy(
                 marketAverageOneMonthReturnPercent = Double.MAX_VALUE,
             )
-        assertNull(StockHunterScoring.evaluate(extremeBenchmark))
+        val result = StockHunterScoring.evaluate(extremeBenchmark)
+        assertNotNull(result)
+        assertEquals(50.0, result.breakdown.relativeStrength, 0.0001)
     }
 
     @Test
