@@ -20,6 +20,8 @@ import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsProvider
+import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsHistoryFeed
+import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcClientTypeHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcIndustryIndexProvider
@@ -63,6 +65,7 @@ class TsetmcAndroidGateway(
     },
 ) : AutoCloseable, HunterScanGateway {
     private val bestLimitsProvider = TsetmcBestLimitsProvider(client)
+    private val bestLimitsHistoryProvider = TsetmcBestLimitsHistoryProvider(client)
     private val searchProvider = TsetmcInstrumentSearchProvider(client)
     private val instrumentDetailsProvider = TsetmcInstrumentDetailsProvider(client)
     private val candleHistoryProvider: CandleHistoryProvider = TsetmcCandleHistoryProvider(client)
@@ -168,6 +171,15 @@ class TsetmcAndroidGateway(
         instrumentId: InstrumentId,
         callback: (ProviderResult<ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsFeed>) -> Unit,
     ) = submit(callback, maxAttempts = 1) { bestLimitsProvider.fetchBestLimits(instrumentId) }
+
+    /** Fetches dated BestLimitsHistory observations for a single instrument detail view. */
+    fun fetchBestLimitsHistory(
+        instrumentId: InstrumentId,
+        tradingDate: LocalDate,
+        callback: (ProviderResult<TsetmcBestLimitsHistoryFeed>) -> Unit,
+    ) = submit(callback, maxAttempts = 1) {
+        bestLimitsHistoryProvider.fetchHistory(instrumentId, tradingDate)
+    }
 
     fun fetchSnapshot(
         instrumentId: InstrumentId,

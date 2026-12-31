@@ -17,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -57,6 +58,62 @@ class TsetmcAndroidGatewayTest {
             assertTrue("Intraday request should complete", completed.await(5, TimeUnit.SECONDS))
             assertEquals(1, calls)
             assertTrue(result is ProviderResult.Failure)
+        } finally {
+            gateway.close()
+        }
+    }
+
+    @Test
+    fun datedBestLimitsHistoryIsAvailableThroughTheAndroidGateway() {
+        val worker = Executors.newSingleThreadExecutor()
+        val date = LocalDate.parse("2026-12-22")
+        val rows =
+            (1..5).joinToString(",") { level ->
+                val bid = 3160 - level * 10
+                val ask = 3150 + level * 10
+                """
+                {
+                  "hEven": 93000,
+                  "number": $level,
+                  "zOrdMeDem": 2,
+                  "zOrdMeOf": 3,
+                  "pMeDem": $bid,
+                  "pMeOf": $ask,
+                  "qTitMeDem": ${level * 1000},
+                  "qTitMeOf": ${level * 900}
+                }
+                """.trimIndent()
+            }
+        val body = """{"bestLimitsHistory":[$rows]}"""
+        val receivedAt = Instant.parse("2026-12-22T12:00:00Z")
+        var requestedUrl: String? = null
+        val gateway =
+            TsetmcAndroidGateway(
+                worker = worker,
+                client = TsetmcRawClient(
+                    TsetmcHttpTransport { url ->
+                        requestedUrl = url
+                        TsetmcHttpResponse(200, body, receivedAt, "application/json")
+                    },
+                ),
+                callbackDispatcher = { command -> command.run() },
+            )
+        val completed = CountDownLatch(1)
+        var result: ProviderResult<ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsHistoryFeed>? = null
+
+        gateway.fetchBestLimitsHistory(InstrumentId("46348559193224090"), date) {
+            result = it
+            completed.countDown()
+        }
+
+        try {
+            assertTrue("Best-limits history request should complete", completed.await(5, TimeUnit.SECONDS))
+            assertEquals(
+                "https://cdn.tsetmc.com/api/BestLimits/46348559193224090/20261222",
+                requestedUrl,
+            )
+            assertTrue(result is ProviderResult.Success)
+            assertEquals(1, (result as ProviderResult.Success).value.observations.size)
         } finally {
             gateway.close()
         }

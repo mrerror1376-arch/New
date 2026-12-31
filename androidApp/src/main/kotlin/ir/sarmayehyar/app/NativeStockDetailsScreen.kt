@@ -36,6 +36,7 @@ import ir.sarmayehyar.data.provider.ClientTypeDailyActivity
 import ir.sarmayehyar.data.provider.InstrumentDetails
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitUpdate
+import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsHistoryFeed
 import ir.sarmayehyar.domain.AltmanZone
 import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.StockHunterCandidate
@@ -62,6 +63,8 @@ fun NativeStockDetailsScreen(
     var clientHistory by remember(candidate.instrumentId) { mutableStateOf<List<ClientTypeDailyActivity>?>(null) }
     var quarterly by remember(candidate.instrumentId) { mutableStateOf<CodalQuarterlyFinancialHistory?>(null) }
     var bestLimitUpdates by remember(candidate.instrumentId) { mutableStateOf<List<TsetmcBestLimitUpdate>?>(null) }
+    var bestLimitsHistory by remember(candidate.instrumentId) { mutableStateOf<TsetmcBestLimitsHistoryFeed?>(null) }
+    var bestLimitsHistoryLoading by remember(candidate.instrumentId) { mutableStateOf(true) }
     var errors by remember(candidate.instrumentId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var loading by remember(candidate.instrumentId) { mutableStateOf(true) }
     var codalLoading by remember(candidate.instrumentId) { mutableStateOf(true) }
@@ -74,6 +77,16 @@ fun NativeStockDetailsScreen(
                 is ProviderResult.Success -> bestLimitUpdates = result.value.updates.sortedBy { it.levelNumber }
                 is ProviderResult.Failure -> errors = errors + ("عرضه و تقاضا" to result.error.message)
             }
+        }
+        val orderBookDate =
+            candidate.provenance?.clientFlowTradingDate
+                ?: LocalDate.now(ZoneId.of("Asia/Tehran"))
+        gateway.fetchBestLimitsHistory(id, orderBookDate) { result ->
+            when (result) {
+                is ProviderResult.Success -> bestLimitsHistory = result.value
+                is ProviderResult.Failure -> errors = errors + ("تاریخچه عرضه و تقاضا" to result.error.message)
+            }
+            bestLimitsHistoryLoading = false
         }
         gateway.fetchInstrumentDetails(id) { result ->
             when (result) {
@@ -325,21 +338,65 @@ fun NativeStockDetailsScreen(
                 val buyQueueOrders = buyQueueLevels.sumOf { it.buyOrderCount ?: 0 }
                 val sellQueueOrders = sellQueueLevels.sumOf { it.sellOrderCount ?: 0 }
                 StockDetailRow(
-                    "صف خرید در سقف مجاز",
+                    "حجم خرید مشاهده‌شده در سقف · داده خام",
                     if (upperLimit == null) "دامنه قیمت ناموجود" else stockNumber(buyQueueAtLimit),
                 )
                 StockDetailRow(
-                    "تعداد سفارش‌های صف خرید",
+                    "تعداد سفارش خرید مشاهده‌شده در سقف",
                     if (upperLimit == null) "نامشخص" else buyQueueOrders.toString(),
                 )
                 StockDetailRow(
-                    "صف فروش در کف مجاز",
+                    "حجم فروش مشاهده‌شده در کف · داده خام",
                     if (lowerLimit == null) "دامنه قیمت ناموجود" else stockNumber(sellQueueAtLimit),
                 )
                 StockDetailRow(
-                    "تعداد سفارش‌های صف فروش",
+                    "تعداد سفارش فروش مشاهده‌شده در کف",
                     if (lowerLimit == null) "نامشخص" else sellQueueOrders.toString(),
                 )
+            }
+        }
+        StockDetailCard("تاریخچه تغییرات سطوح عرضه و تقاضا · TSETMC") {
+            val history = bestLimitsHistory
+            when {
+                bestLimitsHistoryLoading -> {
+                    Text("در حال دریافت تاریخچه روزانه سفارش‌ها...", color = StockDetailMuted, fontSize = 11.sp)
+                }
+                history == null -> {
+                    Text("تاریخچه معتبر عرضه و تقاضا در دسترس نیست.", color = StockDetailMuted, fontSize = 11.sp)
+                }
+                history.observations.isEmpty() -> {
+                    StockDetailRow("تاریخ داده", history.tradingDate.toString())
+                    Text(
+                        "پنج سطح قابل بازسازی از داده‌های این روز مشاهده نشد؛ عمق دفتر سفارش نامشخص است.",
+                        color = StockDetailMuted,
+                        fontSize = 11.sp,
+                    )
+                }
+                else -> {
+                    StockDetailRow("تاریخ داده", history.tradingDate.toString())
+                    Text(
+                        "نمای زمانی از تغییرات سطوح مشاهده‌شده است؛ به‌دلیل نبود sequence تأییدشده، " +
+                            "Snapshot و عمق کامل دفتر سفارش محسوب نمی‌شود.",
+                        color = StockDetailMuted,
+                        fontSize = 10.sp,
+                    )
+                    history.observations.takeLast(8).forEach { observation ->
+                        val time =
+                            observation.eventTime
+                                .atZone(ZoneId.of("Asia/Tehran"))
+                                .toLocalTime()
+                                .toString()
+                        val bid = observation.bestBid
+                        val ask = observation.bestAsk
+                        StockDetailRow(
+                            time,
+                            "خرید " + (bid?.buyVolume?.let(::stockNumber) ?: "—") + " @ " +
+                                (bid?.buyPrice?.let(::stockNumber) ?: "—") + " · فروش " +
+                                (ask?.sellVolume?.let(::stockNumber) ?: "—") + " @ " +
+                                (ask?.sellPrice?.let(::stockNumber) ?: "—"),
+                        )
+                    }
+                }
             }
         }
         StockDetailCard("بنیادی · کدال") {
