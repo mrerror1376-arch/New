@@ -589,15 +589,15 @@ fun NativeHunterScreen(
                         title = "نوع شکار",
                         selectedLabel =
                             listOf(
-                                HunterMode.ALL to "ترکیبی · همه نمادها",
-                                HunterMode.BELOW_PEAK_ZONE to "پایین قله",
-                                HunterMode.ABOVE_PEAK to "بالای قله",
+                                HunterMode.ALL to "همه نمادها",
+                                HunterMode.NEAR_SUPPORT to "نزدیک حمایت",
+                                HunterMode.NEAR_RESISTANCE to "نزدیک مقاومت",
                             ).first { it.first == selectedMode }.second,
                         options =
                             listOf(
-                                HunterMode.ALL to "ترکیبی · همه نمادها",
-                                HunterMode.BELOW_PEAK_ZONE to "پایین قله",
-                                HunterMode.ABOVE_PEAK to "بالای قله",
+                                HunterMode.ALL to "همه نمادها",
+                                HunterMode.NEAR_SUPPORT to "نزدیک حمایت",
+                                HunterMode.NEAR_RESISTANCE to "نزدیک مقاومت",
                             ),
                         onSelected = { selectedMode = it },
                     )
@@ -809,10 +809,19 @@ private fun HunterCandidateRow(
                 Detail("بازده ۶ ماه", candidate.returnSixMonthsPercent?.let { formatPercent(it) } ?: "—", Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Detail("حمایت", formatToman(candidate.support))
                 Detail("مقاومت", formatToman(candidate.resistance))
                 Detail("حد ضرر", formatToman(candidate.suggestedStopPrice))
-                Detail("فاصله تا قله", formatPercent(candidate.gapToPeakPercent))
             }
+            Text(
+                when {
+                    candidate.nearSupport -> "موقعیت: نزدیک حمایت"
+                    candidate.nearResistance -> "موقعیت: نزدیک مقاومت"
+                    else -> "موقعیت: بین حمایت و مقاومت"
+                },
+                color = if (candidate.nearSupport || candidate.nearResistance) HunterAccent else HunterMuted,
+                fontSize = 12.sp,
+            )
             Text(
                 "ارزش معاملات: ${formatToman(candidate.turnoverRial)} تومان · " +
                     "پول حقیقی خالص: ${formatToman(candidate.netIndividualMoneyRial)} تومان",
