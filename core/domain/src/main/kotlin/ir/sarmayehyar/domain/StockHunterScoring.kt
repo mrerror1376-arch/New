@@ -20,7 +20,7 @@ enum class HunterHorizon(val resistanceLookback: Int, val minimumHistory: Int) {
     POSITIONAL(60, 61),
 }
 
-enum class HunterMode { ALL, BELOW_PEAK_ZONE, ABOVE_PEAK }
+enum class HunterMode { ALL, NEAR_SUPPORT, NEAR_RESISTANCE }
 
 enum class HunterRisk(val minimumTurnoverRial: Double, val stopLossPercent: Double) {
     LOW(500_000_000_000.0, 3.0),
@@ -118,7 +118,10 @@ data class StockHunterCandidate(
     val netIndividualMoneyRial: Double,
     val volumeRatio: Double,
     val rsi14: Double,
+    val support: Double,
     val resistance: Double,
+    val nearSupport: Boolean,
+    val nearResistance: Boolean,
     val compressedBelowResistance: Boolean,
     val breakoutConfirmed: Boolean,
     val score: Int,
@@ -308,24 +311,36 @@ object StockHunterScoring {
         val last = input.currentMarketPrice ?: historicalLastTradePrice ?: close[lastIndex]
         val resistanceEnd = lastIndex - 3
         val resistanceStart = max(0, resistanceEnd - input.horizon.resistanceLookback)
-        if (resistanceEnd <= resistanceStart) return null
+        if (resistanceEnd - resistanceStart < 5) return null
+        val resistanceWindow = resistanceStart until resistanceEnd
+        val support = low.subList(resistanceStart, resistanceEnd).minOrNull() ?: return null
         val resistance = high.subList(resistanceStart, resistanceEnd).maxOrNull() ?: return null
         val peak50 = high.subList(max(0, lastIndex - 50), lastIndex).maxOrNull() ?: return null
-        if (resistance <= 0.0 || peak50 <= 0.0) return null
+        if (support <= 0.0 || resistance <= 0.0 || peak50 <= 0.0) return null
 
         val gap = (1.0 - last / peak50) * 100.0
-        val inZone = gap >= 0.0 && gap <= 7.0
-        val abovePeak = gap < 0.0 && gap >= -3.0
-        val nearResistance = last >= resistance * 0.93
+        // Volatility-adaptive proximity: use 1.25x ATR(14), with a 1.5% price floor.
+        // This replaces fixed 3%/7% peak-distance buckets and scales across symbols.
+        val atr14 = average(
+            candles.indices.takeLast(14).map { index ->
+                val previousClose = if (index > 0) close[index - 1] else close[index]
+                max(
+                    high[index] - low[index],
+                    max(abs(high[index] - previousClose), abs(low[index] - previousClose)),
+                )
+            },
+        )
+        if (!atr14.isFinite() || atr14 <= 0.0) return null
+        val proximity = max(atr14 * 1.25, last * 0.015)
+        val nearSupport = abs(last - support) <= proximity
+        val nearResistance = abs(resistance - last) <= proximity
         val rsi = rsi(close, 14)
         if (input.enforceMinimumTurnover && input.turnoverRial < input.risk.minimumTurnoverRial) return null
         if (input.risk == HunterRisk.LOW && rsi > 70.0) return null
         val selected =
             when (input.mode) {
-                HunterMode.BELOW_PEAK_ZONE -> inZone
-                HunterMode.ABOVE_PEAK -> abovePeak
-                // Combined scan must not discard a valid instrument based on a fixed
-                // percentage distance from its peak or resistance.
+                HunterMode.NEAR_SUPPORT -> nearSupport
+                HunterMode.NEAR_RESISTANCE -> nearResistance
                 HunterMode.ALL -> true
             }
         if (!selected) return null
@@ -386,7 +401,7 @@ object StockHunterScoring {
         // such candidates rather than ranking or formatting fabricated infinities.
         val derivedMetrics =
             listOfNotNull(
-                last, resistance, peak50, gap, rsi, volumeRatio,
+                last, support, resistance, peak50, gap, atr14, proximity, rsi, volumeRatio,
                 returns1w, returns1m, returns3m, returns6m,
                 buyValue, sellValue, totalValue, buyerPower, flowScore, ema12, ema26, macdScore, momentumScore,
                 tenkan, kijun, spanA, spanB, cloudTop, turnoverRatio,
@@ -447,7 +462,10 @@ object StockHunterScoring {
             netIndividualMoneyRial = netMoney,
             volumeRatio = volumeRatio,
             rsi14 = rsi,
+            support = support,
             resistance = resistance,
+            nearSupport = nearSupport,
+            nearResistance = nearResistance,
             compressedBelowResistance = compression,
             breakoutConfirmed = breakout,
             score = score,
