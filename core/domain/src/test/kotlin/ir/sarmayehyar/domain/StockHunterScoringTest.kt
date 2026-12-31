@@ -192,6 +192,33 @@ class StockHunterScoringTest {
     }
 
     @Test
+    fun decisionExplanationIdentifiesPositiveAndWeakScoreComponents() {
+        val result = StockHunterScoring.evaluate(input())
+        assertNotNull(result)
+        assertTrue(result.decisionExplanation.positiveFactors.isNotEmpty())
+        assertTrue(result.decisionExplanation.riskFactors.any { it.contains("قدرت نسبی خنثی") })
+        assertTrue(result.decisionExplanation.invalidationConditions.any { it.contains("حد زیان محاسباتی") })
+    }
+
+    @Test
+    fun decisionExplanationDoesNotTreatScoreAsBuyConfirmation() {
+        val result = StockHunterScoring.evaluate(input())
+        assertNotNull(result)
+        assertTrue(result.decisionExplanation.riskFactors.any { it.contains("تأیید خرید نیست") })
+    }
+
+    @Test
+    fun decisionExplanationListsSupportBreakAsInvalidationWhenNearSupport() {
+        val result = StockHunterScoring.evaluate(withConfirmedSupportAndResistance(input()))
+        assertNotNull(result)
+        if (result.nearSupport && result.support != null) {
+            assertTrue(result.decisionExplanation.invalidationConditions.any { it.contains("زیر حمایت معتبر") })
+        } else {
+            assertTrue(result.decisionExplanation.invalidationConditions.any { it.contains("حد زیان محاسباتی") })
+        }
+    }
+
+    @Test
     fun eachHorizonScoresWithItsExactRequiredHistory() {
         val cases =
             listOf(
