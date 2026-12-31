@@ -13,7 +13,7 @@ class StockHunterScoringTest {
     private val id = InstrumentId("12345678901234567")
 
     private fun input(
-        mode: HunterMode = HunterMode.BELOW_PEAK_ZONE,
+        mode: HunterMode = HunterMode.ALL,
         turnover: Double = 60_000_000_000.0,
         buyVolume: Long = 2_000,
         sellVolume: Long = 1_000,
@@ -156,7 +156,7 @@ class StockHunterScoringTest {
         assertNotNull(result)
         assertTrue(result.score in 0..100)
         assertEquals(2.0, result.buyerPower!!, 0.0001)
-        assertTrue(result.gapToPeakPercent in 0.0..7.0)
+        assertTrue(result.gapToPeakPercent.isFinite())
         assertEquals(50.0, result.breakdown.fundamentalNeutral)
         assertTrue(result.breakdown.flow > 50.0)
         assertTrue(result.breakdown.volume > 50.0)
@@ -281,33 +281,38 @@ class StockHunterScoringTest {
     }
 
     @Test
-    fun belowPeakModeRejectsCandidateOutsideZone() {
-        val candles =
-            input().candles.dropLast(1) +
-                input().candles.last().copy(
-                    high = BigDecimal("103"),
-                    close = BigDecimal("102"),
-                )
-        val changed = input().copy(candles = candles)
-        assertNull(StockHunterScoring.evaluate(changed))
+    fun nearSupportModeSelectsByAtrAdjustedSupportDistance() {
+        val result =
+            StockHunterScoring.evaluate(
+                input(mode = HunterMode.NEAR_SUPPORT).copy(currentMarketPrice = 94.0),
+            )
+        assertNotNull(result)
+        assertTrue(result.nearSupport)
+        assertTrue(kotlin.math.abs(result.lastPrice - result.support) < 2.0)
     }
 
     @Test
-    fun combinedModeKeepsValidStocksMoreThanSevenPercentBelowPeak() {
-        val base = input(mode = HunterMode.ALL)
-        val last =
-            base.candles.last().copy(
-                open = BigDecimal("90"),
-                high = BigDecimal("92"),
-                low = BigDecimal("89"),
-                close = BigDecimal("90"),
-            )
+    fun nearResistanceModeSelectsByAtrAdjustedResistanceDistance() {
         val result =
             StockHunterScoring.evaluate(
-                base.copy(candles = base.candles.dropLast(1) + last),
+                input(mode = HunterMode.NEAR_RESISTANCE).copy(currentMarketPrice = 99.0),
             )
         assertNotNull(result)
-        assertTrue(result.gapToPeakPercent > 7.0)
+        assertTrue(result.nearResistance)
+        assertTrue(kotlin.math.abs(result.resistance - result.lastPrice) < 2.0)
+    }
+
+    @Test
+    fun allModeDoesNotUseFixedThreeOrSevenPercentPeakBuckets() {
+        val base = input(mode = HunterMode.ALL)
+        val farBelowPeak =
+            StockHunterScoring.evaluate(base.copy(currentMarketPrice = 80.0))
+        val abovePeak =
+            StockHunterScoring.evaluate(base.copy(currentMarketPrice = 110.0))
+        assertNotNull(farBelowPeak)
+        assertNotNull(abovePeak)
+        assertTrue(farBelowPeak.gapToPeakPercent > 7.0)
+        assertTrue(abovePeak.gapToPeakPercent < -3.0)
     }
 
     @Test
@@ -587,7 +592,7 @@ class StockHunterScoringTest {
             )
         val adjusted = StockHunterScoring.evaluate(base.copy(candles = base.candles.dropLast(1) + rawLast))
         assertNotNull(adjusted)
-        assertTrue(adjusted.gapToPeakPercent in 0.0..7.0)
+        assertTrue(adjusted.gapToPeakPercent.isFinite())
         assertEquals((1.0 - 50.0 / (100.0 * 50.0 / 98.0)) * 100.0, adjusted.gapToPeakPercent, 0.0001)
         // A 50-to-98 corporate-action ratio must not appear as a one-month loss.
         assertEquals(0.0, adjusted.returnOneMonthPercent!!, 0.0001)
