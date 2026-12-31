@@ -352,8 +352,8 @@ object StockHunterScoring {
         val proximity = max(atr14 * 1.25, last * 0.015)
         val supportDistance = abs(last - support)
         val resistanceDistance = abs(resistance - last)
-        val nearSupport = supportDistance <= proximity && supportDistance <= resistanceDistance
-        val nearResistance = resistanceDistance <= proximity && resistanceDistance < supportDistance
+        val nearSupport = support <= last && supportDistance <= proximity && supportDistance <= resistanceDistance
+        val nearResistance = resistance >= last && resistanceDistance <= proximity && resistanceDistance < supportDistance
         val rsi = rsi(close, 14)
         if (input.enforceMinimumTurnover && input.turnoverRial < input.risk.minimumTurnoverRial) return null
         if (input.risk == HunterRisk.LOW && rsi > 70.0) return null
