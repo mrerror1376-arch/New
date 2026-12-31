@@ -424,7 +424,7 @@ object StockHunterScoring {
         val turnoverScore = turnoverRatio?.let { clamp(50.0 + (it - 1.0) * 25.0) } ?: 50.0
         val breakoutRatio = last / technicalResistance
         val cloudRatio = if (cloudTop > 0.0) last / cloudTop else 1.0
-        val breakout = last >= resistance * 1.02
+        val breakout = last >= technicalResistance * 1.02
         val compression = (lastIndex - 3 until lastIndex).all { high[it] <= technicalResistance * 1.005 }
         val netMoney = buyValue - sellValue
         val suggestedStopPrice = last * (1.0 - input.risk.stopLossPercent / 100.0)
