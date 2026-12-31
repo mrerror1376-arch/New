@@ -445,10 +445,9 @@ object StockHunterScoring {
 
         // Validate raw score expressions before clamping. coerceIn() can turn
         // positive/negative infinity into an apparently valid 100/0 score.
-        val relativeStrengthRaw =
-            input.marketAverageOneMonthReturnPercent?.let { benchmark ->
-                50.0 + ((returns1m ?: 0.0) - benchmark) * 5.0
-            } ?: 50.0
+        // A mean return of scanned symbols is not a verified index or industry benchmark.
+        // Keep relative strength neutral until comparable official benchmark history is supplied.
+        val relativeStrengthRaw = 50.0
         val volumeRaw = 50.0 + ln(max(volumeRatio, 0.05)) * 28.0
         val breakoutRaw = 50.0 + (breakoutRatio - 1.0) * 500.0
         val ichimokuRaw = if (cloudTop > 0) 50.0 + (cloudRatio - 1.0) * 350.0 else 50.0

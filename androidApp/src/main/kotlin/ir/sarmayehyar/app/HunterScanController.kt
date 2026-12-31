@@ -340,7 +340,6 @@ class HunterScanController(
                                     >()
                             var skipped = 0
                             var technicalQualified = 0
-                            val benchmarkReturns = mutableListOf<Double>()
                             val now = result.receivedAt
                             var nextIndex = 0
                             var completed = 0
@@ -355,8 +354,6 @@ class HunterScanController(
                                 }
                                 onProgress(completed, shortlist.size)
                                 if (completed == shortlist.size) {
-                                    val marketAverageOneMonthReturnPercent =
-                                        benchmarkReturns.takeIf { it.isNotEmpty() }?.average()
                                     val scored =
                                         raw.mapNotNull { item ->
                                             val lastTradedBar =
@@ -403,7 +400,7 @@ class HunterScanController(
                                                         // Derive the baseline from qTotCap on the 20 latest completed sessions.
                                                         // The scorer keeps turnover neutral if any session value is missing.
                                                         averageDailyTurnoverRial20 = null,
-                                                        marketAverageOneMonthReturnPercent = marketAverageOneMonthReturnPercent,
+                                                        marketAverageOneMonthReturnPercent = null,
                                                         horizon = horizon,
                                                         risk = risk,
                                                         mode = mode,
@@ -657,10 +654,6 @@ class HunterScanController(
                                             step(true)
                                             return@candleResult
                                         }
-                                        StockHunterScoring.oneMonthReturnPercent(
-                                            completedCandles,
-                                            preliminaryPrice?.toDouble(),
-                                        )?.let(benchmarkReturns::add)
                                         // Stage 1 (Accuracy): apply the technical setup before
                                         // requesting client-type data. Neutral flow is used only
                                         // to test eligibility; it never becomes the final score.

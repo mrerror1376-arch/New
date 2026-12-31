@@ -305,6 +305,18 @@ class StockHunterScoringTest {
     }
 
     @Test
+    fun unverifiedUniverseAverageMustNotChangeRelativeStrengthRanking() {
+        val baseline = StockHunterScoring.evaluate(input().copy(marketAverageOneMonthReturnPercent = null))
+        val arbitraryUniverseAverage = StockHunterScoring.evaluate(
+            input().copy(marketAverageOneMonthReturnPercent = 18.5),
+        )
+        assertNotNull(baseline)
+        assertNotNull(arbitraryUniverseAverage)
+        assertEquals(50.0, arbitraryUniverseAverage.breakdown.relativeStrength, 0.0001)
+        assertEquals(baseline.score, arbitraryUniverseAverage.score)
+    }
+
+    @Test
     fun allModeKeepsCandidateWhenNoConfirmedSupportOrResistanceExists() {
         val result = StockHunterScoring.evaluate(input(mode = HunterMode.ALL))
         assertNotNull(result)
