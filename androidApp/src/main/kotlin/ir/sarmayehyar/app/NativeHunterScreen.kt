@@ -681,6 +681,9 @@ fun NativeHunterScreen(
                                 },
                             fontSize = 11.sp,
                         )
+                        state.candleRequestFailureDetail?.let { detail ->
+                            Text("نمونه خطای دریافت کندل: $detail", color = HunterNegative, fontSize = 11.sp)
+                        }
                     }
                     if (!state.loading && fundamentalTargets.isNotEmpty()) {
                         val finished =
@@ -998,6 +1001,13 @@ private fun HunterCandidateRow(
                     color = HunterMuted,
                     fontSize = 13.sp,
                 )
+                history.displayReports.filter { it.sheetFailure != null }.forEach { report ->
+                    Text(
+                        "${report.periodEnd.value}: ${report.sheetFailure}",
+                        color = HunterNegative,
+                        fontSize = 12.sp,
+                    )
+                }
                 history.searchError?.let { Text("تکمیل جست‌وجو: $it", color = HunterNegative, fontSize = 13.sp) }
             }
         }

@@ -207,6 +207,7 @@ data class HunterScanUiState(
     val skippedCount: Int = 0,
     val technicalCandidateCount: Int = 0,
     val candleRequestFailureCount: Int = 0,
+    val candleRequestFailureDetail: String? = null,
     val insufficientCandleHistoryCount: Int = 0,
     val invalidCandleSeriesCount: Int = 0,
     val invalidMarketDataCount: Int = 0,
@@ -346,6 +347,7 @@ class HunterScanController(
                             var skipped = 0
                             var technicalQualified = 0
                             var candleRequestFailures = 0
+                            var candleRequestFailureDetail: String? = null
                             var insufficientCandleHistory = 0
                             var invalidCandleSeries = 0
                             var invalidMarketData = 0
@@ -444,6 +446,7 @@ class HunterScanController(
                                             skippedCount = skipped + raw.size - scored.size,
                                             technicalCandidateCount = technicalQualified,
                                             candleRequestFailureCount = candleRequestFailures,
+                                            candleRequestFailureDetail = candleRequestFailureDetail,
                                             insufficientCandleHistoryCount = insufficientCandleHistory,
                                             invalidCandleSeriesCount = invalidCandleSeries,
                                             invalidMarketDataCount = invalidMarketData,
@@ -595,6 +598,10 @@ class HunterScanController(
                                 val from = now.minus(DAILY_HISTORY_LOOKBACK_DAYS, ChronoUnit.DAYS)
                                 val finishCandles =
                                     armRequestTimeout(token) {
+                                        candleRequestFailures++
+                                        if (candleRequestFailureDetail == null) {
+                                            candleRequestFailureDetail = "مهلت دریافت کندل به پایان رسید"
+                                        }
                                         skipped++
                                         step(true)
                                     }
@@ -604,6 +611,11 @@ class HunterScanController(
                                         if (token != generation) return@candleResult
                                         if (candleResult !is ProviderResult.Success) {
                                             candleRequestFailures++
+                                            val failure = candleResult as ProviderResult.Failure
+                                            if (candleRequestFailureDetail == null) {
+                                                candleRequestFailureDetail =
+                                                    "${failure.error.kind}: ${failure.error.message}"
+                                            }
                                             skipped++
                                             step(true)
                                             return@candleResult

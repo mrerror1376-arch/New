@@ -325,13 +325,25 @@ class CodalQuarterlyFinancialsClient(
                                         financials.operatingProfit != null ||
                                         financials.netProfit != null ||
                                         financials.earningsPerShare != null
+                                val missingRequiredMetrics =
+                                    buildList {
+                                        if (financials.netProfit == null) add("سود خالص")
+                                        if (financials.earningsPerShare == null) add("EPS")
+                                    }
+                                val sheetFailure =
+                                    when {
+                                        !hasAnyMetric -> "هیچ ردیف مالی شناخته‌شده‌ای در صورت سود و زیان پیدا نشد"
+                                        missingRequiredMetrics.isNotEmpty() ->
+                                            "ردیف ضروری پیدا نشد: ${missingRequiredMetrics.joinToString(" و ")}"
+                                        else -> null
+                                    }
                                 CodalQuarterlyFinancialReport(
                                     period = period,
                                     periodEnd = periodEnd,
                                     filing = filing,
                                     financials = financials.takeIf { hasAnyMetric },
                                     sheetReceivedAt = sheet.receivedAt,
-                                    sheetFailure = if (hasAnyMetric) null else "No recognized income-statement rows were found",
+                                    sheetFailure = sheetFailure,
                                 )
                             }
                         }
