@@ -786,7 +786,15 @@ private fun HunterCandidateRow(
                     )
                 }
                 Text("امتیاز ${candidate.score}", color = HunterAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("  ${formatDecimal(candidate.gapToPeakPercent)}٪", color = Color.White, fontSize = 13.sp)
+                Text(
+                    when {
+                        candidate.nearSupport -> "نزدیک حمایت"
+                        candidate.nearResistance -> "نزدیک مقاومت"
+                        else -> "بین حمایت و مقاومت"
+                    },
+                    color = if (candidate.nearSupport || candidate.nearResistance) HunterAccent else HunterMuted,
+                    fontSize = 12.sp,
+                )
                 Text("  ${formatDecimal(candidate.rsi14)}", color = HunterMuted, fontSize = 13.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
