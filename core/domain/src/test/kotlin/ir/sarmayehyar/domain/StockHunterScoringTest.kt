@@ -284,7 +284,7 @@ class StockHunterScoringTest {
     fun nearSupportModeSelectsByAtrAdjustedSupportDistance() {
         val result =
             StockHunterScoring.evaluate(
-                input(mode = HunterMode.NEAR_SUPPORT).copy(currentMarketPrice = 94.0),
+                input(mode = HunterMode.NEAR_SUPPORT).copy(currentMarketPrice = 97.0),
             )
         assertNotNull(result)
         assertTrue(result.nearSupport)
