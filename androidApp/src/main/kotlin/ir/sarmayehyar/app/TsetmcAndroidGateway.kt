@@ -19,9 +19,9 @@ import ir.sarmayehyar.data.provider.MarketWatchQuote
 import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
-import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsHistoryFeed
 import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsHistoryProvider
+import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcClientTypeHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcIndustryIndexProvider

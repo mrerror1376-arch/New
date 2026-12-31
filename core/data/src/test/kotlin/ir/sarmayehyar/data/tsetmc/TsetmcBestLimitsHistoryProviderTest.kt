@@ -25,13 +25,13 @@ class TsetmcBestLimitsHistoryProviderTest {
         ask: Int = 3160 + (level - 1) * 10,
         bidVolume: Int = 1000 * level,
         askVolume: Int = 900 * level,
-    ) = """
-        {"hEven":$time,"number":$level,"zOrdMeDem":2,"zOrdMeOf":3,
-         "pMeDem":$bid,"pMeOf":$ask,"qTitMeDem":$bidVolume,"qTitMeOf":$askVolume}
-    """.trimIndent()
+    ): String {
+        return """{"hEven":$time,"number":$level,"zOrdMeDem":2,"zOrdMeOf":3,"pMeDem":$bid,"pMeOf":$ask,"qTitMeDem":$bidVolume,"qTitMeOf":$askVolume}"""
+    }
 
-    private fun payload(vararg rows: String) =
-        """{"bestLimitsHistory":[${rows.joinToString(",")}] }"""
+    private fun payload(vararg rows: String): String {
+        return """{"bestLimitsHistory":[${rows.joinToString(",")}] }"""
+    }
 
     @Test
     fun `reconstructs five-level observed views from timestamped updates`() {

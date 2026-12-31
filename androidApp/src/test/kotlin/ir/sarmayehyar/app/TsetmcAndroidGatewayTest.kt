@@ -90,12 +90,13 @@ class TsetmcAndroidGatewayTest {
         val gateway =
             TsetmcAndroidGateway(
                 worker = worker,
-                client = TsetmcRawClient(
-                    TsetmcHttpTransport { url ->
+                client =
+                    TsetmcRawClient(
+                        TsetmcHttpTransport { url ->
                         requestedUrl = url
-                        TsetmcHttpResponse(200, body, receivedAt, "application/json")
-                    },
-                ),
+                            TsetmcHttpResponse(200, body, receivedAt, "application/json")
+                        },
+                    ),
                 callbackDispatcher = { command -> command.run() },
             )
         val completed = CountDownLatch(1)

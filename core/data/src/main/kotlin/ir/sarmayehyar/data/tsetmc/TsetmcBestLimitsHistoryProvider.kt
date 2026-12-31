@@ -139,14 +139,12 @@ class TsetmcBestLimitsHistoryParser(
         }
     }
 
-    private fun reconstructSnapshots(
-        events: List<TsetmcBestLimitsHistoryEvent>,
-    ): List<TsetmcBestLimitsHistoryObservation> {
+    private fun reconstructObservations(events: List<TsetmcBestLimitsHistoryEvent>): List<TsetmcBestLimitsHistoryObservation> {
         val state = linkedMapOf<Int, TsetmcBestLimitUpdate>()
         val observations = mutableListOf<TsetmcBestLimitsHistoryObservation>()
         events.groupBy { it.eventTime }.toSortedMap().forEach { (eventTime, updates) ->
             updates.forEach { state[it.update.levelNumber] = it.update }
-            if (state.keys.containsAll(1..5) && state.values.all(::hasBothSides)) {
+            if (state.keys.containsAll((1..5).toList()) && state.values.all(::hasBothSides)) {
                 val levels = (1..5).map { state.getValue(it) }
                 if (hasValidPriceOrdering(levels)) {
                     observations += TsetmcBestLimitsHistoryObservation(eventTime, levels)
