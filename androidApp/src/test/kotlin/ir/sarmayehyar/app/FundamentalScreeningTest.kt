@@ -7,9 +7,9 @@ import java.math.BigDecimal
 
 class FundamentalScreeningTest {
     @Test
-    fun incompleteHistoryRemainsBorderline() {
+    fun incompleteHistoryIsUnavailable() {
         assertEquals(
-            FundamentalScreenResult.BORDERLINE,
+            FundamentalScreenResult.UNAVAILABLE,
             classifyFundamentalGrowth(
                 historyComplete = false,
                 epsGrowthPercent = BigDecimal("-40"),
@@ -20,9 +20,9 @@ class FundamentalScreeningTest {
     }
 
     @Test
-    fun missingGrowthMetricRemainsBorderline() {
+    fun missingGrowthMetricIsUnavailable() {
         assertEquals(
-            FundamentalScreenResult.BORDERLINE,
+            FundamentalScreenResult.UNAVAILABLE,
             classifyFundamentalGrowth(
                 historyComplete = true,
                 epsGrowthPercent = BigDecimal("-40"),
