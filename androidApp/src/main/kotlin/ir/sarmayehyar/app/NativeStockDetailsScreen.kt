@@ -377,7 +377,7 @@ fun NativeStockDetailsScreen(
             }
         }
         StockDetailCard("سطوح و وضعیت تکنیکال") {
-            StockDetailRow("مقاومت محاسبه‌شده", stockNumber(BigDecimal.valueOf(candidate.resistance)))
+            StockDetailRow("مقاومت محاسبه‌شده", candidate.resistance?.let { stockNumber(BigDecimal.valueOf(it)) } ?: "نامشخص")
             StockDetailRow("حد ضرر پیشنهادی", stockNumber(BigDecimal.valueOf(candidate.suggestedStopPrice)))
             StockDetailRow("فاصله تا قله ۵۰ جلسه", stockPercent(candidate.gapToPeakPercent))
             StockDetailRow("شکست مقاومت", if (candidate.breakoutConfirmed) "تأیید شده" else "تأیید نشده")

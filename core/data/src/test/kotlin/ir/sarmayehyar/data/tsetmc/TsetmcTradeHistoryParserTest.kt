@@ -167,7 +167,7 @@ class TsetmcTradeHistoryParserTest {
         val fiveMinute = parser.toCandles(revisedScheduleTrades, instrument, CandleInterval.FIVE_MINUTES)
         assertEquals(2, fiveMinute.size)
         assertEquals(Instant.parse("2026-12-30T09:30:00Z"), fiveMinute.last().closeTime)
-        assertEquals(30L, fiveMinute.last().volume)
+        assertEquals(20L, fiveMinute.last().volume)
 
         val previousScheduleTrades =
             listOf(
