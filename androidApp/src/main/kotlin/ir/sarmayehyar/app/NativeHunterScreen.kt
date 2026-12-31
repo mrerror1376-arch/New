@@ -854,6 +854,22 @@ private fun HunterCandidateRow(
                     fontSize = 13.sp,
                 )
             }
+            Text("دلایل رتبه‌بندی", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            candidate.decisionExplanation.positiveFactors.forEach { factor ->
+                Text("• " + factor, color = HunterPositive, fontSize = 12.sp)
+            }
+            candidate.decisionExplanation.riskFactors.forEach { factor ->
+                Text("• " + factor, color = HunterMuted, fontSize = 12.sp)
+            }
+            Text("شرایط ابطال سناریو", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            candidate.decisionExplanation.invalidationConditions.forEach { condition ->
+                Text("• " + condition, color = HunterNegative, fontSize = 12.sp)
+            }
+            Text(
+                "امتیاز رتبه‌بندی جمع‌بندی مؤلفه‌هاست؛ به‌تنهایی سیگنال خرید یا تضمین بازده نیست.",
+                color = HunterMuted,
+                fontSize = 11.sp,
+            )
             Text("تحلیل مستقل درون‌روزی", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             listOf(
                 CandleInterval.FIVE_MINUTES to "۵ دقیقه · ۱ روز معاملاتی",
