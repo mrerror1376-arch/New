@@ -25,8 +25,9 @@ import java.time.format.DateTimeFormatter
 /**
  * Parses the detailed TSETMC trade-history response (summarize=false).
  * Cancelled rows are explicitly discarded; they must never contribute to OHLCV.
- * This parser intentionally fails closed if the cancellation flag is absent or
- * malformed, because silently retaining cancelled trades would corrupt candles.
+ * The raw trade list retains valid trades from all TSETMC phases. Candle
+ * aggregation below deliberately keeps only the continuous equity session,
+ * excluding pre-open and the separate Trading-at-Last (TAL) phase.
  */
 class TsetmcTradeHistoryParser(
     private val json: Json =
@@ -85,7 +86,15 @@ class TsetmcTradeHistoryParser(
             invalid(receivedAt, "Malformed TSETMC detailed trade-history payload: ${error.message ?: "invalid row"}")
         }
 
-    /** Aggregate real trades into fixed local-session buckets without synthetic bars. */
+    /**
+     * Aggregate executed trades into session-anchored OHLCV buckets.
+     *
+     * The final bucket is shortened to the actual continuous-session close:
+     * 12:30 before 2026-12-29 and 13:00 from 2026-12-29 for the equity
+     * markets covered by the revised schedule. Without this clipping, the
+     * final 1h/3h bars were incorrectly treated as still open and discarded.
+     * Trades in pre-open or TAL are not mixed into continuous-session candles.
+     */
     fun toCandles(
         trades: List<Trade>,
         instrumentId: InstrumentId,
@@ -99,19 +108,41 @@ class TsetmcTradeHistoryParser(
                 else -> throw IllegalArgumentException("Unsupported intraday candle interval: $interval")
             }
         val bucketMillis = Duration.ofMinutes(minutes).toMillis()
-        return trades.groupBy { trade ->
-            val local = trade.time.atZone(marketZone)
-            val dayStart = local.toLocalDate().atStartOfDay(marketZone).toInstant()
-            val elapsed = Duration.between(dayStart, trade.time).toMillis()
-            dayStart.plusMillis((elapsed / bucketMillis) * bucketMillis)
-        }.toSortedMap().map { (openTime, rows) ->
-            val ordered = rows.sortedBy { it.time }
+        val sessionOpen = LocalTime.of(9, 0)
+        val sessionOpenMillis = Duration.ofHours(9).toMillis()
+
+        val buckets =
+            trades.mapNotNull { trade ->
+                val local = trade.time.atZone(marketZone)
+                val date = local.toLocalDate()
+                val sessionClose = sessionClose(date)
+                val localTime = local.toLocalTime()
+                if (localTime < sessionOpen || localTime > sessionClose) {
+                    return@mapNotNull null
+                }
+
+                val dayStart = date.atStartOfDay(marketZone).toInstant()
+                val sessionCloseInstant = date.atTime(sessionClose).atZone(marketZone).toInstant()
+                // A trade stamped exactly at the close belongs to the final
+                // bucket, not to a zero-length bucket starting at session end.
+                val bucketReference = minOf(trade.time, sessionCloseInstant.minusNanos(1))
+                val elapsed = Duration.between(dayStart.plusMillis(sessionOpenMillis), bucketReference).toMillis()
+                val openTime =
+                    dayStart.plusMillis(sessionOpenMillis)
+                        .plusMillis((elapsed / bucketMillis) * bucketMillis)
+                val closeTime = minOf(openTime.plusMillis(bucketMillis), sessionCloseInstant)
+                openTime to (trade to closeTime)
+            }.groupBy({ it.first }, { it.second })
+
+        return buckets.toSortedMap().map { (openTime, bucketRows) ->
+            val ordered = bucketRows.map { it.first }.sortedBy { it.time }
             val prices = ordered.map { it.price }
+            val closeTime = bucketRows.first().second
             MarketCandle(
                 instrumentId = instrumentId,
                 interval = interval,
                 openTime = openTime,
-                closeTime = openTime.plusMillis(bucketMillis),
+                closeTime = closeTime,
                 open = prices.first(),
                 high = prices.maxOrNull()!!,
                 low = prices.minOrNull()!!,
@@ -121,6 +152,13 @@ class TsetmcTradeHistoryParser(
             )
         }
     }
+
+    private fun sessionClose(date: LocalDate): LocalTime =
+        if (date >= EXTENDED_EQUITY_SESSION_START) {
+            LocalTime.of(13, 0)
+        } else {
+            LocalTime.of(12, 30)
+        }
 
     private fun parseTradeTime(
         raw: Long,
@@ -194,4 +232,8 @@ class TsetmcTradeHistoryParser(
                 retryable = false,
             ),
         )
+
+    private companion object {
+        val EXTENDED_EQUITY_SESSION_START: LocalDate = LocalDate.of(2026, 12, 29)
+    }
 }
