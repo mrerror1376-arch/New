@@ -673,11 +673,12 @@ fun NativeHunterScreen(
                                 "سری نامعتبر ${state.invalidCandleSeriesCount} · " +
                                 "قیمت/ارزش نامعتبر ${state.invalidMarketDataCount} · " +
                                 "رد واقعی تکنیکال ${state.technicalRejectedCount}",
-                            color = if (state.candleRequestFailureCount > 0 || state.invalidCandleSeriesCount > 0) {
-                                HunterNegative
-                            } else {
-                                HunterMuted
-                            },
+                            color =
+                                if (state.candleRequestFailureCount > 0 || state.invalidCandleSeriesCount > 0) {
+                                    HunterNegative
+                                } else {
+                                    HunterMuted
+                                },
                             fontSize = 11.sp,
                         )
                     }
