@@ -662,10 +662,23 @@ fun NativeHunterScreen(
                     }
                     if (!state.loading) {
                         Text(
-                            "مرحله ۱ تکنیکال: ${state.technicalCandidateCount} · " +
+                            "مرحله ۱ تکنیکال: ${state.technicalCandidateCount} نامزد · " +
                                 "جریان پول معتبر: ${state.flowEvaluatedCount} از ${state.technicalCandidateCount}",
                             color = HunterMuted,
                             fontSize = 12.sp,
+                        )
+                        Text(
+                            "کندل: خطای دریافت ${state.candleRequestFailureCount} · " +
+                                "سابقه ناکافی ${state.insufficientCandleHistoryCount} · " +
+                                "سری نامعتبر ${state.invalidCandleSeriesCount} · " +
+                                "قیمت/ارزش نامعتبر ${state.invalidMarketDataCount} · " +
+                                "رد واقعی تکنیکال ${state.technicalRejectedCount}",
+                            color = if (state.candleRequestFailureCount > 0 || state.invalidCandleSeriesCount > 0) {
+                                HunterNegative
+                            } else {
+                                HunterMuted
+                            },
+                            fontSize = 11.sp,
                         )
                     }
                     if (!state.loading && fundamentalTargets.isNotEmpty()) {
