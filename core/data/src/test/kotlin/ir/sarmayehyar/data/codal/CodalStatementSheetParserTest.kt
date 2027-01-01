@@ -41,6 +41,35 @@ class CodalStatementSheetParserTest {
             """.trimIndent(),
     ) = "<html><script>var datasource = $sheet;</script></html>"
 
+    @Test
+    fun extractsFinalNetProfitAndBasicEpsFromNormalizedCodalDatasourceLabels() {
+        val source =
+            """{"sheets":[{"tables":[{"cells":[
+              {"rowSequence":0,"columnSequence":0,"value":"سود (زیان) خالص عملیات در حال تداوم"},
+              {"rowSequence":0,"columnSequence":1,"value":"90"},
+              {"rowSequence":1,"columnSequence":0,"value":"سود (زیان) خالص عملیات متوقف شده"},
+              {"rowSequence":1,"columnSequence":1,"value":"10"},
+              {"rowSequence":2,"columnSequence":0,"value":"سود‌(زیان) خالص"},
+              {"rowSequence":2,"columnSequence":1,"value":"100"},
+              {"rowSequence":3,"columnSequence":0,"value":"سود خالص هر سهم"},
+              {"rowSequence":3,"columnSequence":1,"value":"306"},
+              {"rowSequence":4,"columnSequence":0,"value":"سود (زیان) پایه هر سهم (ریال)"},
+              {"rowSequence":4,"columnSequence":1,"value":"0"}
+            ]}]}]}"""
+        val result =
+            assertIs<ProviderResult.Success<CodalStatementSheet>>(
+                parser.parse(html(source), 0, Instant.EPOCH),
+            )
+        assertEquals(
+            BigDecimal("100"),
+            result.value.findNumericValue(Regex("""^سود\s*(?:\(\s*زیان\s*\)\s*)?خالص(?:\s+دوره)?$""")),
+        )
+        assertEquals(
+            BigDecimal("0"),
+            result.value.findNumericValue(Regex("""^سود\s*(?:\(\s*زیان\s*\)\s*)?پایه\s+هر\s+سهم(?:\s*\([^)]*\))?$""")),
+        )
+    }
+
     @Test fun parsesSheetCellsAndPersianFinancialNumbers() {
         val result =
             assertIs<ProviderResult.Success<CodalStatementSheet>>(
