@@ -284,7 +284,7 @@ fun NativeHunterScreen(
             val symbols = state.fundamentalSymbols.filter(String::isNotBlank).toSet()
             fundamentalTargets = symbols
             val active = quarterlyLoadingSymbols.count { it in symbols }
-            val capacity = (3 - active).coerceAtLeast(0)
+            // Codal search is serialized and paced; one active symbol avoids a burst of queued requests.\n            val capacity = (1 - active).coerceAtLeast(0)
             val pending =
                 symbols.filterNot {
                     it in fundamentalScanStartedFor || it in quarterlyBySymbol || it in quarterlyErrors
@@ -558,12 +558,16 @@ fun NativeHunterScreen(
                         }
                     }
                     if (!state.loading && fundamentalTargets.isNotEmpty()) {
-                        val finished =
-                            fundamentalTargets.count {
-                                it in quarterlyBySymbol || it in quarterlyErrors
-                            }
+                        val analyzed = fundamentalTargets.count { symbol ->
+                            quarterlyBySymbol[symbol]?.let { it.isComplete } == true
+                        }
+                        val partial = fundamentalTargets.count { symbol ->
+                            quarterlyBySymbol[symbol]?.let { !it.isComplete } == true
+                        }
+                        val failed = fundamentalTargets.count { it in quarterlyErrors }
+                        val finished = analyzed + partial + failed
                         Text(
-                            "مرحله ۳ · بنیادی Codal: $finished از ${fundamentalTargets.size} نماد",
+                            "مرحله ۳ · Codal: تحلیل کامل $analyzed · ناقص $partial · ناموفق $failed · در صف ${(fundamentalTargets.size - finished).coerceAtLeast(0)}",
                             color = if (finished == fundamentalTargets.size) HunterPositive else HunterMuted,
                             fontSize = 12.sp,
                         )
