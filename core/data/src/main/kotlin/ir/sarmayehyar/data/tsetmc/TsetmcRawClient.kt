@@ -79,15 +79,15 @@ class TsetmcRawClient(
                         !hasJsonContentType(response.contentType) ->
                             failure(
                                 ProviderFailureKind.INVALID_PAYLOAD,
-                                "TSETMC returned a non-JSON or unsupported content type",
+                                "TSETMC returned a non-JSON response (${responseSummary(response)})",
                                 at,
                                 retryable = false,
                             )
                         else -> ProviderResult.Success(response.body, at)
                     }
-                408 -> failure(ProviderFailureKind.TIMEOUT, "TSETMC request timed out", at, true)
-                429 -> failure(ProviderFailureKind.RATE_LIMITED, "TSETMC rate limit reached", at, true)
-                401, 403 -> failure(ProviderFailureKind.UNAUTHORIZED, "TSETMC rejected the request", at, false)
+                408 -> failure(ProviderFailureKind.TIMEOUT, "TSETMC request timed out (${responseSummary(response)})", at, true)
+                429 -> failure(ProviderFailureKind.RATE_LIMITED, "TSETMC rate limit reached (${responseSummary(response)})", at, true)
+                401, 403 -> failure(ProviderFailureKind.UNAUTHORIZED, "TSETMC rejected the request (${responseSummary(response)})", at, false)
                 404 -> failure(ProviderFailureKind.NOT_FOUND, "TSETMC endpoint was not found", at, false)
                 in 500..599 ->
                     failure(
@@ -105,17 +105,29 @@ class TsetmcRawClient(
                     )
             }
         } catch (error: SocketTimeoutException) {
-            failure(ProviderFailureKind.TIMEOUT, "TSETMC transport timed out", Instant.now(), true)
+            failure(ProviderFailureKind.TIMEOUT, "TSETMC transport timed out (${exceptionSummary(error)})", Instant.now(), true)
         } catch (error: TimeoutException) {
-            failure(ProviderFailureKind.TIMEOUT, "TSETMC transport timed out", Instant.now(), true)
+            failure(ProviderFailureKind.TIMEOUT, "TSETMC transport timed out (${exceptionSummary(error)})", Instant.now(), true)
         } catch (error: IOException) {
-            failure(ProviderFailureKind.NETWORK, "TSETMC network request failed", Instant.now(), true)
+            failure(ProviderFailureKind.NETWORK, "TSETMC network request failed (${exceptionSummary(error)})", Instant.now(), true)
         } catch (error: InterruptedException) {
             Thread.currentThread().interrupt()
             failure(ProviderFailureKind.UNKNOWN, "TSETMC request was interrupted", Instant.now(), false)
         } catch (error: Exception) {
-            failure(ProviderFailureKind.UNKNOWN, "Unexpected TSETMC transport failure", Instant.now(), false)
+            failure(ProviderFailureKind.UNKNOWN, "Unexpected TSETMC transport failure (${exceptionSummary(error)})", Instant.now(), false)
         }
+    }
+
+    private fun responseSummary(response: TsetmcHttpResponse): String {
+        val mediaType = response.contentType?.substringBefore(';')?.trim()?.takeIf(String::isNotBlank) ?: "unknown-content-type"
+        val bytes = response.body.toByteArray(Charsets.UTF_8).size
+        return "HTTP ${response.statusCode}, $mediaType, $bytes bytes"
+    }
+
+    private fun exceptionSummary(error: Exception): String {
+        val type = error::class.simpleName ?: "Exception"
+        val detail = error.message?.replace(Regex("""[\\r\\n\\t]+"""), " ")?.trim()?.take(120)
+        return if (detail.isNullOrBlank()) type else "$type: $detail"
     }
 
     /**

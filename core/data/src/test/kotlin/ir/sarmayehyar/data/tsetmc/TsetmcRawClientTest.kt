@@ -54,6 +54,8 @@ class TsetmcRawClientTest {
         val failure = assertIs<ProviderResult.Failure>(result)
         assertEquals(ProviderFailureKind.INVALID_PAYLOAD, failure.error.kind)
         assertEquals(false, failure.error.retryable)
+        assertTrue(failure.error.message.contains("text/html"))
+        assertTrue(failure.error.message.contains("HTTP 200"))
     }
 
     @Test
@@ -116,6 +118,8 @@ class TsetmcRawClientTest {
         val result = assertIs<ProviderResult.Failure>(client.get(validUrl))
         assertEquals(ProviderFailureKind.UNAUTHORIZED, result.error.kind)
         assertEquals(false, result.error.retryable)
+        assertTrue(result.error.message.contains("HTTP 403"))
+        assertTrue(result.error.message.contains("application/json"))
     }
 
     @Test
@@ -130,6 +134,7 @@ class TsetmcRawClientTest {
         val client = TsetmcRawClient(TsetmcHttpTransport { throw IOException() })
         val result = assertIs<ProviderResult.Failure>(client.get(validUrl))
         assertEquals(ProviderFailureKind.NETWORK, result.error.kind)
+        assertTrue(result.error.message.contains("IOException"))
     }
 
     @Test
