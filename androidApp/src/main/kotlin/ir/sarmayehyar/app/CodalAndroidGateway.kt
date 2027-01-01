@@ -154,7 +154,7 @@ class CodalAndroidGateway(
             search = search,
             sheets = CodalStatementSheetLoader { url, sheetId -> statementSheets.loadSheet(url, sheetId) },
             maxSearchPages = 100,
-            parallelSheets = 1,
+            parallelSheets = 3,
         )
 
     private data class CachedQuarterlyHistory(
