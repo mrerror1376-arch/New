@@ -32,16 +32,9 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 
-private val MarketWatchSymbols =
-    setOf(
-        "فولاد", "فملی", "شپنا", "شتران", "خودرو",
-        "خساپا", "وبملت", "وتجارت", "شستا", "فارس",
-    )
-
 @Composable
 fun TsetmcMarketWatchScreen(
     gateway: TsetmcAndroidGateway,
-    watchlistOnly: Boolean,
 ) {
     var quotes by remember { mutableStateOf<List<MarketWatchQuote>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -68,9 +61,8 @@ fun TsetmcMarketWatchScreen(
     LaunchedEffect(gateway) { refresh() }
 
     val visibleQuotes =
-        remember(quotes, watchlistOnly) {
-            val selected = if (watchlistOnly) quotes.filter { it.symbol in MarketWatchSymbols } else quotes
-            selected.sortedWith(
+        remember(quotes) {
+            quotes.sortedWith(
                 compareByDescending<MarketWatchQuote> { it.tradedValueRial ?: BigDecimal.ZERO }
                     .thenBy { it.symbol },
             )
@@ -86,13 +78,13 @@ fun TsetmcMarketWatchScreen(
         ) {
             Column {
                 Text(
-                    if (watchlistOnly) "دیده‌بان نمادها" else "نقشه بازار",
+                    "نقشه بازار",
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
                 )
                 Text(
-                    if (watchlistOnly) "۱۰ نماد منتخب · منبع TSETMC" else "نمادهای دارای معامله · منبع TSETMC",
+                    "نمادهای دارای معامله · منبع TSETMC",
                     color = Color.Gray,
                     fontSize = 11.sp,
                 )

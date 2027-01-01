@@ -184,23 +184,7 @@ fun NativeHunterScreen(
                             val history = response.value
                             quarterlyBySymbol = quarterlyBySymbol + (symbol to history)
                             quarterlyWaiters.remove(symbol).orEmpty().forEach { it(history) }
-                            val epsGrowth =
-                                history.takeIf { it.isComplete }
-                                    ?.analysis
-                                    ?.latestEpsYearOverYearGrowthPercent
-                                    ?.toDouble()
-                            val rescored =
-                                state.candidates.map { candidate ->
-                                    if (candidate.symbol == symbol) {
-                                        StockHunterScoring.applyFundamentalScore(candidate, epsGrowth)
-                                    } else {
-                                        candidate
-                                    }
-                                }.sortedWith(
-                                    compareByDescending<StockHunterCandidate> { it.score }
-                                        .thenByDescending { it.turnoverRial },
-                                )
-                            state = state.copy(candidates = rescored)
+
                         }
                         is ProviderResult.Failure -> {
                             quarterlyErrors = quarterlyErrors + (symbol to response.error.message)

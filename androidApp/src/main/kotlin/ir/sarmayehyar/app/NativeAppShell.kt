@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
@@ -40,7 +39,6 @@ private val ShellPanel = Color(0xFF101010)
 private val ShellBorder = Color(0xFF262626)
 private val ShellMuted = Color(0xFF929292)
 private val ShellText = Color(0xFFF4F4F4)
-private val ShellAccent = Color(0xFF00C878)
 
 @Composable
 fun NativeAppShell(
@@ -58,33 +56,29 @@ fun NativeAppShell(
         Column(Modifier.fillMaxSize().background(ShellBackground).statusBarsPadding().navigationBarsPadding()) {
             TickerBar()
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                NativeHunterScreen(
-                    gateway = gateway,
-                    codalGateway = codalGateway,
-                    modifier = if (selectedTool == "hunt") Modifier.fillMaxSize() else Modifier.size(0.dp),
-                    onBack = { selectedTool = null },
-                )
                 when (selectedTool) {
-                    "hunt" -> Unit
+                    "hunt" ->
+                        NativeHunterScreen(
+                            gateway = gateway,
+                            codalGateway = codalGateway,
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = { selectedTool = null },
+                        )
                     "analysis" ->
                         ToolPanel("تحلیل نماد", onBack = { selectedTool = null }) {
                             NativeBourseScreen(gateway, codalGateway)
                         }
                     "suggest" ->
                         ToolPanel("پیشنهادها", onBack = { selectedTool = null }) {
-                            FeatureContent(
-                                "پیشنهادهای معاملاتی",
-                                "تجمیع نتایج دیده‌بان، رادار سقف و آپر؛ بدون ساخت سیگنال از داده ناقص یا قدیمی.",
-                                "مرحله توسعه",
-                            )
+                            NativeSuggestScreen(gateway, codalGateway)
                         }
                     "watchlist" ->
                         ToolPanel("دیده‌بان و هشدار", onBack = { selectedTool = null }) {
-                            TsetmcMarketWatchScreen(gateway, watchlistOnly = true)
+                            NativeWatchlistScreen(gateway)
                         }
                     "marketmap" ->
                         ToolPanel("نقشه حرارتی بازار", onBack = { selectedTool = null }) {
-                            TsetmcMarketWatchScreen(gateway, watchlistOnly = false)
+                            TsetmcMarketWatchScreen(gateway)
                         }
                     "industry" ->
                         ToolPanel("صنایع و شاخص‌های صنعت", onBack = { selectedTool = null }) {
@@ -229,30 +223,5 @@ private fun ToolPanel(
             Text(title, color = ShellText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-    }
-}
-
-@Composable
-private fun FeatureContent(
-    title: String,
-    description: String,
-    status: String,
-) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = ShellPanel,
-            shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, ShellBorder),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title, color = ShellText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(description, color = ShellMuted, fontSize = 14.sp, lineHeight = 21.sp)
-                Text(status, color = ShellAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-        }
     }
 }

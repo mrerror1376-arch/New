@@ -40,6 +40,7 @@ import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsHistoryFeed
 import ir.sarmayehyar.domain.AltmanZone
 import ir.sarmayehyar.domain.MarketCandle
 import ir.sarmayehyar.domain.StockHunterCandidate
+import ir.sarmayehyar.domain.TechnicalIndicators
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -154,7 +155,7 @@ fun NativeStockDetailsScreen(
         highWater = maxOf(highWater, value)
         if (highWater > 0.0) maxDrawdown = minOf(maxDrawdown, value / highWater - 1.0)
     }
-    val rsi = stockRsi(closes)
+    val rsi = TechnicalIndicators.rsi(closes)
     val averageVolume20 = volumes.dropLast(1).takeLast(20).takeIf { it.size == 20 }?.average()
     val volumeRatio = if (averageVolume20 != null && averageVolume20 > 0 && volumes.isNotEmpty()) volumes.last() / averageVolume20 else null
     val recentFlow = clientHistory?.lastOrNull()
@@ -544,29 +545,6 @@ private fun StockPriceChart(values: List<Float>) {
         }
         drawPath(path, StockDetailAccent, style = Stroke(width = 3f))
     }
-}
-
-private fun stockRsi(
-    values: List<Double>,
-    period: Int = 14,
-): Double? {
-    if (values.size <= period) return null
-    var gains = 0.0
-    var losses = 0.0
-    for (index in 1..period) {
-        val change = values[index] - values[index - 1]
-        gains += change.coerceAtLeast(0.0)
-        losses += (-change).coerceAtLeast(0.0)
-    }
-    gains /= period
-    losses /= period
-    for (index in period + 1 until values.size) {
-        val change = values[index] - values[index - 1]
-        gains = (gains * (period - 1) + change.coerceAtLeast(0.0)) / period
-        losses = (losses * (period - 1) + (-change).coerceAtLeast(0.0)) / period
-    }
-    if (gains + losses <= 1e-9) return 50.0
-    return 100.0 * gains / (gains + losses)
 }
 
 private fun stockScore(
