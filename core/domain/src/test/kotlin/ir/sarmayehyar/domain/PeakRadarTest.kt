@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -64,8 +65,14 @@ class PeakRadarTest {
     @Test
     fun invalidOhlcAndOutOfRangeLastPriceAreRejected() {
         val base = List(61) { candle(it, 110, 100) }
-        assertNull(PeakRadar.evaluate(base.dropLast(1) + base.last().copy(high = BigDecimal("90"))))
-        assertNull(PeakRadar.evaluate(base.dropLast(1) + base.last().copy(lastTradePrice = BigDecimal("120"))))
+        assertFailsWith<IllegalArgumentException> {
+            base.last().copy(high = BigDecimal("90"))
+        }
+        assertNull(
+            PeakRadar.evaluate(
+                base.dropLast(1) + base.last().copy(lastTradePrice = BigDecimal("120")),
+            ),
+        )
     }
 
     @Test

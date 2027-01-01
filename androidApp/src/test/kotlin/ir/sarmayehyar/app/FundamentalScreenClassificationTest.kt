@@ -1,8 +1,8 @@
 package ir.sarmayehyar.app
 
 import java.math.BigDecimal
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class FundamentalScreenClassificationTest {
     @Test
