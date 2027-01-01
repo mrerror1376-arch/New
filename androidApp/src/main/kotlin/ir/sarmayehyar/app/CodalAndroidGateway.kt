@@ -163,7 +163,9 @@ class CodalAndroidGateway(
     )
 
     private val quarterlyLock = Any()
-    private val quarterlyCache = ConcurrentHashMap<String, CachedQuarterlyHistory>()\n    private data class CachedQuarterlyFailure(val error: ProviderFailure, val expiresAt: Instant)\n    private val quarterlyFailures = ConcurrentHashMap<String, CachedQuarterlyFailure>()
+    private val quarterlyCache = ConcurrentHashMap<String, CachedQuarterlyHistory>()
+    private data class CachedQuarterlyFailure(val error: ProviderFailure, val expiresAt: Instant)
+    private val quarterlyFailures = ConcurrentHashMap<String, CachedQuarterlyFailure>()
     private val quarterlyInFlight =
         mutableMapOf<String, MutableList<(ProviderResult<CodalQuarterlyFinancialHistory>) -> Unit>>()
     private val closed = AtomicBoolean(false)
@@ -343,7 +345,9 @@ class CodalAndroidGateway(
         )
 
     private companion object {
-        const val QUARTERLY_CACHE_TTL_SECONDS = 21_600L\n        const val TRANSIENT_FAILURE_CACHE_TTL_SECONDS = 120L\n        const val RATE_LIMIT_FAILURE_CACHE_TTL_SECONDS = 600L
+        const val QUARTERLY_CACHE_TTL_SECONDS = 21_600L
+        const val TRANSIENT_FAILURE_CACHE_TTL_SECONDS = 120L
+        const val RATE_LIMIT_FAILURE_CACHE_TTL_SECONDS = 600L
     }
 
     override fun close() {
