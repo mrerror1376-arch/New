@@ -56,7 +56,7 @@ jobs:
                       index += 1
                   if index >= len(lines):
                       raise SystemExit("Unterminated provider smoke Python heredoc")
-                  scripts.append("\\n".join(body) + "\\n")
+                  scripts.append("\n".join(body) + "\n")
               index += 1
           if len(scripts) != 2:
               raise SystemExit(f"Expected 2 embedded provider scripts, found {len(scripts)}")
@@ -89,12 +89,12 @@ jobs:
       - name: Run focused unit tests and Kotlin formatting checks
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --parallel --build-cache --max-workers=2 --continue \\
-            :core:domain:test \\
-            :core:data:test \\
-            :androidApp:testDebugUnitTest \\
-            :core:domain:ktlintCheck \\
-            :core:data:ktlintCheck \\
+          ./gradlew --no-daemon --parallel --build-cache --max-workers=2 --continue \
+            :core:domain:test \
+            :core:data:test \
+            :androidApp:testDebugUnitTest \
+            :core:domain:ktlintCheck \
+            :core:data:ktlintCheck \
             :androidApp:ktlintCheck 2>&1 | tee build.log
 
       - name: Build debug APK for an explicitly requested release check
