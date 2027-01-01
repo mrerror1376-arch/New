@@ -193,7 +193,11 @@ class StockHunterScoringTest {
 
     @Test
     fun decisionExplanationIdentifiesPositiveAndWeakScoreComponents() {
-        val result = StockHunterScoring.evaluate(input())
+        // Keep the relative-strength component deterministically below the weak threshold.
+        val result =
+            StockHunterScoring.evaluate(
+                input().copy(marketAverageOneMonthReturnPercent = 10.0),
+            )
         assertNotNull(result)
         assertTrue(result.decisionExplanation.positiveFactors.isNotEmpty())
         assertTrue(result.decisionExplanation.riskFactors.any { it.contains("قدرت نسبی: مؤلفهٔ تضعیف‌کننده") })
