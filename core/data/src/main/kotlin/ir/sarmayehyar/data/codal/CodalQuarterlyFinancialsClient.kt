@@ -593,8 +593,8 @@ class CodalQuarterlyFinancialsClient(
         val PERIOD_DURATION = Regex("""([0-9]{1,2})\s*ماهه""")
         val REVENUE_LABEL = Regex("""درآمد(?:های)?\s+عملیاتی""")
         val OPERATING_PROFIT_LABEL = Regex("""سود\s*(?:\(\s*زیان\s*\)\s*)?عملیاتی""")
-        val NET_PROFIT_LABEL = Regex("""سود\s*(?:\(\s*زیان\s*\)\s*)?خالص(?:\s+دوره)?""")
+        val NET_PROFIT_LABEL = Regex("""^سود\s*(?:\(\s*زیان\s*\)\s*)?خالص(?:\s+دوره)?$""")
         val WEIGHTED_AVERAGE_SHARES_LABEL = Regex("""میانگین\s+موزون\s+تعداد\s+سهام""")
-        val EPS_LABEL = Regex("""سود\s*(?:\(\s*زیان\s*\)\s*)?(?:پایه\s+)?هر\s+سهم""")
+        val EPS_LABEL = Regex("""^سود\s*(?:\(\s*زیان\s*\)\s*)?پایه\s+هر\s+سهم(?:\s*\([^)]*\))?$""")
     }
 }
