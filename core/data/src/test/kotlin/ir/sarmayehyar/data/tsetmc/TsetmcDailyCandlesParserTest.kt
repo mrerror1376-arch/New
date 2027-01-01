@@ -375,4 +375,58 @@ class TsetmcDailyCandlesParserTest {
             assertIs<ProviderResult.Failure>(negativeVolume).error.kind,
         )
     }
+
+    @Test
+    fun `includes closing price above reported daily high without rejecting history`() {
+        val payload =
+            """
+            {"closingPriceDaily":[{
+              "insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":132,
+              "pDrCotVal":132,
+              "qTotTran5J":9000
+            }]}
+            """.trimIndent()
+
+        val result =
+            assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(
+                parser.parse(payload, code, receivedAt),
+            )
+        val candle = result.value.single()
+        assertEquals(BigDecimal("110"), candle.open)
+        assertEquals(BigDecimal("132"), candle.high)
+        assertEquals(BigDecimal("105"), candle.low)
+        assertEquals(BigDecimal("132"), candle.close)
+    }
+
+    @Test
+    fun `includes closing price below reported daily low without rejecting history`() {
+        val payload =
+            """
+            {"closingPriceDaily":[{
+              "insCode":"46348559193224090",
+              "dEven":20261221,
+              "priceFirst":110,
+              "priceMax":125,
+              "priceMin":105,
+              "pClosing":98,
+              "pDrCotVal":98,
+              "qTotTran5J":9000
+            }]}
+            """.trimIndent()
+
+        val result =
+            assertIs<ProviderResult.Success<List<ir.sarmayehyar.domain.MarketCandle>>>(
+                parser.parse(payload, code, receivedAt),
+            )
+        val candle = result.value.single()
+        assertEquals(BigDecimal("110"), candle.open)
+        assertEquals(BigDecimal("125"), candle.high)
+        assertEquals(BigDecimal("98"), candle.low)
+        assertEquals(BigDecimal("98"), candle.close)
+    }
 }
