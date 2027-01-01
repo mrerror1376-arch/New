@@ -207,48 +207,79 @@ class CodalAndroidGateway(
     ) {
         val normalized = symbol.trim()
         if (normalized.isEmpty()) {
-            submit(callback) { quarterlyFinancials.loadEightQuarters(normalized) }
+            callbackDispatcher(Runnable { callback(failure("نماد معتبر نیست")) })
             return
         }
         val key = normalized.uppercase(java.util.Locale.ROOT)
         var cached: CachedQuarterlyHistory? = null
+        var cachedFailure: CachedQuarterlyFailure? = null
         var shouldStart = false
         synchronized(quarterlyLock) {
+            val now = Instant.now()
             val existing = quarterlyCache[key]
-            if (existing != null && Instant.now().isBefore(existing.expiresAt)) {
-                cached = existing
-            } else {
-                quarterlyCache.remove(key)
-                val callbacks = quarterlyInFlight[key]
-                if (callbacks != null) {
-                    callbacks += callback
-                } else {
-                    quarterlyInFlight[key] = mutableListOf(callback)
-                    shouldStart = true
+            val failed = quarterlyFailures[key]
+            when {
+                existing != null && now.isBefore(existing.expiresAt) -> cached = existing
+                failed != null && now.isBefore(failed.expiresAt) -> cachedFailure = failed
+                else -> {
+                    quarterlyCache.remove(key)
+                    quarterlyFailures.remove(key)
+                    val callbacks = quarterlyInFlight[key]
+                    if (callbacks != null) {
+                        callbacks += callback
+                    } else {
+                        quarterlyInFlight[key] = mutableListOf(callback)
+                        shouldStart = true
+                    }
                 }
             }
         }
         cached?.let { entry ->
-            callbackDispatcher(
-                Runnable {
-                    callback(ProviderResult.Success(entry.value, entry.value.receivedAt))
-                },
-            )
+            callbackDispatcher(Runnable { callback(ProviderResult.Success(entry.value, entry.value.receivedAt)) })
+            return
+        }
+        cachedFailure?.let { entry ->
+            callbackDispatcher(Runnable { callback(ProviderResult.Failure(entry.error)) })
             return
         }
         if (!shouldStart) return
         submit({ result ->
-            val callbacks =
-                synchronized(quarterlyLock) {
-                    if (result is ProviderResult.Success && result.value.isComplete) {
-                        quarterlyCache[key] =
-                            CachedQuarterlyHistory(
+            val callbacks = synchronized(quarterlyLock) {
+                when (result) {
+                    is ProviderResult.Success -> {
+                        if (result.value.isComplete) {
+                            quarterlyFailures.remove(key)
+                            quarterlyCache[key] = CachedQuarterlyHistory(
                                 result.value,
                                 Instant.now().plusSeconds(QUARTERLY_CACHE_TTL_SECONDS),
                             )
+                        } else {
+                            quarterlyFailures[key] = CachedQuarterlyFailure(
+                                ProviderFailure(
+                                    ProviderFailureKind.INVALID_PAYLOAD,
+                                    "Codal history is incomplete; retry is deferred",
+                                    result.receivedAt,
+                                    retryable = false,
+                                ),
+                                Instant.now().plusSeconds(TRANSIENT_FAILURE_CACHE_TTL_SECONDS),
+                            )
+                        }
                     }
-                    quarterlyInFlight.remove(key).orEmpty().toList()
+                    is ProviderResult.Failure -> {
+                        val ttlSeconds =
+                            if (result.error.kind == ProviderFailureKind.RATE_LIMITED) {
+                                RATE_LIMIT_FAILURE_CACHE_TTL_SECONDS
+                            } else {
+                                TRANSIENT_FAILURE_CACHE_TTL_SECONDS
+                            }
+                        quarterlyFailures[key] = CachedQuarterlyFailure(
+                            result.error,
+                            Instant.now().plusSeconds(ttlSeconds),
+                        )
+                    }
                 }
+                quarterlyInFlight.remove(key).orEmpty().toList()
+            }
             callbacks.forEach { it(result) }
         }) { quarterlyFinancials.loadEightQuarters(normalized) }
     }
