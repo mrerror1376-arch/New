@@ -248,35 +248,37 @@ class CodalAndroidGateway(
         submit({ result ->
             val callbacks =
                 synchronized(quarterlyLock) {
-                when (result) {
-                    is ProviderResult.Success -> {
-                        quarterlyFailures.remove(key)
-                        val ttlSeconds =
-                            if (result.value.isComplete) {
-                                QUARTERLY_CACHE_TTL_SECONDS
-                            } else {
-                                TRANSIENT_FAILURE_CACHE_TTL_SECONDS
-                            }
-                        quarterlyCache[key] = CachedQuarterlyHistory(
-                            result.value,
-                            Instant.now().plusSeconds(ttlSeconds),
-                        )
+                    when (result) {
+                        is ProviderResult.Success -> {
+                            quarterlyFailures.remove(key)
+                            val ttlSeconds =
+                                if (result.value.isComplete) {
+                                    QUARTERLY_CACHE_TTL_SECONDS
+                                } else {
+                                    TRANSIENT_FAILURE_CACHE_TTL_SECONDS
+                                }
+                            quarterlyCache[key] =
+                                CachedQuarterlyHistory(
+                                    result.value,
+                                    Instant.now().plusSeconds(ttlSeconds),
+                                )
+                        }
+                        is ProviderResult.Failure -> {
+                            val ttlSeconds =
+                                if (result.error.kind == ProviderFailureKind.RATE_LIMITED) {
+                                    RATE_LIMIT_FAILURE_CACHE_TTL_SECONDS
+                                } else {
+                                    TRANSIENT_FAILURE_CACHE_TTL_SECONDS
+                                }
+                            quarterlyFailures[key] =
+                                CachedQuarterlyFailure(
+                                    result.error,
+                                    Instant.now().plusSeconds(ttlSeconds),
+                                )
+                        }
                     }
-                    is ProviderResult.Failure -> {
-                        val ttlSeconds =
-                            if (result.error.kind == ProviderFailureKind.RATE_LIMITED) {
-                                RATE_LIMIT_FAILURE_CACHE_TTL_SECONDS
-                            } else {
-                                TRANSIENT_FAILURE_CACHE_TTL_SECONDS
-                            }
-                        quarterlyFailures[key] = CachedQuarterlyFailure(
-                            result.error,
-                            Instant.now().plusSeconds(ttlSeconds),
-                        )
-                    }
+                    quarterlyInFlight.remove(key).orEmpty().toList()
                 }
-                quarterlyInFlight.remove(key).orEmpty().toList()
-            }
             callbacks.forEach { it(result) }
         }) { quarterlyFinancials.loadEightQuarters(normalized) }
     }
