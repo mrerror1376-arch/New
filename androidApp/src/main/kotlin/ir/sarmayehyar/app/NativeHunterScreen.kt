@@ -282,10 +282,19 @@ fun NativeHunterScreen(
             val symbols = state.fundamentalSymbols.filter(String::isNotBlank).toSet()
             fundamentalTargets = symbols
             val active = quarterlyLoadingSymbols.count { it in symbols }
-            // Codal search is serialized and paced; one active symbol avoids a burst of queued requests.
-            val capacity = (1 - active).coerceAtLeast(0)
+            // Keep a small amount of cross-symbol work in flight: Codal search remains
+            // serialized/paced by CodalRawClient, while statement-sheet downloads can overlap.
+            // Prefer the current Hunter ranking so scarce Codal capacity serves the strongest
+            // technical candidates first; the remaining eligible symbols are still queued.
+            val capacity = (2 - active).coerceAtLeast(0)
+            val rankedSymbols = state.candidates.asSequence()
+                .map { it.symbol }
+                .filter { it in symbols }
+                .distinct()
+                .toList()
+            val pendingOrder = rankedSymbols + symbols.filterNot { it in rankedSymbols }.sorted()
             val pending =
-                symbols.filterNot {
+                pendingOrder.distinct().filterNot {
                     it in fundamentalScanStartedFor || it in quarterlyBySymbol || it in quarterlyErrors
                 }.take(capacity)
             if (pending.isNotEmpty()) {
