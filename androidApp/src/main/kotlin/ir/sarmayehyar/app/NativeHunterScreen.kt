@@ -287,11 +287,12 @@ fun NativeHunterScreen(
             // Prefer the current Hunter ranking so scarce Codal capacity serves the strongest
             // technical candidates first; the remaining eligible symbols are still queued.
             val capacity = (2 - active).coerceAtLeast(0)
-            val rankedSymbols = state.candidates.asSequence()
-                .map { it.symbol }
-                .filter { it in symbols }
-                .distinct()
-                .toList()
+            val rankedSymbols =
+                state.candidates.asSequence()
+                    .map { it.symbol }
+                    .filter { it in symbols }
+                    .distinct()
+                    .toList()
             val pendingOrder = rankedSymbols + symbols.filterNot { it in rankedSymbols }.sorted()
             val pending =
                 pendingOrder.distinct().filterNot {
