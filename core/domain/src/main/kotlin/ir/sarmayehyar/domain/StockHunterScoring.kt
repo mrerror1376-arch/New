@@ -601,12 +601,7 @@ object StockHunterScoring {
         val candles = input.candles.filter { it.volume > 0 }.sortedBy { it.closeTime }
         if (input.symbol.isBlank() || candles.size < input.horizon.minimumHistory) return null
         if (candles.any { it.instrumentId != input.instrumentId || it.interval != CandleInterval.ONE_DAY }) return null
-        if (candles.zipWithNext().any { (a, b) ->
-                !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
-            }
-        ) {
-            return null
-        }
+        if (!candles.hasValidCandleOrdering()) return null
         if (candles.any { candle ->
                 val open = candle.open.toDouble()
                 val high = candle.high.toDouble()

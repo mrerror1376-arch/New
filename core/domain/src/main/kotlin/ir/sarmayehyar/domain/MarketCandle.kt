@@ -63,3 +63,12 @@ enum class CandleInterval {
     ONE_DAY,
     ONE_WEEK,
 }
+
+/**
+ * Returns whether consecutive candles are strictly ordered and do not overlap.
+ * Callers remain responsible for validating instrument and interval consistency.
+ */
+fun List<MarketCandle>.hasValidCandleOrdering(): Boolean =
+    zipWithNext().all { (previous, next) ->
+        next.closeTime.isAfter(previous.closeTime) && !next.openTime.isBefore(previous.closeTime)
+    }

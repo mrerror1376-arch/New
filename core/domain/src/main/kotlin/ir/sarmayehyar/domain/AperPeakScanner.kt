@@ -48,13 +48,7 @@ object AperPeakScanner {
         ) {
             return null
         }
-        if (
-            history.zipWithNext().any { (a, b) ->
-                !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
-            }
-        ) {
-            return null
-        }
+        if (!history.hasValidCandleOrdering()) return null
 
         val selected = if (lookback.sessions > 0) history.takeLast(lookback.sessions) else history
         if (selected.size < MINIMUM_HISTORY) return null

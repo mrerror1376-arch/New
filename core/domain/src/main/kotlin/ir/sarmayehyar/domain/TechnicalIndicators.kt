@@ -155,12 +155,7 @@ object TechnicalIndicators {
         if (period <= 0 || candles.size < period + 1) return null
         val first = candles.first()
         if (candles.any { it.instrumentId != first.instrumentId || it.interval != first.interval }) return null
-        if (candles.zipWithNext().any { (a, b) ->
-                !b.closeTime.isAfter(a.closeTime) || b.openTime.isBefore(a.closeTime)
-            }
-        ) {
-            return null
-        }
+        if (!candles.hasValidCandleOrdering()) return null
         val ranges = ArrayList<Double>(candles.size - 1)
         for (i in 1 until candles.size) {
             val current = candles[i]

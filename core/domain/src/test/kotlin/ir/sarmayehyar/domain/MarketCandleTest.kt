@@ -34,6 +34,25 @@ class MarketCandleTest {
     }
 
     @Test
+    fun `validates chronological non-overlapping candle sequences`() {
+        val first = candle()
+        val second =
+            first.copy(
+                openTime = first.closeTime,
+                closeTime = first.closeTime.plusSeconds(86_400),
+            )
+        val overlapping =
+            second.copy(
+                openTime = first.closeTime.minusSeconds(1),
+                closeTime = second.closeTime.minusSeconds(1),
+            )
+
+        kotlin.test.assertTrue(listOf(first, second).hasValidCandleOrdering())
+        kotlin.test.assertFalse(listOf(first, overlapping).hasValidCandleOrdering())
+        kotlin.test.assertFalse(listOf(second, first).hasValidCandleOrdering())
+    }
+
+    @Test
     fun `rejects inverted high and low`() {
         assertFailsWith<IllegalArgumentException> {
             candle(high = "97", low = "98")
