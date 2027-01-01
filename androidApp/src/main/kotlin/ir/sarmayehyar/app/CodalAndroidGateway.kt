@@ -164,7 +164,9 @@ class CodalAndroidGateway(
 
     private val quarterlyLock = Any()
     private val quarterlyCache = ConcurrentHashMap<String, CachedQuarterlyHistory>()
+
     private data class CachedQuarterlyFailure(val error: ProviderFailure, val expiresAt: Instant)
+
     private val quarterlyFailures = ConcurrentHashMap<String, CachedQuarterlyFailure>()
     private val quarterlyInFlight =
         mutableMapOf<String, MutableList<(ProviderResult<CodalQuarterlyFinancialHistory>) -> Unit>>()
@@ -244,13 +246,17 @@ class CodalAndroidGateway(
         }
         if (!shouldStart) return
         submit({ result ->
-            val callbacks = synchronized(quarterlyLock) {
+            val callbacks =
+                synchronized(quarterlyLock) {
                 when (result) {
                     is ProviderResult.Success -> {
                         quarterlyFailures.remove(key)
                         val ttlSeconds =
-                            if (result.value.isComplete) QUARTERLY_CACHE_TTL_SECONDS
-                            else TRANSIENT_FAILURE_CACHE_TTL_SECONDS
+                            if (result.value.isComplete) {
+                                QUARTERLY_CACHE_TTL_SECONDS
+                            } else {
+                                TRANSIENT_FAILURE_CACHE_TTL_SECONDS
+                            }
                         quarterlyCache[key] = CachedQuarterlyHistory(
                             result.value,
                             Instant.now().plusSeconds(ttlSeconds),
