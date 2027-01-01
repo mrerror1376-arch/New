@@ -196,7 +196,7 @@ class StockHunterScoringTest {
         val result = StockHunterScoring.evaluate(input())
         assertNotNull(result)
         assertTrue(result.decisionExplanation.positiveFactors.isNotEmpty())
-        assertTrue(result.decisionExplanation.riskFactors.any { it.contains("قدرت نسبی خنثی") })
+        assertTrue(result.decisionExplanation.riskFactors.any { it.contains("قدرت نسبی: مؤلفهٔ تضعیف‌کننده") })
         assertTrue(result.decisionExplanation.invalidationConditions.any { it.contains("حد زیان محاسباتی") })
     }
 
