@@ -24,6 +24,7 @@ import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcBestLimitsProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcCandleHistoryProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcClientTypeHistoryProvider
+import ir.sarmayehyar.data.tsetmc.TsetmcCurrentClientTypeProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcIndustryIndexProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentDetailsProvider
 import ir.sarmayehyar.data.tsetmc.TsetmcInstrumentSearchProvider
@@ -71,6 +72,7 @@ class TsetmcAndroidGateway(
     private val candleHistoryProvider: CandleHistoryProvider = TsetmcCandleHistoryProvider(client)
     private val intradayCandleHistoryProvider = TsetmcIntradayCandleHistoryProvider(client)
     private val clientTypeHistoryProvider: ClientTypeHistoryProvider = TsetmcClientTypeHistoryProvider(client)
+    private val currentClientTypeProvider = TsetmcCurrentClientTypeProvider(client)
     private val snapshotProvider: MarketSnapshotProvider = TsetmcMarketSnapshotProvider(client)
     private val marketWatchProvider: MarketWatchProvider = TsetmcMarketWatchProvider(client)
     private val tradingStatusProvider = TsetmcTradingStatusProvider(client)
@@ -207,44 +209,44 @@ class TsetmcAndroidGateway(
         quote: MarketWatchQuote,
         callback: (ProviderResult<HunterFlow>) -> Unit,
     ) = submit(callback) {
-        // The current snapshot has no trading date and may contain all-zero values
-        // outside market hours. Hunter scoring must use the latest dated daily row.
-        val throughDate = quote.receivedAt.atZone(ZoneId.of("Asia/Tehran")).toLocalDate()
-        when (
-            val result =
-                clientTypeHistoryProvider.fetchClientTypeHistory(
-                    ClientTypeHistoryQuery(quote.instrumentId, throughDate.minusDays(14), throughDate),
-                )
-        ) {
-            is ProviderResult.Failure -> result
-            is ProviderResult.Success -> {
-                val latest =
-                    result.value.asSequence()
-                        .filter { !it.tradingDate.isAfter(throughDate) }
-                        .filter { !it.tradingDate.isBefore(throughDate.minusDays(14)) }
-                        .maxByOrNull { it.tradingDate }
-                if (latest == null) {
-                    ProviderResult.Failure(
-                        ProviderFailure(
-                            ProviderFailureKind.NOT_FOUND,
-                            "TSETMC has no dated client-type activity in the recent trading window",
-                            result.receivedAt,
-                            false,
-                        ),
-                    )
-                } else {
+        // Use the live GetClientType snapshot only. Daily history is deliberately
+        // not a fallback: its latest row may belong to the previous session.
+        val eventDate = quote.eventDate
+        val tradingDate =
+            eventDate?.takeIf { it in 19000101..99991231 }?.let { value ->
+                runCatching {
+                    LocalDate.of(value / 10_000, (value / 100) % 100, value % 100)
+                }.getOrNull()
+            }
+        val price = quote.lastTradePrice ?: quote.closingPrice
+        if (tradingDate == null || price == null || price.signum() <= 0) {
+            ProviderResult.Failure(
+                ProviderFailure(
+                    ProviderFailureKind.INVALID_PAYLOAD,
+                    "Live client flow requires a valid same-session market-watch date and price",
+                    quote.receivedAt,
+                    false,
+                ),
+            )
+        } else {
+            when (val result = currentClientTypeProvider.fetchCurrentClientType(quote.instrumentId)) {
+                is ProviderResult.Failure -> result
+                is ProviderResult.Success -> {
+                    val snapshot = result.value
+                    val buyValue = snapshot.naturalBuyVolume.multiply(price)
+                    val sellValue = snapshot.naturalSellVolume.multiply(price)
                     try {
                         ProviderResult.Success(
                             HunterFlow(
-                                individualBuyVolume = latest.naturalBuyVolume.longValueExact(),
-                                individualSellVolume = latest.naturalSellVolume.longValueExact(),
-                                individualBuyCount = latest.naturalBuyCount.toIntExact(),
-                                individualSellCount = latest.naturalSellCount.toIntExact(),
-                                individualBuyValueRial = latest.naturalBuyValue,
-                                individualSellValueRial = latest.naturalSellValue,
-                                tradingDate = latest.tradingDate,
-                                source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
-                                valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
+                                individualBuyVolume = snapshot.naturalBuyVolume.longValueExact(),
+                                individualSellVolume = snapshot.naturalSellVolume.longValueExact(),
+                                individualBuyCount = snapshot.naturalBuyCount.toIntExact(),
+                                individualSellCount = snapshot.naturalSellCount.toIntExact(),
+                                individualBuyValueRial = buyValue,
+                                individualSellValueRial = sellValue,
+                                tradingDate = tradingDate,
+                                source = HunterFlowSource.CURRENT_CLIENT_TYPE_SNAPSHOT,
+                                valueBasis = HunterFlowValueBasis.ESTIMATED_FROM_VOLUME_AND_PRICE,
                             ),
                             result.receivedAt,
                         )
@@ -252,7 +254,7 @@ class TsetmcAndroidGateway(
                         ProviderResult.Failure(
                             ProviderFailure(
                                 ProviderFailureKind.INVALID_PAYLOAD,
-                                "TSETMC client-type history exceeds supported numeric range",
+                                "TSETMC live client-type snapshot exceeds supported numeric range",
                                 result.receivedAt,
                                 false,
                             ),

@@ -48,6 +48,13 @@ fun interface HunterScanTimeoutScheduler {
 
 private fun neutralHunterFlow() = HunterFlow(0L, 0L, 0, 0)
 
+private fun itemTradingDate(eventDate: Int?): LocalDate? =
+    eventDate?.takeIf { it in 19000101..99991231 }?.let { value ->
+        runCatching {
+            LocalDate.of(value / 10_000, (value / 100) % 100, value % 100)
+        }.getOrNull()
+    }
+
 private fun Long.toIntExact(): Int {
     if (this < 0L || this > Int.MAX_VALUE) throw ArithmeticException("Count outside Int range")
     return toInt()
@@ -119,49 +126,24 @@ interface HunterScanGateway {
     )
 
     /**
-     * Current-day client activity, matching Accuracy's GetClientType snapshot.
-     * The default adapter is retained for lightweight fake gateways in tests;
-     * Android overrides it with the live snapshot endpoint.
+     * The default adapter must not silently substitute the last historical row
+     * for a live snapshot. Gateways without a live implementation report missing
+     * data; Hunter then neutralizes only the flow component.
      */
     fun fetchCurrentClientFlow(
         quote: MarketWatchQuote,
         callback: (ProviderResult<HunterFlow>) -> Unit,
     ) {
-        val throughDate =
-            quote.receivedAt.atZone(ZoneId.of("Asia/Tehran")).toLocalDate()
-        fetchClientTypeHistory(quote.instrumentId, throughDate.minusDays(14), throughDate) { result ->
-            val receivedAt =
-                when (result) {
-                    is ProviderResult.Success -> result.receivedAt
-                    is ProviderResult.Failure -> result.error.occurredAt
-                }
-            val latest =
-                (result as? ProviderResult.Success)?.value?.asSequence()
-                    ?.filter { !it.tradingDate.isAfter(throughDate) }
-                    ?.filter { !it.tradingDate.isBefore(throughDate.minusDays(10)) }
-                    ?.maxByOrNull { it.tradingDate }
-            val flow =
-                try {
-                    if (latest == null) {
-                        neutralHunterFlow()
-                    } else {
-                        HunterFlow(
-                            individualBuyVolume = latest.naturalBuyVolume.longValueExact(),
-                            individualSellVolume = latest.naturalSellVolume.longValueExact(),
-                            individualBuyCount = latest.naturalBuyCount.toIntExact(),
-                            individualSellCount = latest.naturalSellCount.toIntExact(),
-                            individualBuyValueRial = latest.naturalBuyValue,
-                            individualSellValueRial = latest.naturalSellValue,
-                            tradingDate = latest.tradingDate,
-                            source = HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY,
-                            valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
-                        )
-                    }
-                } catch (_: ArithmeticException) {
-                    neutralHunterFlow()
-                }
-            callback(ProviderResult.Success(flow, receivedAt))
-        }
+        callback(
+            ProviderResult.Failure(
+                ProviderFailure(
+                    ProviderFailureKind.PROVIDER_UNAVAILABLE,
+                    "Live same-session client-flow snapshot is unavailable",
+                    quote.receivedAt,
+                    false,
+                ),
+            ),
+        )
     }
 
     fun fetchIntradayIntervals(
@@ -758,11 +740,18 @@ class HunterScanController(
                                                             is ProviderResult.Success -> flowResult.receivedAt
                                                             is ProviderResult.Failure -> flowResult.error.occurredAt
                                                         }
-                                                    val flow =
+                                                    val receivedFlow =
                                                         when (flowResult) {
                                                             is ProviderResult.Success -> flowResult.value
                                                             is ProviderResult.Failure -> neutralHunterFlow()
                                                         }
+                                                    val quoteTradingDate =
+                                                        itemTradingDate(quote.eventDate)
+                                                    val flow =
+                                                        receivedFlow.takeIf {
+                                                            it.tradingDate != null &&
+                                                                it.tradingDate == quoteTradingDate
+                                                        } ?: neutralHunterFlow()
                                                     raw +=
                                                         RawCandidate(
                                                             quote = quote,

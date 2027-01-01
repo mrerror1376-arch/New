@@ -121,50 +121,22 @@ class TsetmcAndroidGatewayTest {
     }
 
     @Test
-    fun hunterFlowUsesLatestDatedClientTypeHistoryAndProviderReportedValues() {
+    fun hunterFlowUsesLiveSameSessionClientTypeSnapshotAndNeverDailyHistory() {
         val worker = Executors.newSingleThreadExecutor()
+        var requestedUrl: String? = null
         val client =
             TsetmcRawClient(
-                TsetmcHttpTransport {
+                TsetmcHttpTransport { url ->
+                    requestedUrl = url
                     TsetmcHttpResponse(
                         200,
                         """
-                        {
-                          "clientType": [
-                            {
-                              "insCode": "46348559193224090",
-                              "recDate": 20261222,
-                              "buy_I_Volume": 900,
-                              "buy_N_Volume": 300,
-                              "sell_I_Volume": 700,
-                              "sell_N_Volume": 200,
-                              "buy_I_Value": 90000,
-                              "buy_N_Value": 30000,
-                              "sell_I_Value": 70000,
-                              "sell_N_Value": 20000,
-                              "buy_I_Count": 9,
-                              "buy_N_Count": 3,
-                              "sell_I_Count": 7,
-                              "sell_N_Count": 2
-                            },
-                            {
-                              "insCode": "46348559193224090",
-                              "recDate": 20261223,
-                              "buy_I_Volume": 1200,
-                              "buy_N_Volume": 300,
-                              "sell_I_Volume": 800,
-                              "sell_N_Volume": 200,
-                              "buy_I_Value": 135000,
-                              "buy_N_Value": 30000,
-                              "sell_I_Value": 85000,
-                              "sell_N_Value": 20000,
-                              "buy_I_Count": 12,
-                              "buy_N_Count": 3,
-                              "sell_I_Count": 8,
-                              "sell_N_Count": 2
-                            }
-                          ]
-                        }
+                        {"clientType":{
+                          "buy_I_Volume":1200,"buy_N_Volume":300,
+                          "sell_I_Volume":800,"sell_N_Volume":200,
+                          "buy_CountI":12,"buy_CountN":3,
+                          "sell_CountI":8,"sell_CountN":2
+                        }}
                         """.trimIndent(),
                         Instant.parse("2026-12-23T09:00:00Z"),
                         "application/json",
@@ -205,15 +177,19 @@ class TsetmcAndroidGatewayTest {
                 result = it
                 completed.countDown()
             }
-            assertTrue("Dated client-type history should complete", completed.await(5, TimeUnit.SECONDS))
+            assertTrue("Live client-type snapshot should complete", completed.await(5, TimeUnit.SECONDS))
+            assertEquals(
+                "https://cdn.tsetmc.com/api/ClientType/GetClientType/46348559193224090/1/0",
+                requestedUrl,
+            )
             val flow = (result as ProviderResult.Success).value
-            assertEquals(java.time.LocalDate.parse("2026-12-23"), flow.tradingDate)
-            assertEquals(HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY, flow.source)
-            assertEquals(HunterFlowValueBasis.PROVIDER_REPORTED, flow.valueBasis)
+            assertEquals(LocalDate.parse("2026-12-23"), flow.tradingDate)
+            assertEquals(HunterFlowSource.CURRENT_CLIENT_TYPE_SNAPSHOT, flow.source)
+            assertEquals(HunterFlowValueBasis.ESTIMATED_FROM_VOLUME_AND_PRICE, flow.valueBasis)
             assertEquals(1200L, flow.individualBuyVolume)
             assertEquals(800L, flow.individualSellVolume)
-            assertEquals(BigDecimal("135000"), flow.individualBuyValueRial)
-            assertEquals(BigDecimal("85000"), flow.individualSellValueRial)
+            assertEquals(BigDecimal("120000"), flow.individualBuyValueRial)
+            assertEquals(BigDecimal("80000"), flow.individualSellValueRial)
         } finally {
             gateway.close()
         }
