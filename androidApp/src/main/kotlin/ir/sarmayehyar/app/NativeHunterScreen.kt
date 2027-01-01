@@ -243,124 +243,13 @@ fun NativeHunterScreen(
         fundamentalScanStartedFor = emptySet()
         fundamentalFirstError = null
         fundamentalFirstProgress = ""
-        if (selectedScanOrder == HunterScanOrder.TECHNICAL_FIRST || selectedInstrumentKind != MarketInstrumentKind.COMMON_STOCK) {
-            fundamentalFirstGeneration++
-            preparingFundamentalFirst = false
-            beginTechnicalScan()
-            return
-        }
-        val token = ++fundamentalFirstGeneration
-        preparingFundamentalFirst = true
-        state = HunterScanUiState()
-        fundamentalFirstProgress = "دریافت فهرست کامل نمادهای بازار..."
-        val requestCompleted = AtomicBoolean(false)
-        lateinit var marketWatchTimeout: Runnable
-        marketWatchTimeout =
-            Runnable {
-                if (requestCompleted.compareAndSet(false, true) &&
-                    screenActive && token == fundamentalFirstGeneration
-                ) {
-                    if (fundamentalMarketWatchTimeout === marketWatchTimeout) {
-                        fundamentalMarketWatchTimeout = null
-                    }
-                    preparingFundamentalFirst = false
-                    fundamentalFirstError = "مهلت دریافت فهرست بازار به پایان رسید؛ اسکن بنیادی اجرا نشد."
-                }
-            }
-        fundamentalMarketWatchTimeout = marketWatchTimeout
-        mainHandler.postDelayed(marketWatchTimeout, 25_000L)
-        try {
-            gateway.fetchMarketWatch(MarketWatchQuery(showTraded = false)) { marketResult ->
-                if (!requestCompleted.compareAndSet(false, true)) return@fetchMarketWatch
-                mainHandler.removeCallbacks(marketWatchTimeout)
-                if (fundamentalMarketWatchTimeout === marketWatchTimeout) {
-                    fundamentalMarketWatchTimeout = null
-                }
-                if (!screenActive || token != fundamentalFirstGeneration) return@fetchMarketWatch
-                when (marketResult) {
-                    is ProviderResult.Failure -> {
-                        preparingFundamentalFirst = false
-                        fundamentalFirstError = "دریافت فهرست بازار ناموفق بود: " + marketResult.error.message
-                    }
-                    is ProviderResult.Success -> {
-                        val symbols =
-                            marketResult.value.filter { it.instrumentKind == MarketInstrumentKind.COMMON_STOCK }
-                                .map { it.symbol.trim() }
-                                .filter(String::isNotBlank)
-                                .distinct()
-                        if (symbols.isEmpty()) {
-                            preparingFundamentalFirst = false
-                            fundamentalFirstError = "فهرست بازار خالی است؛ غربال بنیادی اجرا نشد."
-                            return@fetchMarketWatch
-                        }
-                        fundamentalTargets = symbols.toSet()
-                        fundamentalScanStartedFor = symbols.toSet()
-                        var next = 0
-                        var active = 0
-                        var completed = 0
-                        var accepted = 0
-                        var borderline = 0
-                        var rejected = 0
-                        var unavailable = 0
-                        val allowed = linkedSetOf<String>()
-                        lateinit var pump: () -> Unit
-                        pump = {
-                            if (screenActive && token == fundamentalFirstGeneration) {
-                                while (active < 3 && next < symbols.size) {
-                                    val symbol = symbols[next++]
-                                    active++
-                                    loadQuarterlyFinancials(symbol) { history ->
-                                        if (screenActive && token == fundamentalFirstGeneration) {
-                                            active--
-                                            completed++
-                                            val screeningResult =
-                                                history?.let(::classifyFundamentalHistory)
-                                                    ?: FundamentalScreenResult.UNAVAILABLE
-                                            when (screeningResult) {
-                                                FundamentalScreenResult.ACCEPTED -> {
-                                                    accepted++
-                                                    allowed.add(symbol)
-                                                }
-                                                FundamentalScreenResult.BORDERLINE -> {
-                                                    borderline++
-                                                    allowed.add(symbol)
-                                                }
-                                                FundamentalScreenResult.REJECTED -> rejected++
-                                                FundamentalScreenResult.UNAVAILABLE -> {
-                                                    unavailable++
-                                                    // Unknown Codal data is not a negative fundamental verdict.
-                                                    // Keep the symbol eligible for technical analysis, but report it separately.
-                                                    allowed.add(symbol)
-                                                }
-                                            }
-                                            fundamentalFirstProgress =
-                                                "غربال بنیادی: $completed از ${symbols.size} · " +
-                                                "قبول $accepted · مرزی $borderline · رد $rejected · نامشخص $unavailable"
-                                            if (completed == symbols.size && active == 0) {
-                                                preparingFundamentalFirst = false
-                                                beginTechnicalScan(allowed)
-                                            } else {
-                                                pump()
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        pump()
-                    }
-                }
-            }
-        } catch (_: Exception) {
-            if (requestCompleted.compareAndSet(false, true)) {
-                mainHandler.removeCallbacks(marketWatchTimeout)
-                if (fundamentalMarketWatchTimeout === marketWatchTimeout) {
-                    fundamentalMarketWatchTimeout = null
-                }
-                preparingFundamentalFirst = false
-                fundamentalFirstError = "شروع دریافت فهرست بازار ناموفق بود؛ اسکن بنیادی اجرا نشد."
-            }
-        }
+
+        // Never hold the market scan behind eight-quarter Codal downloads for the
+        // entire market. Technical screening identifies the smaller candidate set;
+        // Stage 3 then enriches those candidates with Codal data in a bounded queue.
+        fundamentalFirstGeneration++
+        preparingFundamentalFirst = false
+        beginTechnicalScan()
     }
     DisposableEffect(controller) {
         screenGeneration += 1
