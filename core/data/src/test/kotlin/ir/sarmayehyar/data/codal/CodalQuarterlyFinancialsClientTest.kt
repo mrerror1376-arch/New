@@ -78,6 +78,44 @@ class CodalQuarterlyFinancialsClientTest {
     )
 
     @Test
+    fun extractsFinalNetProfitAndBasicEpsWithoutConfusingSimilarRows() {
+        val report = filing(1, "1405/06/31", "1405/07/10")
+        val statement =
+            CodalStatementSheet(
+                sheetId = 1,
+                cells =
+                    listOf(
+                        CodalStatementCell(0, 0, 0, "سود (زیان) خالص عملیات در حال تداوم"),
+                        CodalStatementCell(0, 0, 1, "90"),
+                        CodalStatementCell(0, 1, 0, "سود (زیان) خالص عملیات متوقف شده"),
+                        CodalStatementCell(0, 1, 1, "10"),
+                        CodalStatementCell(0, 2, 0, "سود (زیان) خالص"),
+                        CodalStatementCell(0, 2, 1, "100"),
+                        CodalStatementCell(0, 3, 0, "سود خالص هر سهم"),
+                        CodalStatementCell(0, 3, 1, "306"),
+                        CodalStatementCell(0, 4, 0, "سود (زیان) پایه هر سهم (ریال)"),
+                        CodalStatementCell(0, 4, 1, "0"),
+                        CodalStatementCell(0, 5, 0, "میانگین موزون تعداد سهام"),
+                        CodalStatementCell(0, 5, 1, "100"),
+                    ),
+            )
+        val history =
+            assertIs<ProviderResult.Success<CodalQuarterlyFinancialHistory>>(
+                CodalQuarterlyFinancialsClient(
+                    CodalDisclosureSearchPageProvider {
+                        ProviderResult.Success(page(1, 1, listOf(report)), at)
+                    },
+                    CodalStatementSheetLoader { _, _ -> ProviderResult.Success(statement, at) },
+                ).load("فولاد", requiredQuarters = 2),
+            ).value
+
+        val financials = history.reports.single().financials
+        assertEquals(BigDecimal("100"), financials?.netProfit)
+        assertEquals(BigDecimal("0"), financials?.earningsPerShare)
+        assertNull(history.reports.single().sheetFailure)
+    }
+
+    @Test
     fun loadsAnnualBalanceIncomeAndCashFlowSheetsForFinancialHealth() {
         val annualFiling =
             filing(
