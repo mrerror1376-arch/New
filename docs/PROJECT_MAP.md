@@ -3,7 +3,7 @@
 > Purpose: a shared, low-cost navigation index for the maintainer and AI collaborators.
 > Repository: `mrerror1376-arch/New`
 > Active branch: `rebuild/bourse-only`
-> Last tree inventory: 2026-12-25
+> Last tree inventory: 2027-01-01
 > This map describes the repository tree at the inventory commit. If a change adds, removes, or moves files, update this document in the same change.
 
 ## 1. Product boundary
@@ -30,6 +30,7 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 .
 ├── .github/workflows/
 │   ├── ci.yml
+│   ├── ktlint-format.yml
 │   └── provider-smoke.yml
 ├── androidApp/
 │   ├── build.gradle.kts
@@ -68,6 +69,7 @@ Root Gradle files: `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties
 │   │       │   ├── MarketObservation.kt
 │   │       │   ├── MarketSnapshot.kt
 │   │       │   ├── PeakRadar.kt
+│   │       │   ├── PortfolioValuation.kt
 │   │       │   ├── OrderBook.kt
 │   │       │   ├── FinancialHealthScoring.kt
 │   │       │   ├── QuarterlyProfitabilityAnalyzer.kt
