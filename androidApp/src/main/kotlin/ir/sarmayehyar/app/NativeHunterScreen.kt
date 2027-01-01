@@ -284,7 +284,8 @@ fun NativeHunterScreen(
             val symbols = state.fundamentalSymbols.filter(String::isNotBlank).toSet()
             fundamentalTargets = symbols
             val active = quarterlyLoadingSymbols.count { it in symbols }
-            // Codal search is serialized and paced; one active symbol avoids a burst of queued requests.\n            val capacity = (1 - active).coerceAtLeast(0)
+            // Codal search is serialized and paced; one active symbol avoids a burst of queued requests.
+            val capacity = (1 - active).coerceAtLeast(0)
             val pending =
                 symbols.filterNot {
                     it in fundamentalScanStartedFor || it in quarterlyBySymbol || it in quarterlyErrors
