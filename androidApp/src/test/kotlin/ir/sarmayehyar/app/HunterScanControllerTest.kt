@@ -122,7 +122,7 @@ class HunterScanControllerTest {
         assertEquals(now, provenance.candlesReceivedAt)
         assertEquals(now, provenance.clientFlowReceivedAt)
         assertEquals(LocalDate.parse("2026-12-23"), provenance.clientFlowTradingDate)
-        assertEquals(HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY, provenance.clientFlowSource)
+        assertEquals(HunterFlowSource.CURRENT_CLIENT_TYPE_SNAPSHOT, provenance.clientFlowSource)
         assertEquals(HunterFlowValueBasis.PROVIDER_REPORTED, provenance.clientFlowValueBasis)
         assertFalse(states.last().loading)
     }
@@ -150,7 +150,7 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun clientFlowTradingDateComesFromItsDailyRowNotMarketWatchEventDate() {
+    fun priorSessionClientFlowIsNotPairedWithLiveMarketWatchPrice() {
         val gateway =
             FakeHunterGateway().apply {
                 flowOverride =
