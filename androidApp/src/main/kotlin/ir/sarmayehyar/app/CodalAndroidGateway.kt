@@ -247,23 +247,14 @@ class CodalAndroidGateway(
             val callbacks = synchronized(quarterlyLock) {
                 when (result) {
                     is ProviderResult.Success -> {
-                        if (result.value.isComplete) {
-                            quarterlyFailures.remove(key)
-                            quarterlyCache[key] = CachedQuarterlyHistory(
-                                result.value,
-                                Instant.now().plusSeconds(QUARTERLY_CACHE_TTL_SECONDS),
-                            )
-                        } else {
-                            quarterlyFailures[key] = CachedQuarterlyFailure(
-                                ProviderFailure(
-                                    ProviderFailureKind.INVALID_PAYLOAD,
-                                    "Codal history is incomplete; retry is deferred",
-                                    result.receivedAt,
-                                    retryable = false,
-                                ),
-                                Instant.now().plusSeconds(TRANSIENT_FAILURE_CACHE_TTL_SECONDS),
-                            )
-                        }
+                        quarterlyFailures.remove(key)
+                        val ttlSeconds =
+                            if (result.value.isComplete) QUARTERLY_CACHE_TTL_SECONDS
+                            else TRANSIENT_FAILURE_CACHE_TTL_SECONDS
+                        quarterlyCache[key] = CachedQuarterlyHistory(
+                            result.value,
+                            Instant.now().plusSeconds(ttlSeconds),
+                        )
                     }
                     is ProviderResult.Failure -> {
                         val ttlSeconds =
