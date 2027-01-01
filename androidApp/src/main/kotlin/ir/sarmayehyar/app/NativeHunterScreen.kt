@@ -184,7 +184,6 @@ fun NativeHunterScreen(
                             val history = response.value
                             quarterlyBySymbol = quarterlyBySymbol + (symbol to history)
                             quarterlyWaiters.remove(symbol).orEmpty().forEach { it(history) }
-
                         }
                         is ProviderResult.Failure -> {
                             quarterlyErrors = quarterlyErrors + (symbol to response.error.message)

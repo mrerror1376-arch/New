@@ -85,9 +85,27 @@ class TsetmcRawClient(
                             )
                         else -> ProviderResult.Success(response.body, at)
                     }
-                408 -> failure(ProviderFailureKind.TIMEOUT, "TSETMC request timed out (${responseSummary(response)})", at, true)
-                429 -> failure(ProviderFailureKind.RATE_LIMITED, "TSETMC rate limit reached (${responseSummary(response)})", at, true)
-                401, 403 -> failure(ProviderFailureKind.UNAUTHORIZED, "TSETMC rejected the request (${responseSummary(response)})", at, false)
+                408 ->
+                    failure(
+                        ProviderFailureKind.TIMEOUT,
+                        "TSETMC request timed out (${responseSummary(response)})",
+                        at,
+                        true,
+                    )
+                429 ->
+                    failure(
+                        ProviderFailureKind.RATE_LIMITED,
+                        "TSETMC rate limit reached (${responseSummary(response)})",
+                        at,
+                        true,
+                    )
+                401, 403 ->
+                    failure(
+                        ProviderFailureKind.UNAUTHORIZED,
+                        "TSETMC rejected the request (${responseSummary(response)})",
+                        at,
+                        false,
+                    )
                 404 -> failure(ProviderFailureKind.NOT_FOUND, "TSETMC endpoint was not found", at, false)
                 in 500..599 ->
                     failure(
@@ -105,11 +123,21 @@ class TsetmcRawClient(
                     )
             }
         } catch (error: SocketTimeoutException) {
-            failure(ProviderFailureKind.TIMEOUT, "TSETMC transport timed out (${exceptionSummary(error)})", Instant.now(), true)
+            failure(
+                ProviderFailureKind.TIMEOUT,
+                "TSETMC transport timed out (${exceptionSummary(error)})",
+                Instant.now(),
+                true,
+            )
         } catch (error: TimeoutException) {
             failure(ProviderFailureKind.TIMEOUT, "TSETMC transport timed out (${exceptionSummary(error)})", Instant.now(), true)
         } catch (error: IOException) {
-            failure(ProviderFailureKind.NETWORK, "TSETMC network request failed (${exceptionSummary(error)})", Instant.now(), true)
+            failure(
+                ProviderFailureKind.NETWORK,
+                "TSETMC network request failed (${exceptionSummary(error)})",
+                Instant.now(),
+                true,
+            )
         } catch (error: InterruptedException) {
             Thread.currentThread().interrupt()
             failure(ProviderFailureKind.UNKNOWN, "TSETMC request was interrupted", Instant.now(), false)

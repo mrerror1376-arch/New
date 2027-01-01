@@ -33,9 +33,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 @Composable
-fun TsetmcMarketWatchScreen(
-    gateway: TsetmcAndroidGateway,
-) {
+fun TsetmcMarketWatchScreen(gateway: TsetmcAndroidGateway) {
     var quotes by remember { mutableStateOf<List<MarketWatchQuote>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }

@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class TsetmcRawClientTest {
     private val now = Instant.parse("2026-12-22T10:00:00Z")
