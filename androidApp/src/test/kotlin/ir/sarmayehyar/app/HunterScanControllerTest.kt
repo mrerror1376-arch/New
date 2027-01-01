@@ -169,10 +169,12 @@ class HunterScanControllerTest {
             ),
         )
 
-        val provenance = states.last().candidates.single().provenance!!
-        assertEquals(LocalDate.parse("2026-12-22"), provenance.clientFlowTradingDate)
-        assertEquals(HunterFlowSource.DAILY_CLIENT_TYPE_HISTORY, provenance.clientFlowSource)
-        assertEquals(HunterFlowValueBasis.PROVIDER_REPORTED, provenance.clientFlowValueBasis)
+        val candidate = states.last().candidates.single()
+        val provenance = candidate.provenance!!
+        assertNull(provenance.clientFlowTradingDate)
+        assertEquals(HunterFlowSource.UNAVAILABLE, provenance.clientFlowSource)
+        assertEquals(HunterFlowValueBasis.UNAVAILABLE, provenance.clientFlowValueBasis)
+        assertEquals(50.0, candidate.breakdown.flow, 0.0001)
     }
 
     @Test
@@ -722,7 +724,7 @@ class HunterScanControllerTest {
     }
 
     @Test
-    fun latestEligibleClientFlowDayPassesActualNaturalTradeValuesIntoHunter() {
+    fun onlySameSessionClientFlowPassesActualNaturalTradeValuesIntoHunter() {
         val gateway = FakeHunterGateway()
         gateway.flowOverride =
             ProviderResult.Success(
@@ -1350,6 +1352,44 @@ class HunterScanControllerTest {
                 pendingFlowCallbacks += callback
             } else {
                 callback(flowOverride ?: ProviderResult.Success(listOf(validFlow()), now))
+            }
+        }
+
+        override fun fetchCurrentClientFlow(
+            quote: MarketWatchQuote,
+            callback: (ProviderResult<HunterFlow>) -> Unit,
+        ) {
+            val date = itemTradingDate(quote.eventDate)
+            if (date == null) {
+                callback(ProviderResult.Failure(ProviderFailure(ProviderFailureKind.INVALID_PAYLOAD, "invalid quote date", now, false)))
+                return
+            }
+            fetchClientTypeHistory(quote.instrumentId, date, date) { result ->
+                when (result) {
+                    is ProviderResult.Failure -> callback(ProviderResult.Failure(result.error))
+                    is ProviderResult.Success -> {
+                        val row = result.value.singleOrNull { it.tradingDate == date }
+                        val flow =
+                            try {
+                                row?.let {
+                                    HunterFlow(
+                                        individualBuyVolume = it.naturalBuyVolume.longValueExact(),
+                                        individualSellVolume = it.naturalSellVolume.longValueExact(),
+                                        individualBuyCount = it.naturalBuyCount.toInt(),
+                                        individualSellCount = it.naturalSellCount.toInt(),
+                                        individualBuyValueRial = it.naturalBuyValue,
+                                        individualSellValueRial = it.naturalSellValue,
+                                        tradingDate = it.tradingDate,
+                                        source = HunterFlowSource.CURRENT_CLIENT_TYPE_SNAPSHOT,
+                                        valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
+                                    )
+                                } ?: neutralHunterFlow()
+                            } catch (_: ArithmeticException) {
+                                neutralHunterFlow()
+                            }
+                        callback(ProviderResult.Success(flow, result.receivedAt))
+                    }
+                }
             }
         }
 
