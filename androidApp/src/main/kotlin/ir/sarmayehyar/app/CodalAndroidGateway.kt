@@ -147,7 +147,8 @@ class CodalAndroidGateway(
     private val client = CodalRawClient(transport, minRequestIntervalMillis = 4000)
     private val search = CodalDisclosureSearchAdapter(client)
     private val referenceData = CodalReferenceDataClient(client)
-    private val statementSheets = CodalStatementSheetClient(CodalDocumentClient(transport))
+    private val documents = CodalDocumentClient(transport)
+    private val statementSheets = CodalStatementSheetClient(documents)
     private val quarterlyFinancials =
         CodalQuarterlyFinancialsClient(
             search = search,
@@ -185,7 +186,7 @@ class CodalAndroidGateway(
     fun loadReportPage(
         url: String,
         callback: (ProviderResult<String>) -> Unit,
-    ) = submit(callback) { CodalDocumentClient(transport).get(url) }
+    ) = submit(callback) { documents.get(url) }
 
     fun loadStatementSheet(
         url: String,
