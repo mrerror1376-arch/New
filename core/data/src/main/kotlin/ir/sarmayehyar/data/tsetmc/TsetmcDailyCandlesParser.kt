@@ -75,6 +75,7 @@ class TsetmcDailyCandlesParser(
                     val close = row.requiredDecimal("pClosing", "PClosing", "pDrCotVal", "PDrCotVal")
                     val volume = row.requiredLong("qTotTran5J", "QTotTran5J")
                     require(volume >= 0) { "Daily volume must not be negative" }
+                    require(high >= low) { "Daily high must not be below daily low" }
 
                     MarketCandle(
                         instrumentId = InstrumentId(code.value),
@@ -82,8 +83,10 @@ class TsetmcDailyCandlesParser(
                         openTime = openTime,
                         closeTime = date.plusDays(1).atStartOfDay(marketZone).toInstant(),
                         open = open,
-                        high = high,
-                        low = low,
+                        // pClosing is volume-weighted against the base volume, so TSETMC
+                        // can legitimately report it outside the day's traded range.
+                        high = high.max(close),
+                        low = low.min(close),
                         close = close,
                         volume = volume,
                         source = "TSETMC",
