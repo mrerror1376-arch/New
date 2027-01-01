@@ -119,14 +119,22 @@ class TsetmcRawClient(
     }
 
     private fun responseSummary(response: TsetmcHttpResponse): String {
-        val mediaType = response.contentType?.substringBefore(';')?.trim()?.takeIf(String::isNotBlank) ?: "unknown-content-type"
+        val mediaType =
+            response.contentType?.substringBefore(';')?.trim()?.takeIf(String::isNotBlank)
+                ?: "unknown-content-type"
         val bytes = response.body.toByteArray(Charsets.UTF_8).size
         return "HTTP ${response.statusCode}, $mediaType, $bytes bytes"
     }
 
     private fun exceptionSummary(error: Exception): String {
         val type = error::class.simpleName ?: "Exception"
-        val detail = error.message?.replace(Regex("""[\\r\\n\\t]+"""), " ")?.trim()?.take(120)
+        val detail =
+            error.message
+                ?.replace('\n', ' ')
+                ?.replace('\r', ' ')
+                ?.replace('\t', ' ')
+                ?.trim()
+                ?.take(120)
         return if (detail.isNullOrBlank()) type else "$type: $detail"
     }
 
