@@ -13,8 +13,6 @@ import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.HunterDataProvenance
 import ir.sarmayehyar.domain.HunterFlow
-import ir.sarmayehyar.domain.HunterFlowSource
-import ir.sarmayehyar.domain.HunterFlowValueBasis
 import ir.sarmayehyar.domain.HunterHorizon
 import ir.sarmayehyar.domain.HunterInput
 import ir.sarmayehyar.domain.HunterMode

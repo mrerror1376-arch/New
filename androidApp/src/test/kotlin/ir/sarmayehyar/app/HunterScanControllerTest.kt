@@ -8,6 +8,9 @@ import ir.sarmayehyar.data.provider.ProviderFailure
 import ir.sarmayehyar.data.provider.ProviderFailureKind
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
+import ir.sarmayehyar.domain.HunterFlow
+import ir.sarmayehyar.domain.HunterFlowSource
+import ir.sarmayehyar.domain.HunterFlowValueBasis
 import ir.sarmayehyar.domain.HunterFlowSource
 import ir.sarmayehyar.domain.HunterFlowValueBasis
 import ir.sarmayehyar.domain.InstrumentId
@@ -1359,7 +1362,7 @@ class HunterScanControllerTest {
             quote: MarketWatchQuote,
             callback: (ProviderResult<HunterFlow>) -> Unit,
         ) {
-            val date = itemTradingDate(quote.eventDate)
+            val date = quote.eventDate?.let { value -> runCatching { LocalDate.of(value / 10_000, (value / 100) % 100, value % 100) }.getOrNull() }
             if (date == null) {
                 callback(ProviderResult.Failure(ProviderFailure(ProviderFailureKind.INVALID_PAYLOAD, "invalid quote date", now, false)))
                 return
@@ -1383,9 +1386,9 @@ class HunterScanControllerTest {
                                         source = HunterFlowSource.CURRENT_CLIENT_TYPE_SNAPSHOT,
                                         valueBasis = HunterFlowValueBasis.PROVIDER_REPORTED,
                                     )
-                                } ?: neutralHunterFlow()
+                                } ?: HunterFlow(0L, 0L, 0, 0)
                             } catch (_: ArithmeticException) {
-                                neutralHunterFlow()
+                                HunterFlow(0L, 0L, 0, 0)
                             }
                         callback(ProviderResult.Success(flow, result.receivedAt))
                     }
