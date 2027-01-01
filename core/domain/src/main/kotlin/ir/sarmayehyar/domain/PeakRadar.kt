@@ -17,6 +17,22 @@ object PeakRadar {
     fun evaluate(candles: List<MarketCandle>): PeakRadarReport? {
         val history = candles.filter { it.volume > 0L }.sortedBy { it.closeTime }
         if (history.size < MINIMUM_HISTORY) return null
+        val instrumentId = history.first().instrumentId
+        if (history.any { it.instrumentId != instrumentId || it.interval != CandleInterval.ONE_DAY }) return null
+        if (history.any { candle ->
+                val open = candle.open.toDouble()
+                val high = candle.high.toDouble()
+                val low = candle.low.toDouble()
+                val close = candle.close.toDouble()
+                !open.isFinite() || !high.isFinite() || !low.isFinite() || !close.isFinite() ||
+                    open <= 0.0 || high <= 0.0 || low <= 0.0 || close <= 0.0 ||
+                    high < maxOf(open, close, low) || low > minOf(open, close, high)
+            }
+        ) return null
+        if (history.zipWithNext().any { (previous, current) ->
+                !current.closeTime.isAfter(previous.closeTime) || current.openTime.isBefore(previous.closeTime)
+            }
+        ) return null
 
         // Back-adjust for corporate actions; the latest session keeps its raw price.
         val highs = DoubleArray(history.size)
@@ -29,13 +45,18 @@ object PeakRadar {
             val previousClose = candle.previousClose?.toDouble()
             if (index > 0 && previousClose != null && previousClose > 0.0) {
                 val rawPrior = history[index - 1].close.toDouble()
-                if (rawPrior > 0.0) factor *= previousClose / rawPrior
+                if (rawPrior > 0.0) {
+                    factor *= previousClose / rawPrior
+                    if (!factor.isFinite() || factor <= 0.0) return null
+                }
             }
         }
 
         val latest = history.last()
         val price = (latest.lastTradePrice ?: latest.close).toDouble()
-        if (price <= 0.0) return null
+        if (!price.isFinite() || price <= 0.0 ||
+            price < latest.low.toDouble() || price > latest.high.toDouble()
+        ) return null
         val end = history.lastIndex
 
         // A window is reported only when the history fully covers it.

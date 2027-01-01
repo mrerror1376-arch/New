@@ -55,6 +55,20 @@ class PeakRadarTest {
     }
 
     @Test
+    fun mixedInstrumentAndOverlappingSessionsAreRejected() {
+        val base = List(61) { candle(it, 110, 100) }
+        assertNull(PeakRadar.evaluate(base.dropLast(1) + base.last().copy(instrumentId = InstrumentId("2"))))
+        assertNull(PeakRadar.evaluate(base.dropLast(1) + base.last().copy(openTime = base[10].closeTime.minusSeconds(1))))
+    }
+
+    @Test
+    fun invalidOhlcAndOutOfRangeLastPriceAreRejected() {
+        val base = List(61) { candle(it, 110, 100) }
+        assertNull(PeakRadar.evaluate(base.dropLast(1) + base.last().copy(high = BigDecimal("90"))))
+        assertNull(PeakRadar.evaluate(base.dropLast(1) + base.last().copy(lastTradePrice = BigDecimal("120"))))
+    }
+
+    @Test
     fun alertDirectionAndSymbolNormalization() {
         assertTrue(priceAlertReached(90.0, 100.0, AlertDirection.BELOW))
         assertFalse(priceAlertReached(90.0, 100.0, AlertDirection.ABOVE))

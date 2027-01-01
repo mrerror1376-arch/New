@@ -54,19 +54,39 @@ fun NativeCombinedScreen(
         radarStatus = "در حال دریافت قیمت‌ها..."
         fundamentalStatus = "در حال دریافت گزارش‌های کدال..."
 
+        // Codal is keyed by the normalized symbol; do not make fundamentals
+        // depend on MarketWatch lookup or TSETMC availability.
+        try {
+            codalGateway.loadQuarterlyFinancials(symbol) codal@{ result ->
+                if (token != request) return@codal
+                when (result) {
+                    is ProviderResult.Success -> {
+                        history = result.value
+                        fundamentalStatus = null
+                    }
+
+                    is ProviderResult.Failure -> fundamentalStatus = result.error.message
+                }
+            }
+        } catch (error: Exception) {
+            if (token == request) {
+                fundamentalStatus = error.message ?: "شروع دریافت گزارش‌های کدال ناموفق بود"
+            }
+        }
+
+        // TSETMC is used only for price/radar analysis. Its failure must not
+        // cancel or overwrite the independent Codal result.
         gateway.fetchMarketWatch(MarketWatchQuery(showTraded = false)) market@{ market ->
             if (token != request) return@market
             if (market is ProviderResult.Failure) {
                 radarStatus = market.error.message
-                fundamentalStatus = "نماد تأیید نشد"
                 return@market
             }
             val quote =
                 (market as ProviderResult.Success).value
                     .singleOrNull { normalizeSymbol(it.symbol) == symbol }
             if (quote == null) {
-                radarStatus = "نماد دقیق پیدا نشد"
-                fundamentalStatus = null
+                radarStatus = "نماد دقیق در فهرست TSETMC پیدا نشد"
                 return@market
             }
             val now = Instant.now()
@@ -81,24 +101,13 @@ fun NativeCombinedScreen(
                         radar = PeakRadar.evaluate(result.value)
                         radarStatus =
                             if (radar == null) {
-                                "سابقهٔ کافی (۶۱ جلسه) موجود نیست"
+                                "سابقهٔ کافی یا کندل معتبر (۶۱ جلسه) موجود نیست"
                             } else {
                                 null
                             }
                     }
 
                     is ProviderResult.Failure -> radarStatus = result.error.message
-                }
-            }
-            codalGateway.loadQuarterlyFinancials(quote.symbol) codal@{ result ->
-                if (token != request) return@codal
-                when (result) {
-                    is ProviderResult.Success -> {
-                        history = result.value
-                        fundamentalStatus = null
-                    }
-
-                    is ProviderResult.Failure -> fundamentalStatus = result.error.message
                 }
             }
         }
