@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.sp
 import ir.sarmayehyar.data.codal.CodalQuarterlyFinancialHistory
 import ir.sarmayehyar.data.provider.MarketIndustryIndex
 import ir.sarmayehyar.data.provider.MarketInstrumentKind
-import ir.sarmayehyar.data.provider.MarketWatchQuery
 import ir.sarmayehyar.data.provider.ProviderResult
 import ir.sarmayehyar.domain.CandleInterval
 import ir.sarmayehyar.domain.HunterFlowSource
@@ -54,7 +53,6 @@ import java.text.DecimalFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.concurrent.atomic.AtomicBoolean
 
 private enum class HunterScanOrder { TECHNICAL_FIRST, FUNDAMENTAL_FIRST }
 
@@ -559,16 +557,20 @@ fun NativeHunterScreen(
                         }
                     }
                     if (!state.loading && fundamentalTargets.isNotEmpty()) {
-                        val analyzed = fundamentalTargets.count { symbol ->
-                            quarterlyBySymbol[symbol]?.let { it.isComplete } == true
-                        }
-                        val partial = fundamentalTargets.count { symbol ->
-                            quarterlyBySymbol[symbol]?.let { !it.isComplete } == true
-                        }
+                        val analyzed =
+                            fundamentalTargets.count { symbol ->
+                                quarterlyBySymbol[symbol]?.let { it.isComplete } == true
+                            }
+                        val partial =
+                            fundamentalTargets.count { symbol ->
+                                quarterlyBySymbol[symbol]?.let { !it.isComplete } == true
+                            }
                         val failed = fundamentalTargets.count { it in quarterlyErrors }
                         val finished = analyzed + partial + failed
                         Text(
-                            "مرحله ۳ · Codal: تحلیل کامل $analyzed · ناقص $partial · ناموفق $failed · در صف ${(fundamentalTargets.size - finished).coerceAtLeast(0)}",
+                            "مرحله ۳ · Codal: تحلیل کامل $analyzed · ناقص $partial · " +
+                                "ناموفق $failed · در صف " +
+                                "${(fundamentalTargets.size - finished).coerceAtLeast(0)}",
                             color = if (finished == fundamentalTargets.size) HunterPositive else HunterMuted,
                             fontSize = 12.sp,
                         )
